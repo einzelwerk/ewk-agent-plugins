@@ -11,6 +11,7 @@ stage="$(mktemp -d)"
 trap 'rm -rf "$stage"' EXIT
 
 mkdir -p "$stage/$name" "$out"
+out="$(cd "$out" && pwd)"
 cp "$root/chatgpt/plugin.json" "$stage/$name/plugin.json"
 cp -r "$root/plugins/ewk-wiki/skills" "$stage/$name/skills"
 
