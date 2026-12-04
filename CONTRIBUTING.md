@@ -29,20 +29,24 @@
 ```bash
 cd plugins/ewk-wiki
 # полный прогон: 3 запуска на сценарий, с плагином и без
-claude plugin eval . --trust-plugin --no-publish --scaffold --allow-tools Edit
+claude plugin eval . --trust-plugin --no-publish --scaffold --allow-tools Edit Bash
 # быстро, по одному запуску, только с плагином
-claude plugin eval . --runs 1 --ablation none --trust-plugin --no-publish --scaffold --allow-tools Edit
+claude plugin eval . --runs 1 --ablation none --trust-plugin --no-publish --scaffold --allow-tools Edit Bash
 # один сценарий
 claude plugin eval . --case spec-into-existing-folder --runs 3 --ablation none --trust-plugin --no-publish
 ```
 
-Тесты расходуют лимиты вашего аккаунта Claude: полный прогон стоит порядка нескольких долларов по прейскуранту. `--scaffold` и `--allow-tools Edit` нужны сценарию `repo-file-stays-in-repo`: он создаёт тестовый репозиторий и правит в нём README.
+Тесты расходуют лимиты вашего аккаунта Claude: полный прогон стоит порядка нескольких долларов по прейскуранту.
+
+`--scaffold` создаёт тестовые репозитории. `--allow-tools Edit` нужен сценарию `repo-file-stays-in-repo`, `--allow-tools Bash` — сценарию `report-from-git`. Bash в тестах работает в песочнице, на Linux и WSL2 ей нужны пакеты `bubblewrap` и `socat` (`sudo apt install bubblewrap socat`). Если тест пишет, что в `~/.docker` есть символическая ссылка (так бывает с Docker Desktop в WSL), запустите прогон с отдельным `HOME`, где `.claude` — ссылка на ваш `~/.claude`.
 
 Что покрыто сейчас:
 
 | Сценарий | Проверяет |
 |---|---|
-| `spec-into-existing-folder` | ТЗ попадает в существующую папку `Документы`, название с типом, в ответе ссылка |
+| `spec-into-existing-folder` | ТЗ попадает в существующую папку `Документы`, название с типом, есть «Не входит» и «Критерии приёмки», нет подсказок шаблона, в ответе ссылка |
+| `spec-asks-when-vague` | на расплывчатый запрос ТЗ агент сначала задаёт несколько вопросов |
+| `report-from-git` | отчёт за ноябрь собран по git: включён последний день месяца, нет октября, декабря и хешей, язык пользы для заказчика |
 | `creates-folder-structure` | недостающие папки создаются сверху вниз, название клиента берётся из «Проектов» |
 | `updates-existing-doc` | документ на ту же тему дополняется через `patch`, а не создаётся заново |
 | `asks-when-project-unknown` | если проект неясен, агент спрашивает, а не угадывает |
@@ -69,6 +73,10 @@ claude plugin eval . --case spec-into-existing-folder --runs 3 --ablation none -
 1. Создайте `plugins/ewk-wiki/skills/<имя>/SKILL.md`. Имя — латиницей через дефис, совпадает с названием папки.
 2. Добавьте сценарии в `evals/`: когда скилл должен сработать, когда не должен, и сложный случай.
 3. Архив для ChatGPT подхватит новый скилл автоматически.
+
+## Шаблоны в wiki
+
+Структура ТЗ и отчёта описана в двух местах: в скиллах `writing-spec` и `monthly-report` и в шаблонах «ТЗ» и «Отчёт» в wiki (Настройки → Шаблоны). Агент берёт шаблон из wiki, а структура в скилле нужна на случай, если шаблона нет. Меняете одно — поменяйте и другое, а также заглушку `evals/mocks/wiki/list_templates.md`.
 
 ## Заглушки wiki
 
