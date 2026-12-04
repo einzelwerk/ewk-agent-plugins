@@ -1,0 +1,34 @@
+name: ChatGPT plugin archive
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "plugins/ewk-wiki/skills/**"
+      - "chatgpt/**"
+      - "scripts/build-chatgpt.sh"
+      - ".github/workflows/chatgpt-archive.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Build archive
+        run: bash scripts/build-chatgpt.sh dist
+
+      - name: Publish to the "chatgpt" release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if ! gh release view chatgpt >/dev/null 2>&1; then
+            gh release create chatgpt --title "ChatGPT plugin archive" \
+              --notes "Архив плагина со скиллами для ChatGPT. Обновляется автоматически при изменении скиллов." \
+              --latest=false
+          fi
+          gh release upload chatgpt dist/ewk-wiki-chatgpt.zip --clobber

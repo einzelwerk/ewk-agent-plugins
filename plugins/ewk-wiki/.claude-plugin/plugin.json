@@ -1,0 +1,12 @@
+{
+  "name": "ewk-wiki",
+  "displayName": "EWK Wiki",
+  "description": "Агент пишет и обновляет документацию по проектам в командной wiki (Outline) вместо артефактов и документов чат-сервисов",
+  "author": {
+    "name": "Einzelwerk",
+    "url": "https://github.com/einzelwerk"
+  },
+  "homepage": "https://github.com/einzelwerk/ewk-agent-plugins",
+  "repository": "https://github.com/einzelwerk/ewk-agent-plugins",
+  "keywords": ["outline", "wiki", "docs", "mcp"]
+}

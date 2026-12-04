@@ -1,0 +1,15 @@
+{
+  "name": "einzelwerk",
+  "description": "Плагины Einzelwerk для AI-агентов",
+  "owner": {
+    "name": "Einzelwerk",
+    "url": "https://github.com/einzelwerk"
+  },
+  "plugins": [
+    {
+      "name": "ewk-wiki",
+      "source": "./plugins/ewk-wiki",
+      "description": "Документация по проектам в командную wiki (Outline) вместо артефактов и документов чат-сервисов"
+    }
+  ]
+}
