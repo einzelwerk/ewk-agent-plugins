@@ -1,0 +1,6 @@
+schema_version: "1.1"
+name: report-from-git
+description: Отчёт за ноябрь по коммитам репозитория ticketo-backend (запуск с --scaffold и --allow-tools Bash)
+tags: [scaffold]
+context:
+  scaffold_script: scaffold.sh

@@ -14,14 +14,14 @@
 | Claude Code | `claude plugin marketplace add einzelwerk/ewk-agent-plugins` и `claude plugin install ewk-wiki@einzelwerk`, затем `/mcp` → `wiki` → войти | [docs/install-claude-code.md](docs/install-claude-code.md) |
 | ChatGPT (веб) | Добавить MCP-сервер `https://wiki.einzelwerk.cloud/mcp` и загрузить [архив плагина](https://github.com/einzelwerk/ewk-agent-plugins/releases/download/chatgpt/ewk-wiki-chatgpt.zip) | [docs/install-chatgpt.md](docs/install-chatgpt.md) |
 
-Проверка: попросите агента «Оформи ТЗ на …» и укажите проект. В ответе будет ссылка на документ в wiki.
+Проверка: попросите агента «Оформи ТЗ на …» и укажите проект. В ответе будет ссылка на документ в wiki. Что ещё умеет агент — в [docs/usage.md](docs/usage.md).
 
 ## Документация
 
 - [Как пользоваться](docs/usage.md): примеры запросов и куда попадают документы.
 - [Если что-то не работает](docs/troubleshooting.md).
 - [Как это устроено](docs/how-it-works.md): вход, доступы, что видит агент.
-- [Правила для агента](plugins/ewk-wiki/skills/project-docs/SKILL.md): полный текст скилла.
+- Правила для агента: [документы в wiki](plugins/ewk-wiki/skills/project-docs/SKILL.md), [ТЗ](plugins/ewk-wiki/skills/writing-spec/SKILL.md), [отчёт за период](plugins/ewk-wiki/skills/monthly-report/SKILL.md).
 - [Как менять плагин](CONTRIBUTING.md): для тех, кто правит скиллы.
 
 ## Состав репозитория
@@ -31,7 +31,9 @@
 plugins/ewk-wiki/                 плагин EWK Wiki
   .claude-plugin/plugin.json      манифест
   .mcp.json                       подключение к wiki (MCP)
-  skills/project-docs/SKILL.md    правила для агента
+  skills/project-docs/SKILL.md    куда и как сохранять документы
+  skills/writing-spec/SKILL.md    как писать ТЗ
+  skills/monthly-report/SKILL.md  отчёт за период по коммитам и PR
   evals/                          тесты поведения агента
 chatgpt/plugin.json               манифест архива для ChatGPT
 scripts/build-chatgpt.sh          сборка архива для ChatGPT
