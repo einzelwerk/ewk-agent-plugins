@@ -1,0 +1,835 @@
+{
+ "tools": [
+  {
+   "name": "create_attachment",
+   "title": "Create attachment upload",
+   "description": "Requests a pre-signed upload URL. Use the returned uploadUrl and form fields to upload a file directly via a multipart POST request (e.g. with curl). The returned attachment URL is returned for use in documents.",
+   "inputSchema": {
+    "type": "object",
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "properties": {
+     "contentType": {
+      "type": "string",
+      "description": "The MIME type of the file, e.g. image/png, image/jpeg."
+     },
+     "name": {
+      "type": "string",
+      "description": "The filename including extension, e.g. screenshot.png."
+     },
+     "size": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 9007199254740991,
+      "description": "The file size in bytes."
+     }
+    },
+    "required": [
+     "contentType",
+     "name",
+     "size"
+    ]
+   },
+   "annotations": {
+    "destructiveHint": false,
+    "idempotentHint": false,
+    "openWorldHint": false,
+    "readOnlyHint": false
+   }
+  },
+  {
+   "name": "list_collections",
+   "title": "List collections",
+   "description": "Lists all collections the authenticated user has access to. Returns a summary of each collection.",
+   "inputSchema": {
+    "type": "object",
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "properties": {
+     "query": {
+      "description": "An optional search query to filter collections by name.",
+      "type": "string"
+     },
+     "offset": {
+      "description": "The pagination offset. Defaults to 0.",
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 9007199254740991
+     },
+     "limit": {
+      "description": "The maximum number of results to return. Defaults to 25, max 100.",
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 100
+     }
+    }
+   },
+   "annotations": {
+    "destructiveHint": false,
+    "idempotentHint": true,
+    "openWorldHint": false,
+    "readOnlyHint": true
+   }
+  },
+  {
+   "name": "create_collection",
+   "title": "Create collection",
+   "description": "Creates a new collection. Collections are used to organize documents.",
+   "inputSchema": {
+    "type": "object",
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "properties": {
+     "name": {
+      "type": "string",
+      "description": "The name of the collection."
+     },
+     "description": {
+      "description": "A markdown description for the collection.",
+      "type": "string"
+     },
+     "icon": {
+      "description": "An icon for the collection. May be an emoji or a named icon; read the outline://icons resource for the list of available icon names.",
+      "type": "string"
+     },
+     "color": {
+      "description": "The hex color for the collection icon, e.g. #FF0000.",
+      "type": "string"
+     }
+    },
+    "required": [
+     "name"
+    ]
+   },
+   "annotations": {
+    "destructiveHint": false,
+    "idempotentHint": false,
+    "openWorldHint": false,
+    "readOnlyHint": false
+   }
+  },
+  {
+   "name": "update_collection",
+   "title": "Update collection",
+   "description": "Updates an existing collection by its ID. Only the fields provided will be updated.",
+   "inputSchema": {
+    "type": "object",
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "properties": {
+     "id": {
+      "type": "string",
+      "description": "The unique identifier of the collection to update."
+     },
+     "name": {
+      "description": "The new name for the collection.",
+      "type": "string"
+     },
+     "description": {
+      "description": "The new markdown description for the collection.",
+      "type": "string"
+     },
+     "icon": {
+      "description": "An icon for the collection. Set to null to remove. May be an emoji or a named icon; read the outline://icons resource for the list of available icon names.",
+      "type": [
+       "string",
+       "null"
+      ]
+     },
+     "color": {
+      "description": "The hex color for the collection icon. Set to null to remove.",
+      "type": [
+       "string",
+       "null"
+      ]
+     }
+    },
+    "required": [
+     "id"
+    ]
+   },
+   "annotations": {
+    "destructiveHint": true,
+    "idempotentHint": false,
+    "openWorldHint": false,
+    "readOnlyHint": false
+   }
+  },
+  {
+   "name": "delete_collection",
+   "title": "Delete collection",
+   "description": "Deletes a collection by its ID. Non-archived documents within the collection will also be deleted. Set archive to true to archive the collection instead of deleting it.",
+   "inputSchema": {
+    "type": "object",
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "properties": {
+     "id": {
+      "type": "string",
+      "description": "The unique identifier of the collection to delete."
+     },
+     "archive": {
+      "description": "Set to true to archive the collection instead of deleting it. All documents within the collection will also be archived.",
+      "type": "boolean"
+     },
+     "reason": {
+      "description": "A plain text reason for archiving or deleting the collection. Omit to keep the existing reason, or use null or an empty string to clear it.",
+      "anyOf": [
+       {
+        "type": "string",
+        "maxLength": 2000
+       },
+       {
+        "type": "null"
+       }
+      ]
+     }
+    },
+    "required": [
+     "id"
+    ]
+   },
+   "annotations": {
+    "destructiveHint": true,
+    "idempotentHint": false,
+    "openWorldHint": false,
+    "readOnlyHint": false
+   }
+  },
+  {
+   "name": "list_comments",
+   "title": "List comments",
+   "description": "Lists comments the user has access to. Requires at least one of documentId or collectionId. Optionally filter by parent comment or resolution status.",
+   "inputSchema": {
+    "type": "object",
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "properties": {
+     "documentId": {
+      "description": "The document ID to list comments for.",
+      "type": "string"
+     },
+     "collectionId": {
+      "description": "The collection ID to list comments for.",
+      "type": "string"
+     },
+     "parentCommentId": {
+      "description": "A parent comment ID to list only the replies in that thread.",
+      "type": "string"
+     },
+     "statusFilter": {
+      "description": "Filter by resolution status: resolved, unresolved, or both.",
+      "type": "array",
+      "items": {
+       "type": "string",
+       "enum": [
+        "resolved",
+        "unresolved"
+       ]
+      }
+     },
+     "offset": {
+      "description": "The pagination offset. Defaults to 0.",
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 9007199254740991
+     },
+     "limit": {
+      "description": "The maximum number of results to return. Defaults to 25, max 100.",
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 100
+     }
+    }
+   },
+   "annotations": {
+    "destructiveHint": false,
+    "idempotentHint": true,
+    "openWorldHint": false,
+    "readOnlyHint": true
+   }
+  },
+  {
+   "name": "create_comment",
+   "title": "Create comment",
+   "description": "Creates a new comment on a document. Provide the comment content as markdown text. Optionally nest it as a reply under an existing comment.",
+   "inputSchema": {
+    "type": "object",
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "properties": {
+     "documentId": {
+      "type": "string",
+      "description": "The document ID to comment on."
+     },
+     "text": {
+      "type": "string",
+      "description": "The markdown text content of the comment."
+     },
+     "parentCommentId": {
+      "description": "The ID of a top-level comment to reply to, replies cannot be nested. Omit for a top-level comment.",
+      "type": "string"
+     },
+     "anchorText": {
+      "description": "A plain text substring of the document to anchor this comment to as an inline comment. The first occurrence is used unless anchorPrefix or anchorSuffix is provided, omit for a general document comment.",
+      "type": "string"
+     },
+     "anchorPrefix": {
+      "description": "Only provide this if anchorText appears more than once in the document and you need to target a specific occurrence. Plain text that immediately precedes anchorText.",
+      "type": "string"
+     },
+     "anchorSuffix": {
+      "description": "Only provide this if anchorText appears more than once in the document and you need to target a specific occurrence. Plain text that immediately follows anchorText.",
+      "type": "string"
+     }
+    },
+    "required": [
+     "documentId",
+     "text"
+    ]
+   },
+   "annotations": {
+    "destructiveHint": false,
+    "idempotentHint": false,
+    "openWorldHint": false,
+    "readOnlyHint": false
+   }
+  },
+  {
+   "name": "update_comment",
+   "title": "Update comment",
+   "description": "Updates an existing comment by its ID. Can update the text content, resolve or unresolve the comment thread, or both. Only top-level comments (not replies) can be resolved or unresolved.",
+   "inputSchema": {
+    "type": "object",
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "properties": {
+     "id": {
+      "type": "string",
+      "description": "The unique identifier of the comment to update."
+     },
+     "text": {
+      "description": "The new markdown text content of the comment.",
+      "type": "string"
+     },
+     "status": {
+      "description": "Set to 'resolved' to resolve or 'unresolved' to unresolve a top-level comment thread.",
+      "type": "string",
+      "enum": [
+       "resolved",
+       "unresolved"
+      ]
+     }
+    },
+    "required": [
+     "id"
+    ]
+   },
+   "annotations": {
+    "destructiveHint": true,
+    "idempotentHint": false,
+    "openWorldHint": false,
+    "readOnlyHint": false
+   }
+  },
+  {
+   "name": "delete_comment",
+   "title": "Delete comment",
+   "description": "Deletes a comment by its ID. The user must be the comment author or a team admin.",
+   "inputSchema": {
+    "type": "object",
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "properties": {
+     "id": {
+      "type": "string",
+      "description": "The unique identifier of the comment to delete."
+     }
+    },
+    "required": [
+     "id"
+    ]
+   },
+   "annotations": {
+    "destructiveHint": true,
+    "idempotentHint": false,
+    "openWorldHint": false,
+    "readOnlyHint": false
+   }
+  },
+  {
+   "name": "list_documents",
+   "title": "Search documents",
+   "description": "Searches documents the user has access to. Performs full-text search across document content when a query is provided, or lists recent documents when no query is given. Archived documents are excluded unless includeArchived is set. Optionally filter by collection. To retrieve the full contents or hierarchy of a specific collection, use list_collection_documents instead.",
+   "inputSchema": {
+    "type": "object",
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "properties": {
+     "query": {
+      "description": "A search query to find documents by content or title. When omitted, returns recent documents.",
+      "type": "string"
+     },
+     "collectionId": {
+      "description": "A collection ID to filter documents by.",
+      "type": "string"
+     },
+     "includeArchived": {
+      "description": "Whether to include archived documents in the results. Defaults to false, as archived documents are usually outdated.",
+      "type": "boolean"
+     },
+     "offset": {
+      "description": "The pagination offset. Defaults to 0.",
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 9007199254740991
+     },
+     "limit": {
+      "description": "The maximum number of results to return. Defaults to 25, max 100.",
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 100
+     }
+    }
+   },
+   "annotations": {
+    "destructiveHint": false,
+    "idempotentHint": true,
+    "openWorldHint": false,
+    "readOnlyHint": true
+   }
+  },
+  {
+   "name": "list_collection_documents",
+   "title": "List all documents in a collection",
+   "description": "Returns the complete hierarchical tree of published documents in a collection, including nested sub-documents. Use this to enumerate every document in a collection or to understand parent/child relationships. Drafts and archived documents are not included.",
+   "inputSchema": {
+    "type": "object",
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "properties": {
+     "collectionId": {
+      "type": "string",
+      "description": "The ID of the collection whose document tree to return."
+     }
+    },
+    "required": [
+     "collectionId"
+    ]
+   },
+   "annotations": {
+    "destructiveHint": false,
+    "idempotentHint": true,
+    "openWorldHint": false,
+    "readOnlyHint": true
+   }
+  },
+  {
+   "name": "create_document",
+   "title": "Create document",
+   "description": "Creates a new document from markdown or HTML content. Requires a collectionId to place the document in a collection, or parentDocumentId to nest it under an existing document. Use the collectionId \"personal\" to place the document in the user's personal collection, which only they can see and which is created if it does not exist yet. Pass a templateId (from list_templates) to pre-fill the document from a template; the template's content is used unless text is also provided.",
+   "inputSchema": {
+    "type": "object",
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "properties": {
+     "title": {
+      "description": "The title of the document. Defaults to the template's title when a templateId is provided.",
+      "type": "string"
+     },
+     "text": {
+      "description": "The content of the document. Interpreted as markdown unless format is set to \"html\".",
+      "type": "string"
+     },
+     "format": {
+      "description": "The format of the text content. Defaults to \"markdown\"; use \"html\" for rich HTML input.",
+      "type": "string",
+      "enum": [
+       "markdown",
+       "html"
+      ]
+     },
+     "sourceFileName": {
+      "description": "The name of the file the content was read from, e.g. \"notes.md\". Recorded on the document and shown to users as the file it was imported from, so only set it when the content genuinely came from a file. Also used as the title when the content has no heading and no title is given.",
+      "type": "string"
+     },
+     "collectionId": {
+      "description": "The collection to place the document in, or \"personal\" for the user's personal collection.",
+      "type": "string"
+     },
+     "parentDocumentId": {
+      "description": "The parent document ID to nest this document under.",
+      "type": "string"
+     },
+     "templateId": {
+      "description": "The ID of a template to pre-fill the new document from. The template's title, content, icon, and color are used unless overridden by the corresponding parameters.",
+      "type": "string"
+     },
+     "icon": {
+      "description": "An icon for the document. May be an emoji or a named icon; read the outline://icons resource for the list of available icon names.",
+      "type": "string"
+     },
+     "color": {
+      "description": "The hex color for the document icon, e.g. #FF0000.",
+      "type": "string"
+     },
+     "publish": {
+      "description": "Whether to publish the document. Defaults to true. Set to false to create as a draft.",
+      "type": "boolean"
+     },
+     "fullWidth": {
+      "description": "Whether the document should occupy full width of the screen. Defaults to false. Do not set this to true for HTML input unless the user explicitly asks for a full-width document layout.",
+      "type": "boolean"
+     }
+    }
+   },
+   "annotations": {
+    "destructiveHint": false,
+    "idempotentHint": false,
+    "openWorldHint": true,
+    "readOnlyHint": false
+   }
+  },
+  {
+   "name": "move_document",
+   "title": "Move document",
+   "description": "Moves a document to a different location or reorders it within its current parent. Provide a collectionId to move to the root of a collection, a parentDocumentId to nest under another document, and/or an index to control position among siblings.",
+   "inputSchema": {
+    "type": "object",
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "properties": {
+     "id": {
+      "type": "string",
+      "description": "The unique identifier of the document to move."
+     },
+     "collectionId": {
+      "description": "The destination collection ID, or \"personal\" for the user's personal collection. Required if parentDocumentId is not provided.",
+      "type": "string"
+     },
+     "parentDocumentId": {
+      "description": "The ID of the document to nest this document under. The document will be moved to the parent's collection.",
+      "type": "string"
+     },
+     "index": {
+      "description": "The zero-based position to insert the document among its siblings. Use this to reorder documents within the same collection and parent. Omit to place at the end.",
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 9007199254740991
+     }
+    },
+    "required": [
+     "id"
+    ]
+   },
+   "annotations": {
+    "destructiveHint": true,
+    "idempotentHint": false,
+    "openWorldHint": false,
+    "readOnlyHint": false
+   }
+  },
+  {
+   "name": "update_document",
+   "title": "Update document",
+   "description": "Updates an existing document by its ID. Only the fields provided will be updated. IMPORTANT: When editing an existing document's content, always prefer editMode \"patch\" with findText and text — this surgically replaces only the matched section and preserves all rich formatting (highlights, comments, table widths, etc) in the rest of the document. Using \"replace\" will overwrite the entire document and lose any formatting that cannot be represented in markdown.",
+   "inputSchema": {
+    "type": "object",
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "properties": {
+     "id": {
+      "type": "string",
+      "description": "The unique identifier of the document to update."
+     },
+     "title": {
+      "description": "The new title for the document.",
+      "type": "string"
+     },
+     "text": {
+      "description": "The markdown content to apply. In \"replace\" mode this becomes the entire document. In \"append\"/\"prepend\" mode it is added to the end/beginning. In \"patch\" mode this is the replacement text for the matched findText.",
+      "type": "string"
+     },
+     "editMode": {
+      "description": "How to apply the text update. \"replace\" (default) replaces the entire document content. \"append\" adds text to the end. \"prepend\" adds text to the beginning. \"patch\" finds the exact markdown specified in findText and replaces only that portion, preserving the rest of the document including any rich formatting that cannot be represented in markdown.",
+      "type": "string",
+      "enum": [
+       "replace",
+       "append",
+       "prepend",
+       "patch"
+      ]
+     },
+     "findText": {
+      "description": "Required when editMode is \"patch\". The exact markdown substring to find in the document. This should be copied verbatim from the document's existing markdown content. The first occurrence will be replaced with the text parameter. Can span multiple blocks (paragraphs, headings, etc).",
+      "type": "string"
+     },
+     "collectionId": {
+      "description": "The collection ID to publish a draft to, or \"personal\" for the user's personal collection. Required when publishing a draft that has no collection.",
+      "type": "string"
+     },
+     "icon": {
+      "description": "An icon for the document. Set to null to remove. May be an emoji or a named icon; read the outline://icons resource for the list of available icon names.",
+      "type": [
+       "string",
+       "null"
+      ]
+     },
+     "color": {
+      "description": "The hex color for the document icon. Set to null to remove.",
+      "type": [
+       "string",
+       "null"
+      ]
+     },
+     "publish": {
+      "description": "Set to true to publish a draft document, or false to convert a published document back to a draft.",
+      "type": "boolean"
+     },
+     "fullWidth": {
+      "description": "Whether the document should occupy full width of the screen.",
+      "type": "boolean"
+     }
+    },
+    "required": [
+     "id"
+    ]
+   },
+   "annotations": {
+    "destructiveHint": true,
+    "idempotentHint": false,
+    "openWorldHint": false,
+    "readOnlyHint": false
+   }
+  },
+  {
+   "name": "delete_document",
+   "title": "Delete document",
+   "description": "Deletes a document by its ID. The document is moved to the trash and can be restored later. Set archive to true to archive the document instead of deleting it.",
+   "inputSchema": {
+    "type": "object",
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "properties": {
+     "id": {
+      "type": "string",
+      "description": "The unique identifier of the document to delete."
+     },
+     "archive": {
+      "description": "Set to true to archive the document instead of deleting it. Archived documents remain searchable in the archive view.",
+      "type": "boolean"
+     },
+     "reason": {
+      "description": "A plain text reason for archiving or deleting the document. Omit to keep the existing reason, or use null or an empty string to clear it.",
+      "anyOf": [
+       {
+        "type": "string",
+        "maxLength": 2000
+       },
+       {
+        "type": "null"
+       }
+      ]
+     }
+    },
+    "required": [
+     "id"
+    ]
+   },
+   "annotations": {
+    "destructiveHint": true,
+    "idempotentHint": false,
+    "openWorldHint": false,
+    "readOnlyHint": false
+   }
+  },
+  {
+   "name": "restore_document",
+   "title": "Restore document",
+   "description": "Restores an archived or trashed document, making it active again. Optionally provide a collectionId to restore the document into a different collection; otherwise it returns to its original collection.",
+   "inputSchema": {
+    "type": "object",
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "properties": {
+     "id": {
+      "type": "string",
+      "description": "The unique identifier of the document to restore."
+     },
+     "collectionId": {
+      "description": "The collection to restore the document into. Defaults to its original collection.",
+      "type": "string"
+     }
+    },
+    "required": [
+     "id"
+    ]
+   },
+   "annotations": {
+    "destructiveHint": false,
+    "idempotentHint": false,
+    "openWorldHint": false,
+    "readOnlyHint": false
+   }
+  },
+  {
+   "name": "fetch",
+   "title": "Fetch",
+   "description": "Fetches a document, collection, user, attachment, or template by type and ID. When fetching a collection the response includes the full hierarchical document tree. For users, \"current_user\" can be used as the ID to get the authenticated user. For attachments, the response includes a short-lived signed URL that can be used to download the file contents directly. For templates, the response includes the template body as markdown.",
+   "inputSchema": {
+    "type": "object",
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "properties": {
+     "resource": {
+      "type": "string",
+      "enum": [
+       "document",
+       "collection",
+       "user",
+       "attachment",
+       "template"
+      ],
+      "description": "The resource to fetch."
+     },
+     "id": {
+      "type": "string",
+      "description": "The unique identifier or URL. For users, \"current_user\" returns the authenticated user."
+     }
+    },
+    "required": [
+     "resource",
+     "id"
+    ]
+   },
+   "annotations": {
+    "destructiveHint": false,
+    "idempotentHint": true,
+    "openWorldHint": false,
+    "readOnlyHint": true
+   }
+  },
+  {
+   "name": "get_document_changes",
+   "title": "Get document changes",
+   "description": "Shows what changed in a document between two points in its history, and who changed it. Returns the revisions in the range with their authors, followed by a unified diff of the document markdown. Lines starting with \"-\" were removed and lines starting with \"+\" were added. Added and unchanged lines are verbatim markdown of the newer version, so when the range ends at the current document they can be used as findText with update_document in \"patch\" mode. Use this before editing a document that others may have changed, to review and merge their changes.",
+   "inputSchema": {
+    "type": "object",
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "properties": {
+     "id": {
+      "type": "string",
+      "description": "The unique identifier of the document."
+     },
+     "from": {
+      "anyOf": [
+       {
+        "type": "string",
+        "format": "uuid",
+        "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+       },
+       {
+        "type": "string",
+        "format": "date-time",
+        "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$"
+       },
+       {
+        "type": "string",
+        "format": "date",
+        "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+       },
+       {
+        "type": "string",
+        "const": "my_last_edit"
+       }
+      ],
+      "description": "Where the changes start. One of: a revision ID from a previous call, an ISO 8601 date or timestamp with a time zone, or \"my_last_edit\" for the point after the current user's latest edit."
+     },
+     "to": {
+      "description": "A revision ID where the changes end. Defaults to the current document, including edits that are not yet saved as a revision.",
+      "type": "string"
+     }
+    },
+    "required": [
+     "id",
+     "from"
+    ]
+   },
+   "annotations": {
+    "destructiveHint": false,
+    "idempotentHint": true,
+    "openWorldHint": false,
+    "readOnlyHint": true
+   }
+  },
+  {
+   "name": "list_templates",
+   "title": "List templates",
+   "description": "Lists document templates the user has access to, including workspace-wide templates and templates within accessible collections. Each result includes the template body as markdown. To create a document from a template unchanged, pass its ID as templateId to create_document. To adapt it first, modify the returned text and pass it as the text parameter to create_document — no separate fetch is needed.",
+   "inputSchema": {
+    "type": "object",
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "properties": {
+     "collectionId": {
+      "description": "A collection ID to filter templates by. Omit to include workspace-wide templates and templates from all accessible collections.",
+      "type": "string"
+     },
+     "offset": {
+      "description": "The pagination offset. Defaults to 0.",
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 9007199254740991
+     },
+     "limit": {
+      "description": "The maximum number of results to return. Defaults to 25, max 100.",
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 100
+     }
+    }
+   },
+   "annotations": {
+    "destructiveHint": false,
+    "idempotentHint": true,
+    "openWorldHint": false,
+    "readOnlyHint": true
+   }
+  },
+  {
+   "name": "list_users",
+   "title": "List users",
+   "description": "Lists users in the workspace.",
+   "inputSchema": {
+    "type": "object",
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "properties": {
+     "query": {
+      "description": "An optional search query to filter users by name or email.",
+      "type": "string"
+     },
+     "role": {
+      "description": "Filter users by role.",
+      "type": "string",
+      "enum": [
+       "admin",
+       "member",
+       "viewer",
+       "guest"
+      ]
+     },
+     "filter": {
+      "description": "Filter users by status. Defaults to active, non-suspended users. Note filtering by 'suspended' is only available to admins.",
+      "type": "string",
+      "enum": [
+       "active",
+       "suspended",
+       "invited",
+       "all"
+      ]
+     },
+     "offset": {
+      "description": "The pagination offset. Defaults to 0.",
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 9007199254740991
+     },
+     "limit": {
+      "description": "The maximum number of results to return. Defaults to 25, max 100.",
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 100
+     }
+    }
+   },
+   "annotations": {
+    "destructiveHint": false,
+    "idempotentHint": true,
+    "openWorldHint": false,
+    "readOnlyHint": true
+   }
+  }
+ ]
+}
