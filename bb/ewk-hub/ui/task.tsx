@@ -690,7 +690,7 @@ function TaskBody({ id, onOpen }: { id: number; onOpen: (id: number | null) => v
           />
         ) : (
           <Button size="sm" variant="outline" onClick={askWeeekKey}>
-            <Icon name="Key01" aria-hidden /> Подключить Weeek
+            Подключить Weeek
           </Button>
         )}
         <AgentMenu onPick={setAgent} />
