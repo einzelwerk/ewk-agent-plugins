@@ -677,8 +677,8 @@ function ThreadTask({ threadId }: ExperimentalThreadInfoProps) {
   const nav = useBbNavigate();
   const link = useRpcQuery({ contract: rpcContract, method: "thread.task", input: { threadId } });
   const id = link.data?.taskId ?? null;
-  const card = useEwk<TaskCard[]>(id ? ["weeek", "task", String(id)] : null);
-  const t = card.data?.[0];
+  const card = useEwk<TaskCard>(id ? ["weeek", "task", String(id)] : null);
+  const t = card.data;
 
   if (!id) return null;
 

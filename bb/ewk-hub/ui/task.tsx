@@ -19,8 +19,8 @@ const ACTIONS = [
 
 function TaskBody({ id, onOpen }: { id: number; onOpen: (id: number) => void }) {
   const rpc = useRpc<typeof rpcContract>();
-  const card = useEwk<TaskCard[]>(["weeek", "task", String(id), "--comments"]);
-  const t = card.data?.[0];
+  const card = useEwk<TaskCard>(["weeek", "task", String(id), "--comments"]);
+  const t = card.data;
   const project = useEwk<ProjectCard>(t?.projectId ? ["project", String(t.projectId)] : null);
   const { projects, folder, set } = useFolder(
     t?.projectId ?? null,
