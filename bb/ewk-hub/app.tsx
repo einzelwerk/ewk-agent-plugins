@@ -695,6 +695,7 @@ function ThreadTask({ threadId }: ExperimentalThreadInfoProps) {
 function AuthSettings() {
   const auth = useAuth();
   const rpc = useRpc<typeof rpcContract>();
+  const [confirm, setConfirm] = useState(false);
 
   if (auth.isLoading) return <Loading what="статус" />;
   if (!auth.data?.connected) return <ConnectCard />;
@@ -705,16 +706,29 @@ function AuthSettings() {
         Подключено к {auth.data.hubUrl}: {auth.data.name ?? "?"}
         {auth.data.email ? ` <${auth.data.email}>` : ""}
       </span>
-      <Button
-        size="sm"
-        variant="outline"
-        onClick={async () => {
-          await rpc.call("auth.logout", null);
-          void auth.refetch();
-        }}
-      >
-        Выйти
-      </Button>
+      {confirm ? (
+        <span className="flex shrink-0 items-center gap-2">
+          <span className="text-muted-foreground">Отключить EWK на этом компьютере?</span>
+          <Button
+            size="sm"
+            variant="destructive"
+            onClick={async () => {
+              await rpc.call("auth.logout", null);
+              setConfirm(false);
+              void auth.refetch();
+            }}
+          >
+            Выйти
+          </Button>
+          <Button size="sm" variant="ghost" onClick={() => setConfirm(false)}>
+            Отмена
+          </Button>
+        </span>
+      ) : (
+        <Button size="sm" variant="outline" onClick={() => setConfirm(true)}>
+          Выйти
+        </Button>
+      )}
     </div>
   );
 }

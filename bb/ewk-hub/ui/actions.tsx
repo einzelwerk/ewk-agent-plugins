@@ -20,14 +20,15 @@ export function useWrite() {
   const rpc = useRpc<typeof rpcContract>();
   const [busy, setBusy] = useState(false);
 
-  const write = async (argv: string[], ok?: string) => {
+  /** undo — кнопка «Отменить» в тосте успеха. */
+  const write = async (argv: string[], ok?: string, undo?: () => void) => {
     setBusy(true);
 
     try {
       const r = await rpc.call("ewk.write", { argv });
 
       if (r.exitCode !== 0) throw new Error((r.stderr || r.stdout).trim());
-      toast.success(ok ?? (r.stdout.trim() || "Готово"));
+      toast.success(ok ?? (r.stdout.trim() || "Готово"), undo ? { action: { label: "Отменить", onClick: undo }, duration: 8000 } : undefined);
 
       return true;
     } catch (e) {
@@ -354,6 +355,8 @@ interface Choice {
   argv: string[];
   patch: MovePatch;
   ok: string;
+  /** Как вернуть: команды по порядку и что показать в карточке сразу. */
+  undo: { argv: string[][]; patch: MovePatch };
 }
 
 /**
@@ -386,6 +389,9 @@ export function MoveDialog({
     const cols = board?.columns ?? [];
     const review = cols.find((c) => c.status === "на проверке");
     const done = cols.find((c) => c.status === "готово");
+    const here = cols.find((c) => c.id === task.columnId);
+    const back = here ? ["weeek", "task", "move", id, String(here.id)] : null;
+    const backPatch: MovePatch = here ? { column: here.name, columnId: here.id, board: board?.name, boardId: board?.id } : {};
 
     if (task.done) {
       out.push({
@@ -396,6 +402,7 @@ export function MoveDialog({
         argv: ["weeek", "task", "reopen", id],
         patch: { done: false },
         ok: "Задача снова открыта",
+        undo: { argv: [["weeek", "task", "done", id]], patch: { done: true } },
       });
     } else {
       if (review && review.id !== task.columnId) {
@@ -407,6 +414,7 @@ export function MoveDialog({
           argv: ["weeek", "task", "move", id, String(review.id)],
           patch: { column: review.name, columnId: review.id },
           ok: `Перенесено в «${review.name}»`,
+          undo: { argv: back ? [back] : [], patch: backPatch },
         });
       }
 
@@ -418,6 +426,10 @@ export function MoveDialog({
         argv: done ? ["weeek", "task", "done", id, "--column", String(done.id)] : ["weeek", "task", "done", id],
         patch: done ? { done: true, column: done.name, columnId: done.id } : { done: true },
         ok: "Задача выполнена",
+        undo: {
+          argv: [["weeek", "task", "reopen", id], ...(done && back && done.id !== here?.id ? [back] : [])],
+          patch: { done: false, ...backPatch },
+        },
       });
 
       if (done && done.id !== task.columnId) {
@@ -429,6 +441,7 @@ export function MoveDialog({
           argv: ["weeek", "task", "done", id],
           patch: { done: true },
           ok: "Задача выполнена",
+          undo: { argv: [["weeek", "task", "reopen", id]], patch: { done: false } },
         });
       }
     }
@@ -443,6 +456,7 @@ export function MoveDialog({
         argv: ["weeek", "task", "move", id, String(c.id)],
         patch: { column: c.name, columnId: c.id },
         ok: `Перенесено в «${c.name}»`,
+        undo: { argv: back ? [back] : [], patch: backPatch },
       });
     }
 
@@ -456,6 +470,7 @@ export function MoveDialog({
         argv: ["weeek", "task", "board", id, String(b.id)],
         patch: { board: b.name, boardId: b.id },
         ok: `Перенесено на доску «${b.name}»`,
+        undo: { argv: back ? [back] : [], patch: backPatch },
       });
     }
 
@@ -465,7 +480,18 @@ export function MoveDialog({
   const pick = (c: Choice) => {
     onClose();
     onApply(c.patch);
-    void write(c.argv, c.ok).then((ok) => !ok && onRevert());
+    const undo = c.undo.argv.length
+      ? async () => {
+          onApply(c.undo.patch);
+          for (const [i, argv] of c.undo.argv.entries()) {
+            const last = i === c.undo.argv.length - 1;
+
+            if (!(await write(argv, last ? "Отменено" : undefined))) return onRevert();
+          }
+        }
+      : undefined;
+
+    void write(c.argv, c.ok, undo).then((ok) => !ok && onRevert());
   };
 
   const groups = [
