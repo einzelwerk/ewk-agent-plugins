@@ -1,6 +1,6 @@
 // Карточка задачи в духе привычных трекеров: шапка с действиями (таймер, агент, завершить),
 // слева — суть (описание, подзадачи, время, комментарии), справа — свойства.
-import { useLayoutEffect, useRef, useState, type ReactNode } from "react";
+import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { useBbNavigate, useRpc } from "@get-bb/plugin-sdk/app";
 import { toast } from "sonner";
 import { Badge } from "@/components/ui/badge";
@@ -568,6 +568,24 @@ function TaskBody({ id, onOpen }: { id: number; onOpen: (id: number | null) => v
   const [log, setLog] = useState<{ minutes?: number; fromTimer?: boolean } | null>(null);
   const [agent, setAgent] = useState<Kind | null>(null);
   const copy = useCopiedFeedback();
+  const weeekTimer = Boolean(t?.timer);
+  const { reload } = card;
+
+  // Таймер в Weeek могут запустить или остановить там — перечитываем карточку: пока он идёт — часто,
+  // иначе раз в минуту и при возврате в окно. Перечитывание тихое, без скелетона.
+  useEffect(() => {
+    const every = setInterval(() => document.visibilityState === "visible" && reload(), weeekTimer ? 15_000 : 60_000);
+    const onShow = () => document.visibilityState === "visible" && reload();
+
+    document.addEventListener("visibilitychange", onShow);
+    window.addEventListener("focus", onShow);
+
+    return () => {
+      clearInterval(every);
+      document.removeEventListener("visibilitychange", onShow);
+      window.removeEventListener("focus", onShow);
+    };
+  }, [weeekTimer, reload]);
 
   if (!t) {
     if (card.error) return <ErrorBox text={card.error} />;

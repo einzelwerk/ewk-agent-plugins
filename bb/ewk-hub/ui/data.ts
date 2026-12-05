@@ -1,5 +1,5 @@
 // Данные страницы: типы ответов Hub, загрузка команд ewk, форматирование.
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { experimental_useRpcQuery as useRpcQuery, useRealtime, useRpc } from "@get-bb/plugin-sdk/app";
 import { rpcContract, type RunResult } from "../contract";
 
@@ -204,9 +204,11 @@ export function useEwk<T>(argv: string[] | null) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [key, tick]);
 
+  const reload = useCallback(() => setTick((t) => t + 1), []);
+
   return {
     ...state,
-    reload: () => setTick((t) => t + 1),
+    reload,
     /** Оптимистично поправить данные на месте, пока запись идёт в Weeek. */
     mutate: (fn: (d: T) => T) => setState((s) => (s.data === undefined ? s : { ...s, data: fn(s.data) })),
   };
