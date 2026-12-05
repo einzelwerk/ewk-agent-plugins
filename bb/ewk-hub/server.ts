@@ -1,7 +1,8 @@
 // EWK Hub для bb — сервер плагина.
 // Страница «EWK» (app.tsx) и агенты bb получают данные Hub: проекты Weeek, задачи, репозитории, doctor.
 // Агентам — только чтение: команды идут в Hub с пометкой «без записи». Человек кнопками на странице
-// может писать, но лишь командами из WRITE_COMMANDS (комментарий, связь репозитория, папка wiki);
+// может писать, но лишь командами из WRITE_COMMANDS (комментарий, колонка и доска задачи, закрыть,
+// списать своё время, связь репозитория, папка wiki);
 // всё пишется от его имени и попадает в журнал Hub.
 import { cliCommand, defineCli, experimental_PluginRpcRefusal, PluginCliError, type BbPluginApi } from "@get-bb/plugin-sdk";
 import { execFile } from "node:child_process";
@@ -10,7 +11,7 @@ import { homedir } from "node:os";
 import { dirname, join } from "node:path";
 import { promisify } from "node:util";
 import { z } from "zod";
-import { rpcContract, type ProjectRow, type ThreadKind } from "./contract";
+import { rpcContract, type ProjectRow, type ThreadKind, type TimerState } from "./contract";
 import { Hub, HubError, splitArgs } from "./hub";
 import { threadPrompt } from "./prompts";
 
@@ -21,6 +22,11 @@ const MAX_TOOL_OUTPUT = 60_000;
 /** Команды записи, которые разрешено выполнять кнопками страницы. */
 const WRITE_COMMANDS = [
   ["weeek", "task", "comment"],
+  ["weeek", "task", "move"],
+  ["weeek", "task", "board"],
+  ["weeek", "task", "done"],
+  ["weeek", "task", "reopen"],
+  ["weeek", "task", "log"],
   ["github", "link"],
   ["github", "unlink"],
   ["wiki", "create"],
@@ -243,6 +249,37 @@ export default async function plugin(bb: BbPluginApi) {
         .catch(refuse);
 
       return { threadId: thread.id };
+    },
+
+    "timer.get": async () => (await bb.storage.kv.get<TimerState>("timer")) ?? null,
+
+    "timer.start": async ({ taskId, title }) => {
+      const now = (await bb.storage.kv.get<TimerState>("timer")) ?? null;
+
+      if (now && now.taskId !== taskId) {
+        throw new experimental_PluginRpcRefusal({
+          code: "conflict",
+          message: `Уже идёт таймер по #${now.taskId} «${now.title}». Остановите его и спишите время.`,
+        });
+      }
+
+      const t = now ?? { taskId, title, startedAt: Date.now() };
+
+      await bb.storage.kv.set("timer", t);
+      bb.rpc.experimental_invalidate(["timer"]);
+      bb.realtime.publish("ewk-hub-timer", t);
+
+      return t;
+    },
+
+    "timer.stop": async () => {
+      const t = (await bb.storage.kv.get<TimerState>("timer")) ?? null;
+
+      await bb.storage.kv.delete("timer");
+      bb.rpc.experimental_invalidate(["timer"]);
+      bb.realtime.publish("ewk-hub-timer", null);
+
+      return t;
     },
 
     "thread.spawn": async ({ request, kind, taskId, title }) => {

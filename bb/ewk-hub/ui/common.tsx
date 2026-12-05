@@ -217,7 +217,7 @@ export function RichText({ text }: { text: string }) {
         URL_RE.lastIndex = 0;
         out.push(
           <Ext key={k++} href={chunk} className="break-all underline">
-            {chunk.replace(/^https?:\/\//, "").slice(0, 60)}
+            {chunk.replace(/^https?:\/\//, "")}
           </Ext>,
         );
         continue;

@@ -37,6 +37,7 @@ import { DoctorList } from "./ui/doctor";
 import { FolderSelect, useFolder } from "./ui/folders";
 import { Kanban, type KanbanColumn } from "./ui/kanban";
 import { SearchPalette } from "./ui/palette";
+import { TimerChip } from "./ui/actions";
 import { TaskDialog } from "./ui/task";
 
 type Open = (id: number | null) => void;
@@ -561,6 +562,7 @@ function EwkPage({ subPath }: PluginNavPanelProps) {
               <span className="flex-1 truncate text-left">Поиск задач, проектов, wiki…</span>
               <kbd className="rounded border border-border px-1.5 font-mono text-[10px]">Ctrl K</kbd>
             </button>
+            <TimerChip onOpen={setTask} />
           </div>
 
           {tab === "my" ? <MyBoard onOpen={setTask} /> : null}

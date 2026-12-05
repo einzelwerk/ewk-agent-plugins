@@ -1,6 +1,6 @@
-// Карточка задачи: слева — суть (название, агент, описание, связи, файлы, обсуждение),
-// справа — свойства одной колонкой (статус, люди, сроки, время), как в современных трекерах.
-import { useState, type ReactNode } from "react";
+// Карточка задачи: слева — суть (название, агент, описание, связи, файлы, время, обсуждение),
+// справа — свойства одной колонкой. В шапке — таймер и «Завершить»; статус и доску можно сменить.
+import { useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { useBbNavigate, useRpc } from "@get-bb/plugin-sdk/app";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
@@ -8,6 +8,7 @@ import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/compone
 import { Icon } from "@/components/ui/icon";
 import { cn } from "@/lib/utils";
 import { rpcContract } from "../contract";
+import { LogDialog, MoveDialog, TimerButton } from "./actions";
 import { AgentLauncher } from "./agent";
 import { Avatar, ErrorBox, Ext, Loading, PersonChip, Pill, Prop, RichText } from "./common";
 import {
@@ -15,12 +16,14 @@ import {
   fmtAgo,
   fmtDate,
   fmtMin,
+  fmtRel,
   PANEL,
   PRIORITY,
   STATUS_DOT,
   STATUS_TITLE,
   statusOf,
   useEwk,
+  type Board,
   type ProjectCard,
   type TaskCard,
 } from "./data";
@@ -34,7 +37,7 @@ function StatusDot({ status, className }: { status: string; className?: string }
 function Block({ title, children, right }: { title: string; children: ReactNode; right?: ReactNode }) {
   return (
     <section className="space-y-2">
-      <div className="flex items-center justify-between gap-2">
+      <div className="flex min-h-7 items-center justify-between gap-2">
         <h3 className="text-xs font-medium uppercase tracking-wide text-muted-foreground">{title}</h3>
         {right}
       </div>
@@ -43,26 +46,75 @@ function Block({ title, children, right }: { title: string; children: ReactNode;
   );
 }
 
-function daysTo(date: string): number {
-  return Math.round((new Date(date).getTime() - new Date(new Date().toDateString()).getTime()) / 86_400_000);
+/** Длинный текст свёрнут до ~14 строк, кнопка «Показать полностью». */
+function Collapsible({ children }: { children: ReactNode }) {
+  const ref = useRef<HTMLDivElement>(null);
+  const [long, setLong] = useState(false);
+  const [open, setOpen] = useState(false);
+
+  useLayoutEffect(() => {
+    if (ref.current) setLong(ref.current.scrollHeight > 340);
+  }, [children]);
+
+  return (
+    <div>
+      <div ref={ref} className={cn("relative", long && !open && "max-h-80 overflow-hidden")}>
+        {children}
+        {long && !open ? <div className="pointer-events-none absolute inset-x-0 bottom-0 h-16 bg-gradient-to-t from-background to-transparent" /> : null}
+      </div>
+      {long ? (
+        <button type="button" onClick={() => setOpen(!open)} className="mt-1 inline-flex items-center gap-1 text-sm text-muted-foreground hover:text-foreground">
+          <Icon name={open ? "ChevronDown" : "ChevronRight"} className="size-4" />
+          {open ? "Свернуть" : "Показать полностью"}
+        </button>
+      ) : null}
+    </div>
+  );
 }
 
-function Sidebar({ t, onProject }: { t: TaskCard; onProject: (id: number) => void }) {
+function Sidebar({
+  t,
+  onProject,
+  onMove,
+}: {
+  t: TaskCard;
+  onProject: (id: number) => void;
+  onMove: () => void;
+}) {
   const status = statusOf(t.column, t.done);
-  const over = t.estimateMin ? t.loggedMin > t.estimateMin : false;
-  const pct = t.estimateMin ? Math.min(100, Math.round((t.loggedMin / t.estimateMin) * 100)) : 0;
-  const due = t.dueDate && !t.done ? daysTo(t.dueDate) : null;
-  const people = Object.entries(t.timeByPerson).sort((a, b) => b[1] - a[1]);
+  const overdue = t.dueDate && !t.done && new Date(t.dueDate) < new Date(new Date().toDateString());
 
   return (
     <div className="divide-y divide-border">
       <div className="pb-2">
         <Prop label="Статус">
-          <span className="inline-flex items-center gap-2">
+          <button type="button" onClick={onMove} className="-mx-1.5 inline-flex max-w-full items-center gap-2 rounded-md px-1.5 py-0.5 text-left hover:bg-state-hover" title="Переместить или закрыть">
             <StatusDot status={status} />
-            {t.column ?? STATUS_TITLE[status]}
-            {t.done && t.completedAt ? <span className="text-xs text-muted-foreground">{fmtDate(t.completedAt)}</span> : null}
-          </span>
+            <span className="truncate">{t.done ? "Закрыта" : (t.column ?? STATUS_TITLE[status])}</span>
+            <Icon name="ChevronDown" className="size-3.5 shrink-0 text-muted-foreground" />
+          </button>
+          {t.done ? (
+            <span className="block text-xs text-muted-foreground">
+              {fmtDate(t.completedAt)}
+              {t.column ? ` · в колонке «${t.column}»` : ""}
+            </span>
+          ) : null}
+        </Prop>
+        <Prop label="Проект">
+          {t.projectId ? (
+            <span className="flex min-w-0 flex-wrap items-baseline gap-x-1">
+              <button type="button" className="truncate text-left hover:underline" onClick={() => onProject(t.projectId!)}>
+                {t.projectName}
+              </button>
+              {t.board ? (
+                <button type="button" onClick={onMove} className="text-muted-foreground hover:text-foreground hover:underline" title="Сменить доску">
+                  · {t.board}
+                </button>
+              ) : null}
+            </span>
+          ) : (
+            <span className="text-muted-foreground">без проекта</span>
+          )}
         </Prop>
         <Prop label="Исполнители">
           {t.assignees.length ? (
@@ -75,25 +127,11 @@ function Sidebar({ t, onProject }: { t: TaskCard; onProject: (id: number) => voi
             <span className="text-muted-foreground">не назначены</span>
           )}
         </Prop>
-        <Prop label="Проект">
-          {t.projectId ? (
-            <button type="button" className="text-left hover:underline" onClick={() => onProject(t.projectId!)}>
-              {t.projectName}
-            </button>
-          ) : (
-            <span className="text-muted-foreground">без проекта</span>
-          )}
-          {t.board ? <span className="block text-xs text-muted-foreground">доска {t.board}</span> : null}
-        </Prop>
         <Prop label="Срок">
           {t.dueDate ? (
-            <span className={cn(due !== null && due < 0 && "text-destructive")}>
+            <span className={cn(overdue && "text-destructive")}>
               {fmtDate(t.dueDate)}
-              {due !== null ? (
-                <span className="block text-xs text-muted-foreground">
-                  {due < 0 ? `просрочен на ${-due} дн.` : due === 0 ? "сегодня" : `через ${due} дн.`}
-                </span>
-              ) : null}
+              {!t.done ? <span className={cn("text-muted-foreground", overdue && "text-destructive/80")}> · {fmtRel(t.dueDate)}</span> : null}
             </span>
           ) : (
             <span className="text-muted-foreground">—</span>
@@ -116,41 +154,87 @@ function Sidebar({ t, onProject }: { t: TaskCard; onProject: (id: number) => voi
           </Prop>
         ) : null}
       </div>
-
-      <div className="py-2">
-        <Prop label="Время">
-          <span className={cn("tabular-nums", over && "text-destructive")}>
-            {fmtMin(t.loggedMin)} <span className="text-muted-foreground">из {fmtMin(t.estimateMin)}</span>
-          </span>
-          {t.estimateMin ? (
-            <span className="mt-1.5 block h-1.5 overflow-hidden rounded-full bg-muted">
-              <span className={cn("block h-full rounded-full", over ? "bg-destructive" : "bg-foreground/60")} style={{ width: `${pct}%` }} />
-            </span>
-          ) : null}
-          {over && t.estimateMin ? (
-            <span className="mt-1 block text-xs text-destructive">в {(t.loggedMin / t.estimateMin).toFixed(1)} раза больше оценки</span>
-          ) : null}
-        </Prop>
-        {people.length > 1 || (people.length === 1 && !t.assignees.includes(people[0]![0])) ? (
-          <div className="space-y-1 pb-1 pl-[7.5rem] pr-0 text-xs">
-            {people.map(([who, m]) => (
-              <div key={who} className="flex items-center gap-1.5">
-                <Avatar name={who} size="xs" />
-                <span className="min-w-0 flex-1 truncate">{who}</span>
-                <span className="tabular-nums text-muted-foreground">{fmtMin(m)}</span>
-              </div>
-            ))}
-          </div>
-        ) : null}
-        {t.lastLoggedAt ? <Prop label="Последнее время">{fmtDate(t.lastLoggedAt)}</Prop> : null}
-      </div>
-
       <div className="pt-2">
         <Prop label="Автор">{t.author ? <PersonChip name={t.author} /> : "—"}</Prop>
         <Prop label="Создана">{fmtDate(t.createdAt)}</Prop>
         <Prop label="Обновлена">{fmtAgo(t.updatedAt)}</Prop>
       </div>
     </div>
+  );
+}
+
+/** Время как в Weeek: итог, обычное и сверхурочное отдельно, записи по дням. */
+function TimeBlock({ t, onLog }: { t: TaskCard; onLog: () => void }) {
+  const entries = t.timeEntries ?? [];
+  const regular = entries.filter((e) => !e.overtime).reduce((s, e) => s + e.minutes, 0);
+  const overtime = entries.filter((e) => e.overtime).reduce((s, e) => s + e.minutes, 0);
+  const total = regular + overtime;
+  const over = t.estimateMin ? total > t.estimateMin : false;
+  const pct = t.estimateMin ? Math.min(100, Math.round((total / t.estimateMin) * 100)) : 0;
+  const max = Math.max(1, ...entries.map((e) => e.minutes));
+  const [all, setAll] = useState(false);
+  const shown = all ? entries : entries.slice(0, 8);
+
+  return (
+    <Block
+      title="Время"
+      right={
+        <Button size="sm" variant="ghost" onClick={onLog}>
+          <Icon name="Clock" /> Списать время
+        </Button>
+      }
+    >
+      <div className="space-y-3 rounded-lg border border-border p-3">
+        <div className="flex flex-wrap items-baseline gap-x-5 gap-y-1 text-sm">
+          <span>
+            <span className={cn("text-lg font-semibold tabular-nums", over && "text-destructive")}>{fmtMin(total)}</span>
+            <span className="text-muted-foreground"> из {fmtMin(t.estimateMin)}</span>
+          </span>
+          <span className="text-muted-foreground">
+            обычное <span className="tabular-nums text-foreground">{fmtMin(regular)}</span>
+          </span>
+          <span className="text-muted-foreground">
+            сверхурочно <span className={cn("tabular-nums", overtime ? "text-amber-600 dark:text-amber-400" : "text-foreground")}>{fmtMin(overtime)}</span>
+          </span>
+          {over && t.estimateMin ? <span className="text-xs text-destructive">в {(total / t.estimateMin).toFixed(1)} раза больше оценки</span> : null}
+        </div>
+        {t.estimateMin ? (
+          <div className="h-1.5 overflow-hidden rounded-full bg-muted">
+            <div className={cn("h-full rounded-full", over ? "bg-destructive" : "bg-sky-500")} style={{ width: `${pct}%` }} />
+          </div>
+        ) : null}
+        {entries.length ? (
+          <ul className="space-y-1.5">
+            {shown.map((e, i) => (
+              <li key={i} className="grid grid-cols-[5.5rem_minmax(0,12rem)_1fr_4.5rem] items-center gap-3 text-sm">
+                <span className="text-xs text-muted-foreground">{fmtDate(e.date)}</span>
+                <span className="flex min-w-0 items-center gap-1.5">
+                  <Avatar name={e.person} size="xs" />
+                  <span className="truncate">{e.person}</span>
+                </span>
+                <span className="h-2 overflow-hidden rounded-full bg-muted">
+                  <span
+                    className={cn("block h-full rounded-full", e.overtime ? "bg-amber-500" : "bg-sky-500/70")}
+                    style={{ width: `${Math.max(4, Math.round((e.minutes / max) * 100))}%` }}
+                  />
+                </span>
+                <span className="text-right tabular-nums">
+                  {fmtMin(e.minutes)}
+                  {e.overtime ? <span className="block text-[10px] text-amber-600 dark:text-amber-400">сверхурочно</span> : null}
+                </span>
+              </li>
+            ))}
+          </ul>
+        ) : (
+          <p className="text-sm text-muted-foreground">Время ещё не списывали.</p>
+        )}
+        {entries.length > shown.length ? (
+          <button type="button" onClick={() => setAll(true)} className="text-sm text-muted-foreground hover:text-foreground">
+            Все записи — {entries.length}
+          </button>
+        ) : null}
+      </div>
+    </Block>
   );
 }
 
@@ -207,9 +291,7 @@ function Comments({ t, reload }: { t: TaskCard; reload: () => void }) {
             className="block w-full resize-y bg-transparent px-3 py-2 text-sm outline-none"
           />
           <div className="flex items-center justify-between gap-2 border-t border-border px-2 py-1.5">
-            <span className="text-xs text-muted-foreground">
-              Уйдёт от «EWK Agent» с подписью «ваше имя через EWK Hub» · Ctrl+Enter
-            </span>
+            <span className="text-xs text-muted-foreground">Уйдёт от «EWK Agent» с подписью «ваше имя через EWK Hub» · Ctrl+Enter</span>
             <Button size="sm" disabled={sending || !text.trim()} onClick={() => void send()}>
               <Icon name="Sent" /> {sending ? "Отправляю…" : "Отправить"}
             </Button>
@@ -226,6 +308,9 @@ function TaskBody({ id, onOpen }: { id: number; onOpen: (id: number | null) => v
   // Hub отдаёт объект; на всякий случай принимаем и массив из одной задачи.
   const t = (Array.isArray(card.data) ? card.data[0] : card.data) as TaskCard | undefined;
   const project = useEwk<ProjectCard>(t?.projectId ? ["project", String(t.projectId)] : null);
+  const boards = useEwk<Board[]>(t?.projectId ? ["weeek", "boards", String(t.projectId)] : null);
+  const [move, setMove] = useState<"close" | "move" | null>(null);
+  const [log, setLog] = useState<{ minutes?: number } | null>(null);
 
   if (!t) {
     if (card.error) return <ErrorBox text={card.error} />;
@@ -247,7 +332,7 @@ function TaskBody({ id, onOpen }: { id: number; onOpen: (id: number | null) => v
 
   return (
     <div className="flex h-full min-h-0 flex-col">
-      <div className="flex items-center gap-2 border-b border-border px-5 py-2.5 pr-12 text-sm">
+      <div className="flex flex-wrap items-center gap-2 border-b border-border px-5 py-2 pr-12 text-sm">
         <button
           type="button"
           className="rounded-md border border-border px-1.5 py-0.5 font-mono text-xs text-muted-foreground hover:text-foreground"
@@ -256,17 +341,20 @@ function TaskBody({ id, onOpen }: { id: number; onOpen: (id: number | null) => v
         >
           #{t.id}
         </button>
-        <span className="min-w-0 truncate text-muted-foreground">
+        <span className="min-w-0 flex-1 truncate text-muted-foreground">
           {t.projectName ?? "без проекта"}
           {t.board ? ` › ${t.board}` : ""}
         </span>
-        <div className="flex-1" />
-        <Ext href={t.url} className="inline-flex items-center gap-1 text-xs text-muted-foreground">
+        <TimerButton taskId={t.id} title={t.title} onStop={(minutes) => setLog({ minutes })} />
+        <Button size="sm" variant={t.done ? "outline" : "default"} disabled={!t.projectId} onClick={() => setMove("close")}>
+          <Icon name={t.done ? "ArrowReloadHorizontal" : "Check"} /> {t.done ? "Открыть снова" : "Завершить"}
+        </Button>
+        <Ext href={t.url} className="inline-flex items-center gap-1 px-1 text-xs text-muted-foreground">
           <Icon name="ExternalLink" className="size-3.5" /> Weeek
         </Ext>
       </div>
 
-      <div className="grid min-h-0 flex-1 md:grid-cols-[minmax(0,1fr)_20rem]">
+      <div className="grid min-h-0 flex-1 md:grid-cols-[minmax(0,1fr)_19rem]">
         <div className="min-h-0 space-y-6 overflow-y-auto px-6 py-5">
           <div className="space-y-1">
             <DialogTitle className="text-xl font-semibold leading-snug">{t.title}</DialogTitle>
@@ -280,7 +368,9 @@ function TaskBody({ id, onOpen }: { id: number; onOpen: (id: number | null) => v
 
           <Block title="Описание">
             {t.description.trim() ? (
-              <RichText text={t.description.replace(FILE_URL, "(вложение)")} />
+              <Collapsible>
+                <RichText text={t.description.replace(FILE_URL, "(вложение)")} />
+              </Collapsible>
             ) : (
               <p className="text-sm text-muted-foreground">Без описания.</p>
             )}
@@ -291,11 +381,7 @@ function TaskBody({ id, onOpen }: { id: number; onOpen: (id: number | null) => v
               <ul className="divide-y divide-border overflow-hidden rounded-lg border border-border text-sm">
                 {links.map((l) => (
                   <li key={`${l.rel}:${l.id}`}>
-                    <button
-                      type="button"
-                      className="flex w-full items-center gap-3 px-3 py-2 text-left hover:bg-state-hover"
-                      onClick={() => onOpen(l.id)}
-                    >
+                    <button type="button" className="flex w-full items-center gap-3 px-3 py-2 text-left hover:bg-state-hover" onClick={() => onOpen(l.id)}>
                       <StatusDot status={l.status ?? "другое"} />
                       <span className="font-mono text-xs text-muted-foreground">#{l.id}</span>
                       <span className="min-w-0 flex-1 truncate">{l.title ?? ""}</span>
@@ -318,17 +404,28 @@ function TaskBody({ id, onOpen }: { id: number; onOpen: (id: number | null) => v
                   </span>
                 ))}
               </div>
-              <p className="text-xs text-muted-foreground">Агент читает файлы сам: ewk weeek file {t.files[0]!.ref}</p>
             </Block>
           ) : null}
+
+          <TimeBlock t={t} onLog={() => setLog({})} />
 
           <Comments t={t} reload={card.reload} />
         </div>
 
         <aside className="min-h-0 overflow-y-auto border-t border-border bg-muted/20 px-4 py-3 md:border-l md:border-t-0">
-          <Sidebar t={t} onProject={toProject} />
+          <Sidebar t={t} onProject={toProject} onMove={() => t.projectId && setMove("move")} />
         </aside>
       </div>
+
+      <MoveDialog
+        task={{ id: t.id, done: t.done, boardId: t.boardId, columnId: t.columnId }}
+        boards={boards.data ?? []}
+        open={move !== null}
+        mode={move ?? "move"}
+        onClose={() => setMove(null)}
+        onDone={() => (card.reload(), boards.reload())}
+      />
+      <LogDialog taskId={t.id} open={log !== null} minutes={log?.minutes} onClose={() => setLog(null)} onDone={card.reload} />
     </div>
   );
 }

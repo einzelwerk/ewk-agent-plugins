@@ -58,6 +58,10 @@ export interface TaskCard {
   description: string;
   commentsCount: number;
   comments: Array<{ id: number; author: string; at: string; replyToAuthor: string | null; text: string }>;
+  timeEntries: Array<{ date: string; person: string; minutes: number; overtime: boolean }>;
+  timer: { person: string | null; startedAt: string } | null;
+  boardId: number | null;
+  columnId: number | null;
 }
 
 export interface Board {
@@ -198,8 +202,28 @@ export const fmtMin = (m: number | null | undefined) => {
   return h ? (r ? `${h}ч ${r}м` : `${h}ч`) : `${r}м`;
 };
 
-export const fmtDate = (s: string | null | undefined) =>
-  s ? new Date(s).toLocaleDateString("ru-RU", { day: "numeric", month: "short", year: "numeric" }) : "—";
+/** «5 дек. 26» — год двумя цифрами. */
+export const fmtDate = (s: string | null | undefined) => {
+  if (!s) return "—";
+  const d = new Date(s);
+
+  return `${d.toLocaleDateString("ru-RU", { day: "numeric", month: "short" })} ${String(d.getFullYear()).slice(2)}`;
+};
+
+/** «сегодня», «вчера», «через 3 дн.», «2 дн. назад» — для сроков и дат записей. */
+export const fmtRel = (s: string | null | undefined) => {
+  if (!s) return "";
+  const d = Math.round((new Date(s.slice(0, 10)).getTime() - new Date(new Date().toDateString()).getTime()) / 86_400_000);
+
+  return d === 0 ? "сегодня" : d === -1 ? "вчера" : d === 1 ? "завтра" : d > 0 ? `через ${d} дн.` : `${-d} дн. назад`;
+};
+
+/** Сегодня, ГГГГ-ММ-ДД по местному времени. */
+export const todayIso = () => {
+  const d = new Date();
+
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+};
 
 export const fmtAgo = (s: string | null | undefined) => {
   if (!s) return "—";
