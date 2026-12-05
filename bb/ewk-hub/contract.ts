@@ -85,6 +85,42 @@ export const rpcContract = defineRpcContract({
     output: z.object({ threadId: z.string() }),
   },
 
+  /**
+   * Запустить тред из встроенного композера bb (выбор папки, модели, окружения — там же).
+   * request — NewThreadRequest как есть; плагин добавляет название и метку задачи.
+   */
+  "thread.spawn": {
+    input: z
+      .object({
+        request: z.record(z.string(), z.unknown()),
+        kind: threadKind,
+        taskId: z.number().int().positive().nullable(),
+        title: z.string().max(500),
+      })
+      .strict(),
+    output: z.object({ threadId: z.string() }),
+  },
+
+  /** Куда клонировать репозитории и какие репозитории уже есть локально. */
+  "folders.info": {
+    input: z.null(),
+    output: z.object({ base: z.string() }),
+  },
+
+  /**
+   * Склонировать репозиторий einzelwerk/<repo> в <base>/<repo> и добавить его проектом bb.
+   * Ничего не перезаписывает: если папка уже есть и это тот же репозиторий — просто добавляет проект.
+   */
+  "folders.clone": {
+    input: z
+      .object({
+        repo: z.string().regex(/^[A-Za-z0-9._-]{1,100}$/),
+        weeekProjectId: z.number().int().positive().nullable(),
+      })
+      .strict(),
+    output: z.object({ bbProjectId: z.string(), path: z.string(), cloned: z.boolean() }),
+  },
+
   /** Задача Weeek, по которой запущен тред (если запущен из плагина). */
   "thread.task": {
     input: z.object({ threadId: z.string().min(1) }).strict(),

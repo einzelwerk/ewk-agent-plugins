@@ -8,7 +8,7 @@ import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/compone
 import { Icon } from "@/components/ui/icon";
 import { cn } from "@/lib/utils";
 import { rpcContract } from "../contract";
-import { ErrorBox, LEVEL, LevelPill, Loading, Muted } from "./common";
+import { ErrorBox, LEVEL, Loading, Muted } from "./common";
 import { errText, type DoctorCheck, type DoctorData, type DoctorItem, type FixAction, type Level } from "./data";
 import { FolderSelect, folderForRepo, useBbProjects, useStartThread } from "./folders";
 
@@ -21,27 +21,99 @@ const KIND_ICON: Record<FixAction["kind"], string> = {
   details: "Eye",
 };
 
-function CopyBlock({ text }: { text: string }) {
+function CopyBlock({ text, label = "Текст" }: { text: string; label?: string }) {
   return (
-    <div className="relative">
-      <pre className="max-h-64 overflow-auto whitespace-pre-wrap rounded-md border border-border bg-muted/40 p-3 pr-20 font-mono text-xs">
-        {text}
-      </pre>
-      <Button
-        size="sm"
-        variant="outline"
-        className="absolute right-2 top-2"
-        onClick={() => void navigator.clipboard.writeText(text).then(() => toast.success("Скопировано"))}
-      >
-        <Icon name="Copy" /> Копировать
-      </Button>
+    <div className="overflow-hidden rounded-lg border border-border">
+      <div className="flex items-center justify-between gap-2 border-b border-border bg-muted/40 px-3 py-1.5">
+        <span className="text-xs text-muted-foreground">{label}</span>
+        <Button
+          size="sm"
+          variant="ghost"
+          onClick={() => void navigator.clipboard.writeText(text).then(() => toast.success("Скопировано"))}
+        >
+          <Icon name="Copy" /> Копировать
+        </Button>
+      </div>
+      <pre className="max-h-64 overflow-auto whitespace-pre-wrap p-3 font-mono text-xs">{text}</pre>
+    </div>
+  );
+}
+
+function Steps({ steps }: { steps: string[] }) {
+  return (
+    <ol className="space-y-2">
+      {steps.map((s, i) => (
+        <li key={i} className="flex gap-3 text-sm">
+          <span className="flex size-5 shrink-0 items-center justify-center rounded-full bg-muted text-xs font-medium">{i + 1}</span>
+          <span className="pt-px">{s}</span>
+        </li>
+      ))}
+    </ol>
+  );
+}
+
+function ManualFix({ action }: { action: Extract<FixAction, { kind: "manual" }> }) {
+  const nav = useBbNavigate();
+  const [value, setValue] = useState(action.input?.value ?? "");
+  const text = action.input ? action.input.template.replaceAll("{value}", value.trim() || "…") : action.text;
+  const open = () => action.url && (nav.openUrl(action.url) ? undefined : window.open(action.url, "_blank", "noopener"));
+
+  return (
+    <div className="space-y-5">
+      <div className="space-y-1">
+        <DialogTitle>{action.title}</DialogTitle>
+        <DialogDescription>Hub не может поменять это сам — нужно пару действий вручную.</DialogDescription>
+      </div>
+      <Steps steps={action.steps} />
+      {action.input ? (
+        <label className="block space-y-1.5">
+          <span className="text-sm font-medium">{action.input.label}</span>
+          <input
+            list="ewk-fix-options"
+            value={value}
+            autoFocus
+            onChange={(e) => setValue(e.target.value)}
+            placeholder={action.input.placeholder}
+            className="h-9 w-full rounded-md border border-input bg-transparent px-3 text-sm outline-none focus-visible:ring-1 focus-visible:ring-ring"
+          />
+          <datalist id="ewk-fix-options">
+            {action.input.options.map((o) => (
+              <option key={o} value={o} />
+            ))}
+          </datalist>
+          <span className="block text-xs text-muted-foreground">
+            Начните вводить — подскажем из {action.input.options.length} известных.
+          </span>
+        </label>
+      ) : null}
+      {text ? <CopyBlock text={text} label={action.input ? "Готовый текст" : "Текст"} /> : null}
+      {action.url ? (
+        <div className="flex justify-end gap-2 border-t border-border pt-4">
+          {text ? (
+            <Button
+              variant="outline"
+              disabled={Boolean(action.input && !value.trim())}
+              onClick={() =>
+                void navigator.clipboard.writeText(text).then(() => {
+                  toast.success("Скопировано — вставьте в Weeek");
+                  open();
+                })
+              }
+            >
+              <Icon name="Copy" /> Скопировать и открыть
+            </Button>
+          ) : null}
+          <Button onClick={open}>
+            <Icon name="ExternalLink" /> {action.urlLabel ?? "Открыть"}
+          </Button>
+        </div>
+      ) : null}
     </div>
   );
 }
 
 function FixBody({ action, item, onDone }: { action: FixAction; item: DoctorItem; onDone: () => void }) {
   const rpc = useRpc<typeof rpcContract>();
-  const nav = useBbNavigate();
   const projects = useBbProjects();
   const { start, busy } = useStartThread();
   const [running, setRunning] = useState(false);
@@ -135,25 +207,7 @@ function FixBody({ action, item, onDone }: { action: FixAction; item: DoctorItem
         </div>
       );
     case "manual":
-      return (
-        <div className="space-y-4">
-          <DialogTitle>{action.title}</DialogTitle>
-          <DialogDescription>Это нужно сделать вручную — Hub не может изменить это сам.</DialogDescription>
-          <ol className="list-decimal space-y-1.5 pl-5 text-sm">
-            {action.steps.map((s, i) => (
-              <li key={i}>{s}</li>
-            ))}
-          </ol>
-          {action.text ? <CopyBlock text={action.text} /> : null}
-          {action.url ? (
-            <div className="flex justify-end">
-              <Button onClick={() => (nav.openUrl(action.url!) ? undefined : window.open(action.url, "_blank", "noopener"))}>
-                <Icon name="ExternalLink" /> {action.urlLabel ?? "Открыть"}
-              </Button>
-            </div>
-          ) : null}
-        </div>
-      );
+      return <ManualFix action={action} />;
     case "details":
       return (
         <div className="space-y-4">
@@ -206,13 +260,14 @@ function CheckBlock({
   const [open, setOpen] = useState(defaultOpen);
   const [all, setAll] = useState(false);
   const shown = all ? check.items : check.items.slice(0, 20);
+  const lv = LEVEL[check.level];
 
   return (
-    <div className="rounded-lg border border-border bg-card">
-      <button type="button" className="flex w-full items-start gap-3 p-3 text-left" onClick={() => setOpen(!open)}>
-        <Icon name={open ? "ChevronDown" : "ChevronRight"} className="mt-0.5 size-4 shrink-0 text-muted-foreground" />
-        <div className="min-w-0 flex-1 space-y-1">
-          <div className="flex flex-wrap items-center gap-2">
+    <div className="overflow-hidden rounded-lg border border-border bg-card">
+      <button type="button" className="flex w-full items-start gap-3 p-3 text-left hover:bg-state-hover" onClick={() => setOpen(!open)}>
+        <Icon name={lv.icon} className={cn("mt-0.5 size-4 shrink-0", lv.iconClass)} />
+        <div className="min-w-0 flex-1 space-y-0.5">
+          <div className="flex flex-wrap items-baseline gap-x-2">
             <span className="text-sm font-medium">{check.title}</span>
             <span className="text-xs text-muted-foreground">
               {SERVICE[check.service]} · {check.count}
@@ -220,36 +275,41 @@ function CheckBlock({
           </div>
           <p className="text-xs text-muted-foreground">{check.hint}</p>
         </div>
+        <Icon name={open ? "ChevronDown" : "ChevronRight"} className="mt-0.5 size-4 shrink-0 text-muted-foreground" />
       </button>
       {open ? (
         <ul className="divide-y divide-border border-t border-border">
-          {shown.map((i, n) => (
-            <li key={n} className="flex flex-wrap items-center gap-2 px-3 py-1.5 text-sm">
-              <span className="min-w-0 flex-1">
-                {i.projectId && onOpenProject && i.project && !i.text.includes(i.project) ? (
-                  <button type="button" className="mr-1 text-muted-foreground hover:underline" onClick={() => onOpenProject(i.projectId!)}>
-                    {i.project}:
-                  </button>
-                ) : null}
-                {i.projectId && onOpenProject && i.project && i.text.includes(i.project) ? (
-                  <button type="button" className="text-left hover:underline" onClick={() => onOpenProject(i.projectId!)}>
-                    {i.text}
+          {shown.map((i, n) => {
+            const label = i.projectId && onOpenProject && i.project && !i.text.includes(i.project) ? `${i.project}: ${i.text}` : i.text;
+
+            return (
+              <li key={n} className="flex min-h-10 items-center gap-3 px-3 py-1.5 pl-10 text-sm">
+                {i.projectId && onOpenProject ? (
+                  <button
+                    type="button"
+                    className="min-w-0 flex-1 truncate text-left hover:underline"
+                    title="Открыть проект"
+                    onClick={() => onOpenProject(i.projectId!)}
+                  >
+                    {label}
                   </button>
                 ) : (
-                  i.text
+                  <span className="min-w-0 flex-1 truncate" title={label}>
+                    {label}
+                  </span>
                 )}
-              </span>
-              <span className="flex flex-wrap gap-1">
-                {(i.actions ?? []).map((a, k) => (
-                  <Button key={k} size="sm" variant={a.kind === "run" ? "secondary" : "ghost"} onClick={() => onFix(a, i)}>
-                    <Icon name={KIND_ICON[a.kind]} /> {a.label}
-                  </Button>
-                ))}
-              </span>
-            </li>
-          ))}
+                <span className="flex shrink-0 flex-wrap justify-end gap-1">
+                  {(i.actions ?? []).map((a, k) => (
+                    <Button key={k} size="sm" variant={k === 0 ? "outline" : "ghost"} onClick={() => onFix(a, i)}>
+                      <Icon name={KIND_ICON[a.kind]} /> {a.label}
+                    </Button>
+                  ))}
+                </span>
+              </li>
+            );
+          })}
           {check.items.length > shown.length ? (
-            <li className="px-3 py-2">
+            <li className="px-3 py-2 pl-10">
               <Button size="sm" variant="ghost" onClick={() => setAll(true)}>
                 Показать ещё {check.items.length - shown.length}
               </Button>
@@ -284,52 +344,54 @@ export function DoctorList({
   if (error) return <ErrorBox text={error} />;
   if (!data) return null;
 
-  const counts = (["error", "warning", "info"] as const).map((l) => ({
-    level: l,
-    n: data.checks.filter((c) => c.level === l).reduce((s, c) => s + c.count, 0),
-  }));
+  const count = (l: Level) => data.checks.filter((c) => c.level === l).reduce((s, c) => s + c.count, 0);
   const checks = data.checks.filter((c) => level === "all" || c.level === level);
+  const filters: Array<{ id: Level | "all"; label: string; n: number; icon?: string; iconClass?: string }> = [
+    { id: "all", label: "Все", n: data.checks.reduce((s, c) => s + c.count, 0) },
+    ...(["error", "warning", "info"] as const).map((l) => ({
+      id: l,
+      label: LEVEL[l].plural,
+      n: count(l),
+      icon: LEVEL[l].icon,
+      iconClass: LEVEL[l].iconClass,
+    })),
+  ];
 
   return (
     <div className="space-y-3">
       <div className="flex flex-wrap items-center gap-2">
-        {counts.map(({ level: l, n }) => (
-          <button
-            key={l}
-            type="button"
-            onClick={() => setLevel(level === l ? "all" : l)}
-            className={cn("rounded-md", level === l && "ring-1 ring-ring")}
-            title={level === l ? "Показать все" : `Только «${LEVEL[l].label}»`}
-          >
-            <LevelPill level={l} count={n} />
-          </button>
-        ))}
+        <div className="inline-flex rounded-lg border border-border bg-card p-0.5">
+          {filters.map((f) => (
+            <button
+              key={f.id}
+              type="button"
+              onClick={() => setLevel(f.id)}
+              className={cn(
+                "inline-flex items-center gap-1.5 rounded-md px-3 py-1 text-sm transition-colors",
+                level === f.id ? "bg-state-active text-foreground" : "text-muted-foreground hover:text-foreground",
+              )}
+            >
+              {f.icon ? <Icon name={f.icon} className={cn("size-3.5", f.iconClass)} /> : null}
+              {f.label}
+              <span className="tabular-nums text-xs text-muted-foreground">{f.n}</span>
+            </button>
+          ))}
+        </div>
         <div className="flex-1" />
         <Button size="sm" variant="ghost" onClick={reload} disabled={loading} aria-label="Обновить">
           <Icon name="ArrowReloadHorizontal" />
         </Button>
       </div>
       {!checks.length ? <Muted className="rounded-lg border border-border">Отклонений нет.</Muted> : null}
-      {(["error", "warning", "info"] as const).map((l) => {
-        const group = checks.filter((c) => c.level === l);
-
-        if (!group.length) return null;
-
-        return (
-          <div key={l} className="space-y-2">
-            {!compact ? <LevelPill level={l} /> : null}
-            {group.map((c) => (
-              <CheckBlock
-                key={`${c.service}:${c.code}`}
-                check={c}
-                defaultOpen={l !== "info" || Boolean(compact)}
-                onFix={(action, item) => setFix({ action, item })}
-                onOpenProject={onOpenProject}
-              />
-            ))}
-          </div>
-        );
-      })}
+      {checks.map((c) => (
+        <CheckBlock
+          key={`${c.service}:${c.code}`}
+          check={c}
+          defaultOpen={Boolean(compact) || (c.level !== "info" && checks.length <= 6)}
+          onFix={(action, item) => setFix({ action, item })}
+          onOpenProject={onOpenProject}
+        />
+      ))}
       {data.notes.length ? <p className="text-xs text-muted-foreground">{data.notes.join(" ")}</p> : null}
       <FixDialog fix={fix} onClose={() => setFix(null)} onDone={reload} />
     </div>

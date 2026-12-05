@@ -1,6 +1,6 @@
 // EWK Hub для bb — раздел «EWK»: мои задачи (канбан), проекты и их доски, doctor, поиск,
 // окно задачи с запуском агента и комментариями. На главной bb — мои задачи, в треде — его задача Weeek.
-import { useMemo, useState, type ReactNode } from "react";
+import { useEffect, useMemo, useState, type ReactNode } from "react";
 import {
   definePluginApp,
   experimental_DetailRow as DetailRow,
@@ -15,10 +15,9 @@ import {
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Icon } from "@/components/ui/icon";
-import { Input } from "@/components/ui/input";
 import { cn } from "@/lib/utils";
 import { rpcContract, type ProjectRow } from "./contract";
-import { ErrorBox, Ext, Loading, Muted, Pill, Section, Stat, Tabs } from "./ui/common";
+import { Avatar, ErrorBox, Ext, Loading, Muted, Pill, SearchField, Section, Tabs } from "./ui/common";
 import {
   errText,
   fmtAgo,
@@ -31,14 +30,13 @@ import {
   type Board,
   type DoctorData,
   type ProjectCard,
-  type SearchData,
   type Task,
   type TaskCard,
-  type WikiHit,
 } from "./ui/data";
 import { DoctorList } from "./ui/doctor";
 import { FolderSelect, useFolder } from "./ui/folders";
-import { Kanban, TaskTile, type KanbanColumn } from "./ui/kanban";
+import { Kanban, type KanbanColumn } from "./ui/kanban";
+import { SearchPalette } from "./ui/palette";
 import { TaskDialog } from "./ui/task";
 
 type Open = (id: number | null) => void;
@@ -110,9 +108,15 @@ function MyBoard({ onOpen }: { onOpen: Open }) {
   const open = useEwk<Task[]>(["my", "tasks", "--limit", "all"]);
   const done = useEwk<Task[]>(["weeek", "tasks", "--assignee", "me", "--done", "--since", "7d", "--limit", "50"]);
   const [project, setProject] = useState("");
+  const [q, setQ] = useState("");
   const all = useMemo(() => [...(open.data ?? []), ...(done.data ?? [])], [open.data, done.data]);
   const projects = useMemo(() => [...new Set(all.map((t) => t.projectName ?? "без проекта"))].sort(), [all]);
-  const shown = all.filter((t) => !project || (t.projectName ?? "без проекта") === project);
+  const s = q.trim().toLowerCase();
+  const shown = all.filter(
+    (t) =>
+      (!project || (t.projectName ?? "без проекта") === project) &&
+      (!s || t.title.toLowerCase().includes(s) || String(t.id).includes(s.replace("#", ""))),
+  );
   const cols = byStatus(shown);
   const doneCol = cols.find((c) => c.id === "готово");
 
@@ -120,16 +124,17 @@ function MyBoard({ onOpen }: { onOpen: Open }) {
 
   return (
     <Section
-      title={`Мои задачи${open.data ? ` — ${open.data.length} открыто` : ""}`}
+      title={`Мои задачи${open.data ? ` · ${open.data.length} открыто` : ""}`}
       bare
       right={
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
+          <SearchField className="w-60" value={q} onChange={setQ} placeholder="Название или номер" />
           <select
-            className="h-8 rounded-md border border-input bg-transparent px-2 text-sm"
+            className="h-8 max-w-64 rounded-md border border-input bg-transparent px-2 text-sm"
             value={project}
             onChange={(e) => setProject(e.target.value)}
           >
-            <option value="">Все проекты</option>
+            <option value="">Все проекты · {projects.length}</option>
             {projects.map((p) => (
               <option key={p} value={p}>
                 {p}
@@ -155,49 +160,53 @@ function MyBoard({ onOpen }: { onOpen: Open }) {
 
 // ── проекты ──
 
+type ProjectFilter = "active" | "issues" | "all";
+
 function ProjectsList() {
   const nav = useBbNavigate();
-  const [all, setAll] = useState(false);
+  const [filter, setFilter] = useState<ProjectFilter>("active");
   const [q, setQ] = useState("");
-  const [onlyIssues, setOnlyIssues] = useState(false);
-  const overview = useRpcQuery({ contract: rpcContract, method: "projects.overview", input: { all } });
+  const overview = useRpcQuery({ contract: rpcContract, method: "projects.overview", input: { all: filter === "all" } });
+  const list = overview.data?.projects ?? [];
+  const issues = list.filter((p: ProjectRow) => p.issues > 0).length;
 
   const rows = useMemo(() => {
     const s = q.trim().toLowerCase();
 
-    return (overview.data?.projects ?? []).filter(
+    return list.filter(
       (p: ProjectRow) =>
-        (!onlyIssues || p.issues > 0) &&
+        (filter !== "issues" || p.issues > 0) &&
         (!s ||
           p.name.toLowerCase().includes(s) ||
           (p.client ?? "").toLowerCase().includes(s) ||
           p.repos.some((r) => r.includes(s))),
     );
-  }, [overview.data, q, onlyIssues]);
+  }, [list, q, filter]);
 
   return (
     <Section
-      title={`Проекты${overview.data ? ` — ${rows.length}` : ""}`}
+      title={`Проекты${overview.data ? ` · ${rows.length}` : ""}`}
       bare
       right={
         <div className="flex flex-wrap items-center gap-2">
-          <Input
-            className="h-8 w-56"
-            placeholder="Фильтр: проект, клиент, репо"
-            value={q}
-            onChange={(e) => setQ(e.target.value)}
-          />
+          <SearchField className="w-72" value={q} onChange={setQ} placeholder="Проект, клиент или репозиторий" />
           <Tabs
-            value={all ? "all" : "active"}
-            onChange={(v) => setAll(v === "all")}
+            value={filter}
+            onChange={setFilter}
             items={[
               { id: "active", label: "Активные" },
-              { id: "all", label: "Все" },
+              {
+                id: "issues",
+                label: (
+                  <span className="inline-flex items-center gap-1.5">
+                    <Icon name="AlertTriangle" className="size-3.5 text-amber-500" />
+                    Требуют внимания{overview.data && filter !== "all" ? ` ${issues}` : ""}
+                  </span>
+                ),
+              },
+              { id: "all", label: "Все, включая неактивные" },
             ]}
           />
-          <Button size="sm" variant={onlyIssues ? "secondary" : "ghost"} onClick={() => setOnlyIssues(!onlyIssues)}>
-            Требуют внимания
-          </Button>
         </div>
       }
     >
@@ -206,7 +215,9 @@ function ProjectsList() {
       ) : overview.error ? (
         <ErrorBox text={overview.error.message} />
       ) : !rows.length ? (
-        <Muted>Ничего не найдено.</Muted>
+        <Muted className="rounded-lg border border-dashed border-border">
+          {q ? `По «${q}» проектов нет.` : "Проектов нет."}
+        </Muted>
       ) : (
         <div className="grid grid-cols-1 gap-2 md:grid-cols-2 xl:grid-cols-3">
           {rows.map((p) => (
@@ -306,7 +317,7 @@ function ProjectBoard({ id, onOpen }: { id: number; onOpen: Open }) {
           ) : current ? (
             <span className="text-xs text-muted-foreground">Доска: {current.name}</span>
           ) : null}
-          <Input className="h-8 w-48" placeholder="Фильтр задач" value={q} onChange={(e) => setQ(e.target.value)} />
+          <SearchField className="w-60" value={q} onChange={setQ} placeholder="Задача, номер или человек" />
         </div>
       }
     >
@@ -318,6 +329,16 @@ function ProjectBoard({ id, onOpen }: { id: number; onOpen: Open }) {
         <Kanban columns={columns} onOpen={onOpen} empty={<Muted>Открытых задач нет.</Muted>} />
       )}
     </Section>
+  );
+}
+
+function Fact({ label, value, sub, warn }: { label: string; value: ReactNode; sub?: string; warn?: boolean }) {
+  return (
+    <div className="flex items-baseline gap-2">
+      <span className="text-xs text-muted-foreground">{label}</span>
+      <span className={cn("font-medium tabular-nums", warn && "text-destructive")}>{value}</span>
+      {sub ? <span className="text-xs text-muted-foreground">{sub}</span> : null}
+    </div>
   );
 }
 
@@ -337,60 +358,79 @@ function ProjectPage({ id, onOpen }: { id: number; onOpen: Open }) {
   const issues = (doctor.data?.checks ?? []).filter((c) => c.level !== "info").reduce((s, c) => s + c.count, 0);
   const t = p.tasks;
   const ratio = t && t.estimate ? t.logged / t.estimate : null;
-  const top = p.worked90d.slice(0, 3);
+  const top = p.worked90d.slice(0, 6);
 
   return (
     <div className="space-y-5">
-      <div className="flex flex-wrap items-start justify-between gap-3">
-        <div className="space-y-1">
-          <button
-            type="button"
-            className="text-xs text-muted-foreground hover:underline"
-            onClick={() => nav.toPluginPanel(PANEL, { subPath: "projects" })}
-          >
-            ← Проекты
-          </button>
-          <h1 className="text-lg font-semibold">{p.name}</h1>
-          <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-muted-foreground">
-            <span>{p.client ?? "клиент не указан"}</span>
-            <Ext href={p.url}>Weeek</Ext>
-            {p.hubBlock.wiki ? <Ext href={p.hubBlock.wiki}>Wiki</Ext> : null}
-            {Object.entries(p.hubBlock.links).map(([k, v]) =>
-              /^https?:/.test(v) ? (
-                <Ext key={k} href={v}>
-                  {k}
+      <div className="space-y-3">
+        <button
+          type="button"
+          className="inline-flex items-center gap-1 text-xs text-muted-foreground hover:text-foreground"
+          onClick={() => nav.toPluginPanel(PANEL, { subPath: "projects" })}
+        >
+          <Icon name="ChevronLeft" className="size-3.5" /> Проекты
+        </button>
+        <div className="flex flex-wrap items-start justify-between gap-3">
+          <div className="min-w-0 space-y-1">
+            <h1 className="text-xl font-semibold">{p.name}</h1>
+            <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-muted-foreground">
+              <span>{p.client ?? "клиент не указан"}</span>
+              <Ext href={p.url} className="inline-flex items-center gap-1 text-muted-foreground">
+                <Icon name="ExternalLink" className="size-3.5" /> Weeek
+              </Ext>
+              {p.hubBlock.wiki ? (
+                <Ext href={p.hubBlock.wiki} className="inline-flex items-center gap-1 text-muted-foreground">
+                  <Icon name="FileText" className="size-3.5" /> Wiki
                 </Ext>
-              ) : null,
-            )}
-            {p.access === "no-ai" ? <Pill>без AI</Pill> : null}
+              ) : null}
+              {Object.entries(p.hubBlock.links).map(([k, v]) =>
+                /^https?:/.test(v) ? (
+                  <Ext key={k} href={v} className="text-muted-foreground">
+                    {k}
+                  </Ext>
+                ) : null,
+              )}
+              {p.access === "no-ai" ? <Pill>без AI</Pill> : null}
+            </div>
           </div>
+          <label className="flex items-center gap-2 text-xs text-muted-foreground">
+            <Icon name="Folder" className="size-4" />
+            Папка агента
+            <FolderSelect projects={projects} value={folder} onChange={(v) => void set(v)} />
+          </label>
         </div>
-        <FolderSelect projects={projects} value={folder} onChange={(v) => void set(v)} />
-      </div>
 
-      <div className="grid grid-cols-2 gap-2 md:grid-cols-4">
-        <Stat
-          label="Открытых задач"
-          value={t?.open ?? 0}
-          sub={`закрыто ${t?.done ?? 0}${t?.lastDone ? `, последняя ${fmtAgo(t.lastDone)}` : ""}`}
-        />
-        <Stat
-          label="Затрачено всего"
-          value={fmtMin(t?.logged ?? 0)}
-          sub={ratio ? `оценка ${fmtMin(t!.estimate)} · факт/оценка ${ratio.toFixed(2)}` : "оценок нет"}
-          tone={ratio && ratio > 1.2 ? "warn" : undefined}
-        />
-        <Stat
-          label="Работали за 90 дней"
-          value={p.worked90d.length ? `${p.worked90d.length} чел.` : "никто"}
-          sub={top.map((w) => `${w.person.split(" ")[0]} ${fmtMin(w.minutes)}`).join(", ")}
-        />
-        <Stat
-          label="Требуют внимания"
-          value={doctor.data ? issues : "…"}
-          sub={doctor.data ? "ошибки и важное из doctor" : undefined}
-          tone={issues ? "warn" : undefined}
-        />
+        <div className="flex flex-wrap items-center gap-x-6 gap-y-2 rounded-lg border border-border bg-card px-4 py-2.5 text-sm">
+          <Fact label="Открыто" value={t?.open ?? 0} sub={`закрыто ${t?.done ?? 0}`} />
+          <Fact
+            label="Время"
+            value={fmtMin(t?.logged ?? 0)}
+            sub={ratio ? `оценка ${fmtMin(t!.estimate)}, ×${ratio.toFixed(1)}` : "без оценок"}
+            warn={Boolean(ratio && ratio > 1.2)}
+          />
+          <Fact label="Последнее закрытие" value={t?.lastDone ? fmtAgo(t.lastDone) : "—"} />
+          <div className="flex items-center gap-2">
+            <span className="text-xs text-muted-foreground">Команда, 90 дней</span>
+            {p.worked90d.length ? (
+              <span className="flex -space-x-1.5" title={top.map((w) => `${w.person}: ${fmtMin(w.minutes)}`).join("\n")}>
+                {p.worked90d.slice(0, 6).map((w) => (
+                  <Avatar key={w.person} name={w.person} />
+                ))}
+              </span>
+            ) : (
+              <span>никто</span>
+            )}
+          </div>
+          {doctor.data && issues ? (
+            <button
+              type="button"
+              className="ml-auto inline-flex items-center gap-1.5 text-amber-600 hover:underline dark:text-amber-400"
+              onClick={() => setTab("doctor")}
+            >
+              <Icon name="AlertTriangle" className="size-4" /> {issues} требуют внимания
+            </button>
+          ) : null}
+        </div>
       </div>
 
       <Tabs
@@ -468,113 +508,30 @@ function DoctorPage() {
   );
 }
 
-// ── поиск ──
-
-function SearchPage({ q, onOpen }: { q: string; onOpen: Open }) {
-  const nav = useBbNavigate();
-  const res = useEwk<SearchData>(q ? ["search", q, "--limit", "30"] : null);
-  const wiki = useEwk<WikiHit[]>(q ? ["wiki", "search", q] : null);
-
-  if (!q) return <Muted>Введите запрос в поле поиска.</Muted>;
-  if (res.loading && !res.data) return <Loading what="результаты" />;
-  if (res.error) return <ErrorBox text={res.error} />;
-  const d = res.data;
-
-  if (!d) return null;
-  const nothing = !d.projects.length && !d.tasks.length && !d.repos.length && !wiki.data?.length;
-
-  return (
-    <div className="space-y-5">
-      {nothing && !wiki.loading ? <Muted>По «{q}» ничего не найдено.</Muted> : null}
-      {d.projects.length ? (
-        <Section title={`Проекты — ${d.projects.length}`}>
-          <ul className="divide-y divide-border text-sm">
-            {d.projects.map((p) => (
-              <li key={p.id}>
-                <button
-                  type="button"
-                  className="flex w-full items-center justify-between px-3 py-2 text-left hover:bg-state-hover"
-                  onClick={() => nav.toPluginPanel(PANEL, { subPath: `projects/${p.id}` })}
-                >
-                  <span>{p.name}</span>
-                  <span className="text-xs text-muted-foreground">
-                    {p.client ?? ""}
-                    {p.inactive ? " · неактивен" : ""}
-                  </span>
-                </button>
-              </li>
-            ))}
-          </ul>
-        </Section>
-      ) : null}
-      {d.tasks.length ? (
-        <Section title={`Задачи — ${d.tasks.length}`} bare>
-          <div className="grid grid-cols-1 gap-2 md:grid-cols-2 xl:grid-cols-3">
-            {d.tasks.map((t) => (
-              <TaskTile key={t.id} task={t} onOpen={onOpen} showProject />
-            ))}
-          </div>
-        </Section>
-      ) : null}
-      {d.repos.length ? (
-        <Section title={`Репозитории — ${d.repos.length}`}>
-          <ul className="divide-y divide-border text-sm">
-            {d.repos.map((r) => (
-              <li key={r.name} className="flex items-center gap-2 px-3 py-2">
-                <Icon name="Github" className="size-4" />
-                <Ext href={r.url}>{r.name}</Ext>
-                {r.archived ? <Pill>архив</Pill> : null}
-                {r.projectIds.length ? (
-                  <button
-                    type="button"
-                    className="ml-auto text-xs text-muted-foreground hover:underline"
-                    onClick={() => nav.toPluginPanel(PANEL, { subPath: `projects/${r.projectIds[0]}` })}
-                  >
-                    проект →
-                  </button>
-                ) : (
-                  <span className="ml-auto text-xs text-muted-foreground">не связан</span>
-                )}
-              </li>
-            ))}
-          </ul>
-        </Section>
-      ) : null}
-      <Section title={`Wiki${wiki.data ? ` — ${wiki.data.length}` : ""}`}>
-        {wiki.loading && !wiki.data ? (
-          <Loading what="документы" />
-        ) : wiki.error ? (
-          <Muted>{wiki.error}</Muted>
-        ) : !wiki.data?.length ? (
-          <Muted>Документов не найдено.</Muted>
-        ) : (
-          <ul className="divide-y divide-border text-sm">
-            {wiki.data.slice(0, 15).map((h) => (
-              <li key={h.url} className="space-y-0.5 px-3 py-2">
-                <Ext href={h.url}>{h.title}</Ext>
-                {h.context ? <p className="line-clamp-2 text-xs text-muted-foreground">{h.context}</p> : null}
-              </li>
-            ))}
-          </ul>
-        )}
-      </Section>
-    </div>
-  );
-}
-
 // ── раздел целиком ──
 
 function EwkPage({ subPath }: PluginNavPanelProps) {
   const nav = useBbNavigate();
   const [section, arg] = subPath.split("/").map(decodeURIComponent);
-  const [q, setQ] = useState(section === "search" ? (arg ?? "") : "");
+  const [search, setSearch] = useState(false);
   const [task, setTask] = useState<number | null>(
     section === "tasks" && arg && /^\d+$/.test(arg) ? Number(arg) : null,
   );
   const go = (sub: string) => nav.toPluginPanel(PANEL, { subPath: sub });
+  const tab = section === "projects" ? "projects" : section === "doctor" ? "doctor" : "my";
 
-  const tab =
-    section === "projects" ? "projects" : section === "doctor" ? "doctor" : section === "search" ? "search" : "my";
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "k") {
+        e.preventDefault();
+        setSearch(true);
+      }
+    };
+
+    window.addEventListener("keydown", onKey);
+
+    return () => window.removeEventListener("keydown", onKey);
+  }, []);
 
   return (
     <div className="h-full min-h-0 flex-1 overflow-y-auto">
@@ -590,36 +547,24 @@ function EwkPage({ subPath }: PluginNavPanelProps) {
                 { id: "doctor", label: "Doctor" },
               ]}
             />
-            <form
-              className="relative ml-auto w-full max-w-md"
-              onSubmit={(e) => {
-                e.preventDefault();
-                const s = q.trim();
-
-                if (/^#?\d+$/.test(s)) setTask(Number(s.replace("#", "")));
-                else if (s) go(`search/${encodeURIComponent(s)}`);
-              }}
+            <button
+              type="button"
+              onClick={() => setSearch(true)}
+              className="ml-auto flex h-8 w-full max-w-sm items-center gap-2 rounded-md border border-input px-2.5 text-sm text-muted-foreground transition-colors hover:bg-state-hover"
             >
-              <Icon
-                name="Search"
-                className="pointer-events-none absolute left-2.5 top-2 size-4 text-muted-foreground"
-              />
-              <Input
-                className="h-8 pl-8"
-                placeholder="Поиск: задачи, проекты, репозитории, wiki · #номер — открыть задачу"
-                value={q}
-                onChange={(e) => setQ(e.target.value)}
-              />
-            </form>
+              <Icon name="Search" className="size-4" />
+              <span className="flex-1 truncate text-left">Поиск задач, проектов, wiki…</span>
+              <kbd className="rounded border border-border px-1.5 font-mono text-[10px]">Ctrl K</kbd>
+            </button>
           </div>
 
           {tab === "my" ? <MyBoard onOpen={setTask} /> : null}
           {tab === "projects" && arg && /^\d+$/.test(arg) ? <ProjectPage id={Number(arg)} onOpen={setTask} /> : null}
           {tab === "projects" && !arg ? <ProjectsList /> : null}
           {tab === "doctor" ? <DoctorPage /> : null}
-          {tab === "search" ? <SearchPage q={arg ?? ""} onOpen={setTask} /> : null}
 
           <TaskDialog id={task} onOpen={setTask} />
+          <SearchPalette open={search} onClose={() => setSearch(false)} onOpenTask={setTask} />
         </Gate>
       </div>
     </div>

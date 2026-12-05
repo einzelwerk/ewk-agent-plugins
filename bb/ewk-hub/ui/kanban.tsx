@@ -2,7 +2,7 @@
 import type { ReactNode } from "react";
 import { cn } from "@/lib/utils";
 import { Avatar, Pill } from "./common";
-import { fmtMin, type Task } from "./data";
+import { fmtMin, PRIORITY, type Task } from "./data";
 
 export interface KanbanColumn {
   id: string;
@@ -11,8 +11,6 @@ export interface KanbanColumn {
   /** Сколько всего, если показаны не все (например, закрытые за 2 недели). */
   note?: string;
 }
-
-const PRIORITY = ["", "Низкий", "Средний", "Высокий", "Срочно"];
 
 export function TaskTile({
   task,
@@ -38,8 +36,8 @@ export function TaskTile({
       <div className="flex flex-wrap items-center gap-1">
         <Pill className="font-mono">#{task.id}</Pill>
         {overdue ? <Pill className="border-destructive/50 text-destructive">срок {task.dueDate}</Pill> : null}
-        {task.priority && task.priority >= 3 ? (
-          <Pill className="border-amber-500/50 text-amber-600 dark:text-amber-400">{PRIORITY[task.priority]}</Pill>
+        {task.priority != null && task.priority >= 2 && PRIORITY[task.priority] ? (
+          <Pill className={PRIORITY[task.priority]!.className}>{PRIORITY[task.priority]!.label}</Pill>
         ) : null}
       </div>
       {showProject && task.projectName ? (

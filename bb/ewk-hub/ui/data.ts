@@ -91,7 +91,16 @@ export interface ProjectCard {
 export type FixAction =
   | { kind: "run"; label: string; argv: string[]; confirm: string }
   | { kind: "agent"; label: string; prompt: string; repo?: string }
-  | { kind: "manual"; label: string; title: string; steps: string[]; text?: string; url?: string; urlLabel?: string }
+  | {
+      kind: "manual";
+      label: string;
+      title: string;
+      steps: string[];
+      text?: string;
+      url?: string;
+      urlLabel?: string;
+      input?: { label: string; placeholder?: string; options: string[]; value?: string; template: string };
+    }
   | { kind: "details"; label: string; argv: string[] };
 
 export type Level = "error" | "warning" | "info";
@@ -219,3 +228,72 @@ export const initials = (name: string) =>
     .slice(0, 2)
     .map((w) => w[0]!.toUpperCase())
     .join("");
+
+/** Приоритет Weeek: 0 низкий, 1 средний, 2 высокий, 3 заморожен. */
+export const PRIORITY: Record<number, { label: string; className: string }> = {
+  0: { label: "Низкий", className: "text-muted-foreground" },
+  1: { label: "Средний", className: "text-amber-600 dark:text-amber-400" },
+  2: { label: "Высокий", className: "text-destructive" },
+  3: { label: "Заморожен", className: "text-sky-600 dark:text-sky-400" },
+};
+
+/** Цвет точки статуса. */
+export const STATUS_DOT: Record<string, string> = {
+  "к работе": "bg-muted-foreground/60",
+  "в работе": "bg-sky-500",
+  "на проверке": "bg-violet-500",
+  блокер: "bg-destructive",
+  другое: "bg-muted-foreground/40",
+  готово: "bg-emerald-500",
+  закрыта: "bg-emerald-500",
+};
+
+export interface Person {
+  id: string;
+  name: string;
+  email: string | null;
+  position: string | null;
+  avatar: string | null;
+  openTasks: number;
+  projects: Array<{ id: number; name: string; minutes: number }>;
+}
+
+let peopleCache: Promise<Person[]> | null = null;
+const peopleListeners = new Set<(p: Person[]) => void>();
+let peopleNow: Person[] | null = null;
+
+/** Люди Weeek (аватары, должности) — один запрос на страницу. */
+export function usePeople(): Person[] | null {
+  const rpc = useRpc<typeof rpcContract>();
+  const [list, setList] = useState<Person[] | null>(peopleNow);
+
+  useEffect(() => {
+    peopleListeners.add(setList);
+    peopleCache ??= rpc.call("ewk.run", { argv: ["people", "--json"] }).then(
+      (r) => (r.exitCode === 0 ? (r.data as Person[]) : []),
+      () => [],
+    );
+    void peopleCache.then((p) => {
+      peopleNow = p;
+      for (const l of peopleListeners) l(p);
+    });
+
+    return () => {
+      peopleListeners.delete(setList);
+    };
+  }, [rpc]);
+
+  return list;
+}
+
+/** Состояние задачи по колонке Weeek (как у Hub: к работе, в работе, на проверке, блокер, готово). */
+export function statusOf(column: string | null, done: boolean): string {
+  if (done) return "готово";
+  const c = (column ?? "").toLowerCase();
+
+  if (/блок|block|ожида|hold/.test(c)) return "блокер";
+  if (/провер|review|тест|qa/.test(c)) return "на проверке";
+  if (/работ|progress|делаю|разраб/.test(c) && !/к работе|todo|to do/.test(c)) return "в работе";
+
+  return "к работе";
+}
