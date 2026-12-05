@@ -221,8 +221,11 @@ export default async function plugin(bb: BbPluginApi) {
     },
 
     "thread.task": async ({ threadId }) => {
-      const r = await bb.sdk.threads.getPluginMetadata({ threadId }).catch(() => null);
-      const m = (r?.metadata ?? null) as { weeekTaskId?: number | null; kind?: string } | null;
+      // Ответ — сами метаданные плагина у треда (пустой объект, если их нет).
+      const m = (await bb.sdk.threads.getPluginMetadata({ threadId }).catch(() => null)) as {
+        weeekTaskId?: number | null;
+        kind?: string;
+      } | null;
 
       return { taskId: m?.weeekTaskId ?? null, kind: m?.kind ?? null };
     },
