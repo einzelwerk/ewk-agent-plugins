@@ -72,7 +72,7 @@ function Column({ c, onOpen, showProject }: { c: KanbanColumn; onOpen: (id: numb
   const shown = all ? c.tasks : c.tasks.slice(0, PAGE);
 
   return (
-    <div className="flex min-w-64 max-w-96 flex-1 flex-col gap-2">
+    <div className="flex min-w-56 max-w-96 flex-1 flex-col gap-2">
       <div className="flex items-baseline justify-between px-1">
         <span className="text-sm font-medium text-foreground">{c.title}</span>
         <span className="text-xs tabular-nums text-muted-foreground">{c.note ?? c.tasks.length}</span>
