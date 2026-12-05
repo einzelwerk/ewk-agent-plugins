@@ -686,6 +686,7 @@ function TaskBody({ id, onOpen }: { id: number; onOpen: (id: number | null) => v
             done={t.done}
             timer={t.timer}
             onTimer={(timer) => card.mutate((d) => ({ ...d, timer }))}
+            onChanged={reload}
             onLog={() => setLog({})}
           />
         ) : (

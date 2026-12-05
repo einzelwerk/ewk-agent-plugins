@@ -201,6 +201,7 @@ export function TimerButton({
   done,
   timer,
   onTimer,
+  onChanged,
   onLog,
 }: {
   taskId: number;
@@ -208,6 +209,8 @@ export function TimerButton({
   timer: WeeekTimer;
   /** Таймер поменялся: сразу показать (оптимистично) и перечитать карточку. */
   onTimer: (t: WeeekTimer) => void;
+  /** Запись прошла: перечитать карточку (после «Стоп» появится списанное время). */
+  onChanged?: () => void;
   onLog: () => void;
 }) {
   const { write, busy } = useWrite();
@@ -231,7 +234,9 @@ export function TimerButton({
 
     if (mine) {
       onTimer(null);
-      void write(["weeek", "timer", "stop", String(taskId)]).then((ok) => !ok && onTimer(before));
+      void write(["weeek", "timer", "stop", String(taskId)], undefined, undefined, onChanged).then(
+        (ok) => !ok && onTimer(before),
+      );
     } else {
       onTimer({ person: null, startedAt: new Date().toISOString(), mine: true });
       void write(["weeek", "timer", "start", String(taskId)], "Таймер Weeek запущен").then((ok) => !ok && onTimer(before));
