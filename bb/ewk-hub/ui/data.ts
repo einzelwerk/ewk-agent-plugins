@@ -59,7 +59,7 @@ export interface TaskCard {
   commentsCount: number;
   comments: Array<{ id: number; author: string; at: string; replyToAuthor: string | null; text: string }>;
   timeEntries: TimeEntry[];
-  timer: { person: string | null; startedAt: string } | null;
+  timer: { person: string | null; startedAt: string; mine?: boolean } | null;
   /** Время всего дерева подзадач — Weeek его в родителя не суммирует. */
   subtaskTime?: {
     tasks: number;
@@ -73,6 +73,9 @@ export interface TaskCard {
 }
 
 export interface TimeEntry {
+  /** id записи в Weeek; mine — своя, её можно исправить или удалить. */
+  id?: string | null;
+  mine?: boolean;
   date: string;
   person: string;
   minutes: number;

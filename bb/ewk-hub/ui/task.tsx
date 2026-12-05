@@ -14,7 +14,8 @@ import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
 import { cn } from "@/lib/utils";
 import { rpcContract } from "../contract";
-import { LogDialog, MoveDialog, TimerButton } from "./actions";
+import { askWeeekKey, LogDialog, MoveDialog, TimerButton, useWeeekKey, useWrite } from "./actions";
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { AgentComposer, AgentMenu, type Kind } from "./agent";
 import { Avatar, ErrorBox, Ext, Loading, PersonChip, Pill, Prop, RichText } from "./common";
 import {
@@ -106,15 +107,15 @@ function Section({
     <FoldRoot open={open} onOpenChange={setOpen} asChild>
       <section className="space-y-3">
         <div className="flex min-h-8 items-center gap-2">
-<h3 className="m-0">
-          <FoldTrigger className="-ml-2 flex items-center gap-2 rounded-md px-2 py-1 text-left transition-colors hover:bg-state-hover focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring">
-            <Icon
-              name="ChevronRight"
-              className={cn("size-4 text-muted-foreground transition-transform duration-150", open && "rotate-90")}
-            />
-            <span className="text-sm font-semibold">{title}</span>
-            {count != null ? <span className="text-sm tabular-nums text-muted-foreground">{count}</span> : null}
-          </FoldTrigger>
+          <h3 className="m-0">
+            <FoldTrigger className="-ml-2 flex items-center gap-2 rounded-md px-2 py-1 text-left transition-colors hover:bg-state-hover focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring">
+              <Icon
+                name="ChevronRight"
+                className={cn("size-4 text-muted-foreground transition-transform duration-150", open && "rotate-90")}
+              />
+              <span className="text-sm font-semibold">{title}</span>
+              {count != null ? <span className="text-sm tabular-nums text-muted-foreground">{count}</span> : null}
+            </FoldTrigger>
           </h3>
           <div className="ml-auto flex items-center gap-1 text-sm">{open ? right : summary}</div>
         </div>
@@ -202,7 +203,32 @@ const dayTitle = (iso: string) => {
  * Время как в трекерах времени (Toggl, Harvest, Weeek): итоги строкой, ниже журнал по дням
  * с суммой за день. Подзадачи суммируем сами — Weeek этого не делает.
  */
-function TimeSection({ t, onOpen }: { t: TaskCard; onOpen: (id: number) => void }) {
+function TimeSection({
+  t,
+  onOpen,
+  onEdit,
+  reload,
+}: {
+  t: TaskCard;
+  onOpen: (id: number) => void;
+  onEdit: (e: TimeEntry) => void;
+  reload: () => void;
+}) {
+  const { write } = useWrite();
+  // Удалить свою запись; «Отменить» — списать её заново (уже подтверждено, поэтому --yes).
+  const remove = (e: TimeEntry) =>
+    void write(
+      ["weeek", "time", "delete", e.id!],
+      `Удалено ${fmtMin(e.minutes)}`,
+      () =>
+        void write(
+          ["weeek", "task", "log", String(t.id), String(e.minutes), "--date", e.date, "--yes", ...(e.overtime ? ["--overtime"] : [])],
+          "Запись возвращена",
+          undefined,
+          reload,
+        ),
+      reload,
+    );
   const sub = t.subtaskTime ?? null;
   const [scope, setScope] = useState<"all" | "own">("all");
   const [allDays, setAllDays] = useState(false);
@@ -228,7 +254,9 @@ function TimeSection({ t, onOpen }: { t: TaskCard; onOpen: (id: number) => void 
   const merged = new Map<string, TimeEntry & { count: number }>();
 
   for (const e of entries) {
-    const k = [e.date, e.person, e.taskId ?? "", e.overtime].join("|");
+    // Свои записи этой задачи не склеиваем: их можно исправить или удалить по одной.
+    const own = e.mine && e.id && !e.taskId;
+    const k = own ? `id|${e.id}` : [e.date, e.person, e.taskId ?? "", e.overtime].join("|");
     const m = merged.get(k);
 
     if (m) ((m.minutes += e.minutes), (m.count += 1));
@@ -288,9 +316,7 @@ function TimeSection({ t, onOpen }: { t: TaskCard; onOpen: (id: number) => void 
           ) : (
             <span className="text-muted-foreground">оценки нет</span>
           )}
-          {verdict ? (
-            <span className={cn("text-muted-foreground", tone !== "neutral" && BUDGET[tone].text)}>· {verdict}</span>
-          ) : null}
+          {verdict ? <span className={cn("text-muted-foreground", tone !== "neutral" && BUDGET[tone].text)}>· {verdict}</span> : null}
         </p>
         {estimate && !partial ? (
           <div className="h-1.5 overflow-hidden rounded-full bg-muted" role="presentation">
@@ -337,6 +363,23 @@ function TimeSection({ t, onOpen }: { t: TaskCard; onOpen: (id: number) => void 
                       ) : null}
                       {e.count > 1 ? <span className="text-xs tabular-nums text-muted-foreground">×{e.count}</span> : null}
                       <span className="w-14 text-right tabular-nums">{fmtMin(e.minutes)}</span>
+                      {e.mine && e.id && !e.taskId ? (
+                        <DropdownMenu>
+                          <DropdownMenuTrigger asChild>
+                            <Button size="icon" variant="ghost" className="size-6 text-muted-foreground" aria-label="Действия с записью">
+                              <Icon name="MoreHorizontal" className="size-4" />
+                            </Button>
+                          </DropdownMenuTrigger>
+                          <DropdownMenuContent align="end">
+                            <DropdownMenuItem onSelect={() => onEdit(e)}>Исправить</DropdownMenuItem>
+                            <DropdownMenuItem onSelect={() => remove(e)} className="text-destructive">
+                              Удалить
+                            </DropdownMenuItem>
+                          </DropdownMenuContent>
+                        </DropdownMenu>
+                      ) : (
+                        <span className="size-6" aria-hidden />
+                      )}
                     </span>
                   </li>
                 ))}
@@ -459,7 +502,7 @@ function Sidebar({ t, onProject, onMove }: { t: TaskCard; onProject: (id: number
   );
 }
 
-function Comments({ t, reload }: { t: TaskCard; reload: () => void }) {
+function Comments({ t, reload, canWrite }: { t: TaskCard; reload: () => void; canWrite: boolean }) {
   const rpc = useRpc<typeof rpcContract>();
   // Черновик переживает закрытие окна: по ключу задачи в localStorage.
   const draftKey = `ewk-hub:draft:${t.id}`;
@@ -539,15 +582,20 @@ function Comments({ t, reload }: { t: TaskCard; reload: () => void }) {
               if (e.key === "Enter" && (e.metaKey || e.ctrlKey)) void send();
             }}
             rows={2}
-            placeholder="Написать комментарий…"
+            disabled={!canWrite}
+            placeholder={canWrite ? "Написать комментарий…" : "Чтобы писать в Weeek от своего имени, подключите личный ключ Weeek"}
             aria-label="Комментарий в Weeek"
             className="block w-full resize-y bg-transparent px-3 py-2 text-sm outline-none"
           />
           <div className="flex items-center justify-between gap-2 border-t border-border px-2 py-1.5">
-            <span className="text-xs text-muted-foreground" title="В Weeek уйдёт от «EWK Agent» с подписью «ваше имя через EWK Hub»">
-              Ctrl+Enter — отправить
-            </span>
-            <Button size="sm" disabled={sending || !text.trim()} onClick={() => void send()}>
+            {canWrite ? (
+              <span className="text-xs text-muted-foreground">Ctrl+Enter — отправить</span>
+            ) : (
+              <Button size="sm" variant="link" className="h-auto px-1 text-xs" onClick={askWeeekKey}>
+                Подключить ключ Weeek
+              </Button>
+            )}
+            <Button size="sm" disabled={sending || !text.trim() || !canWrite} onClick={() => void send()}>
               <Icon name="Sent" aria-hidden /> Отправить
             </Button>
           </div>
@@ -565,7 +613,9 @@ function TaskBody({ id, onOpen }: { id: number; onOpen: (id: number | null) => v
   const project = useEwk<ProjectCard>(t?.projectId ? ["project", String(t.projectId)] : null);
   const boards = useEwk<Board[]>(t?.projectId ? ["weeek", "boards", String(t.projectId)] : null);
   const [move, setMove] = useState<"close" | "move" | null>(null);
-  const [log, setLog] = useState<{ minutes?: number; fromTimer?: boolean } | null>(null);
+  const [log, setLog] = useState<{ entry?: TimeEntry } | null>(null);
+  const key = useWeeekKey();
+  const canWrite = key.connected !== false;
   const [agent, setAgent] = useState<Kind | null>(null);
   const copy = useCopiedFeedback();
   const weeekTimer = Boolean(t?.timer);
@@ -630,9 +680,21 @@ function TaskBody({ id, onOpen }: { id: number; onOpen: (id: number | null) => v
             label="Скопировать ссылку на задачу"
           />
         </nav>
-        <TimerButton taskId={t.id} title={t.title} done={t.done} weeek={t.timer} onStop={(minutes) => setLog({ minutes, fromTimer: true })} onLog={() => setLog({})} />
+        {canWrite ? (
+          <TimerButton
+            taskId={t.id}
+            done={t.done}
+            timer={t.timer}
+            onTimer={(timer) => card.mutate((d) => ({ ...d, timer }))}
+            onLog={() => setLog({})}
+          />
+        ) : (
+          <Button size="sm" variant="outline" onClick={askWeeekKey}>
+            <Icon name="Key01" aria-hidden /> Подключить Weeek
+          </Button>
+        )}
         <AgentMenu onPick={setAgent} />
-        <Button size="sm" variant={t.done ? "ghost" : "default"} disabled={!t.projectId} onClick={() => setMove("close")}>
+        <Button size="sm" variant={t.done ? "ghost" : "default"} disabled={!t.projectId || !canWrite} onClick={() => setMove("close")}>
           <Icon name={t.done ? "ArrowReloadHorizontal" : "Check"} /> {t.done ? "Открыть снова" : "Завершить"}
         </Button>
         <TooltipProvider delayDuration={300}>
@@ -714,14 +776,14 @@ function TaskBody({ id, onOpen }: { id: number; onOpen: (id: number | null) => v
               </Section>
             ) : null}
 
-            <TimeSection t={t} onOpen={onOpen} />
+            <TimeSection t={t} onOpen={onOpen} onEdit={(entry) => setLog({ entry })} reload={card.reload} />
 
-            <Comments t={t} reload={card.reload} />
+            <Comments t={t} reload={card.reload} canWrite={canWrite} />
           </div>
         </div>
 
         <aside className="min-h-0 overflow-y-auto border-t border-border bg-muted/20 px-4 py-4 md:border-l md:border-t-0">
-          <Sidebar t={t} onProject={toProject} onMove={() => t.projectId && setMove("move")} />
+          <Sidebar t={t} onProject={toProject} onMove={() => (canWrite ? t.projectId && setMove("move") : askWeeekKey())} />
         </aside>
       </div>
 
@@ -739,14 +801,7 @@ function TaskBody({ id, onOpen }: { id: number; onOpen: (id: number | null) => v
         onApply={(patch) => card.mutate((d) => ({ ...d, ...patch, completedAt: patch.done ? new Date().toISOString() : d.completedAt }))}
         onRevert={card.reload}
       />
-      <LogDialog
-        taskId={t.id}
-        open={log !== null}
-        minutes={log?.minutes}
-        fromTimer={log?.fromTimer}
-        onClose={() => setLog(null)}
-        onDone={card.reload}
-      />
+      <LogDialog taskId={t.id} open={log !== null} entry={log?.entry} onClose={() => setLog(null)} onDone={card.reload} />
     </div>
   );
 }

@@ -1,7 +1,7 @@
-// Действия с задачей: таймер, списать время, переместить в колонку или закрыть, сменить доску.
-// Всё пишется в Weeek кнопкой человека через Hub (weeek task move | board | done | reopen | log).
+// Действия с задачей: таймер Weeek, списать и исправить время, переместить в колонку или закрыть, сменить доску.
+// Всё пишется в Weeek кнопкой человека через Hub, его личным ключом Weeek (без ключа Hub не пишет).
 import { useEffect, useMemo, useState } from "react";
-import { experimental_useRpcQuery as useRpcQuery, useRealtime, useRpc } from "@get-bb/plugin-sdk/app";
+import { useRpc } from "@get-bb/plugin-sdk/app";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
@@ -13,24 +13,63 @@ import { Label } from "@/components/ui/label";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { cn } from "@/lib/utils";
 import { rpcContract } from "../contract";
-import { errText, fmtMin, STATUS_DOT, todayIso, type Board } from "./data";
+import { errText, fmtMin, STATUS_DOT, todayIso, useEwk, type Board, type TimeEntry } from "./data";
 
-/** Запись в Weeek через Hub: ошибка — тост, успех — тост и колбэк. */
+/** Открыть окно «Личный ключ Weeek» откуда угодно (оно одно, в корне раздела). */
+export const KEY_EVENT = "ewk-hub:weeek-key";
+export const askWeeekKey = () => window.dispatchEvent(new Event(KEY_EVENT));
+
+/** Подключён ли личный ключ Weeek. Без него кнопки не пишут в Weeek. */
+export function useWeeekKey() {
+  const q = useEwk<{ connected: boolean; at: string | null }>(["weeek", "token"]);
+
+  return { connected: q.data?.connected ?? null, at: q.data?.at ?? null, reload: q.reload };
+}
+
+const NEED_KEY = /личный ключ Weeek/;
+
+/**
+ * Запись в Weeek через Hub. Успех — тост (с «Отменить», если есть undo) и onOk.
+ * Нет ключа — тост «Подключить». Hub просит подтверждения (код 3, например 9 ч) — тост с «Да, всё верно»,
+ * повтор с --yes; onOk вызовется и после подтверждения.
+ */
 export function useWrite() {
   const rpc = useRpc<typeof rpcContract>();
   const [busy, setBusy] = useState(false);
 
-  /** undo — кнопка «Отменить» в тосте успеха. */
-  const write = async (argv: string[], ok?: string, undo?: () => void) => {
+  const write = async (argv: string[], ok?: string, undo?: () => void, onOk?: () => void): Promise<boolean> => {
     setBusy(true);
 
     try {
       const r = await rpc.call("ewk.write", { argv });
 
-      if (r.exitCode !== 0) throw new Error((r.stderr || r.stdout).trim());
-      toast.success(ok ?? (r.stdout.trim() || "Готово"), undo ? { action: { label: "Отменить", onClick: undo }, duration: 8000 } : undefined);
+      if (r.exitCode === 0) {
+        toast.success(
+          ok ?? (r.stdout.trim() || "Готово"),
+          undo ? { action: { label: "Отменить", onClick: undo }, duration: 8000 } : undefined,
+        );
+        onOk?.();
 
-      return true;
+        return true;
+      }
+
+      const msg = (r.stderr || r.stdout).trim();
+
+      if (NEED_KEY.test(msg)) {
+        toast.error("Изменения в Weeek идут от вашего имени — подключите личный ключ Weeek.", {
+          action: { label: "Подключить", onClick: askWeeekKey },
+          duration: 10000,
+        });
+      } else if (r.exitCode === 3) {
+        toast.warning(msg.replace(/\s*Если всё верно.*$/s, "").replace(/\?\s*$/, "?"), {
+          action: { label: "Да, всё верно", onClick: () => void write([...argv, "--yes"], ok, undo, onOk) },
+          duration: 15000,
+        });
+      } else {
+        toast.error(msg || "Ошибка");
+      }
+
+      return false;
     } catch (e) {
       toast.error(errText(e));
 
@@ -43,19 +82,95 @@ export function useWrite() {
   return { write, busy };
 }
 
-// ── таймер ──
+/** Ввод личного ключа: в настройках и во всплывающем окне. */
+export function WeeekKeyForm({ onDone }: { onDone?: () => void }) {
+  const key = useWeeekKey();
+  const { write, busy } = useWrite();
+  const [value, setValue] = useState("");
 
-export function useTimer() {
-  const q = useRpcQuery({
-    contract: rpcContract,
-    method: "timer.get",
-    input: null,
-  });
+  if (key.connected === null) return <p className="text-sm text-muted-foreground">Проверяю…</p>;
 
-  useRealtime("ewk-hub-timer", () => void q.refetch());
+  if (key.connected) {
+    return (
+      <div className="flex flex-wrap items-center justify-between gap-3 text-sm">
+        <span>
+          <Icon name="Check" className="mr-1 inline text-green-600" aria-hidden />
+          Личный ключ Weeek подключён{key.at ? ` ${new Date(key.at).toLocaleDateString("ru-RU")}` : ""}. Изменения в Weeek идут от вашего
+          имени.
+        </span>
+        <Button
+          size="sm"
+          variant="outline"
+          disabled={busy}
+          onClick={() => void write(["weeek", "token", "clear"], "Ключ отключён", undefined, key.reload)}
+        >
+          Отключить
+        </Button>
+      </div>
+    );
+  }
 
-  return q.data ?? null;
+  return (
+    <form
+      className="space-y-3"
+      onSubmit={(e) => {
+        e.preventDefault();
+        if (value.trim()) {
+          void write(["weeek", "token", "set", value.trim()], "Ключ подключён", undefined, () => {
+            setValue("");
+            key.reload();
+            onDone?.();
+          });
+        }
+      }}
+    >
+      <p className="text-sm text-muted-foreground">
+        Таймер, списание времени, комментарии, перенос и закрытие задач идут в Weeek от вашего имени — для этого нужен ваш личный ключ:
+        Weeek → Настройки → API → скопировать ключ. Hub проверит, что ключ ваш, и сохранит его зашифрованным.
+      </p>
+      <div className="flex gap-2">
+        <Input
+          type="password"
+          aria-label="Личный ключ Weeek"
+          placeholder="Вставьте ключ"
+          value={value}
+          onChange={(e) => setValue(e.target.value)}
+          autoComplete="off"
+          spellCheck={false}
+          className="flex-1 font-mono"
+        />
+        <Button type="submit" disabled={busy || !value.trim()}>
+          {busy ? "Проверяю…" : "Подключить"}
+        </Button>
+      </div>
+    </form>
+  );
 }
+
+/** Окно «Личный ключ Weeek»: открывается askWeeekKey(). Ставится один раз в корне раздела. */
+export function WeeekKeyDialog() {
+  const [open, setOpen] = useState(false);
+
+  useEffect(() => {
+    const on = () => setOpen(true);
+
+    window.addEventListener(KEY_EVENT, on);
+
+    return () => window.removeEventListener(KEY_EVENT, on);
+  }, []);
+
+  return (
+    <Dialog open={open} onOpenChange={setOpen}>
+      <DialogContent className="w-[min(32rem,94vw)] gap-4">
+        <DialogTitle>Личный ключ Weeek</DialogTitle>
+        <DialogDescription className="sr-only">Подключение личного ключа Weeek</DialogDescription>
+        <WeeekKeyForm onDone={() => setOpen(false)} />
+      </DialogContent>
+    </Dialog>
+  );
+}
+
+// ── таймер: настоящий таймер Weeek, вашим ключом ──
 
 function useTick(on: boolean) {
   const [, set] = useState(0);
@@ -74,38 +189,32 @@ export const clock = (ms: number) => {
   return `${Math.floor(s / 3600)}:${String(Math.floor((s % 3600) / 60)).padStart(2, "0")}:${String(s % 60).padStart(2, "0")}`;
 };
 
+export type WeeekTimer = { person: string | null; startedAt: string; mine?: boolean } | null;
+
 /**
- * Время в шапке карточки: таймер и ручное списание одной группой.
- * «Стоп» не сбрасывает таймер — он идёт, пока время не списано (иначе «Отмена» теряла бы время).
+ * Время в шапке карточки: таймер Weeek и ручное списание одной группой.
+ * Таймер идёт в самом Weeek на вас — его видно и можно остановить и там; «Стоп» — Weeek сам спишет время.
  * У выполненной задачи таймера нет, только «Списать».
  */
 export function TimerButton({
   taskId,
-  title,
   done,
-  weeek,
-  onStop,
+  timer,
+  onTimer,
   onLog,
 }: {
   taskId: number;
-  title: string;
   done: boolean;
-  /** Таймер, запущенный в самом Weeek (из карточки задачи). */
-  weeek?: { person: string | null; startedAt: string } | null;
-  onStop: (minutes: number) => void;
+  timer: WeeekTimer;
+  /** Таймер поменялся: сразу показать (оптимистично) и перечитать карточку. */
+  onTimer: (t: WeeekTimer) => void;
   onLog: () => void;
 }) {
-  const rpc = useRpc<typeof rpcContract>();
-  const timer = useTimer();
-  const weeekStart = weeek?.startedAt ? Date.parse(weeek.startedAt) : NaN;
-  const [starting, setStarting] = useState<number | null>(null);
-  const mine = timer?.taskId === taskId || starting !== null;
-  const startedAt = timer?.taskId === taskId ? timer.startedAt : starting;
+  const { write, busy } = useWrite();
+  const mine = Boolean(timer?.mine);
+  const start = timer?.startedAt ? Date.parse(timer.startedAt) : NaN;
 
-  useTick(mine || !Number.isNaN(weeekStart));
-  useEffect(() => {
-    if (timer?.taskId === taskId) setStarting(null);
-  }, [timer, taskId]);
+  useTick(mine);
 
   const log = (
     <Button size="sm" variant="outline" className={cn(!done && "-ml-px rounded-l-none")} onClick={onLog}>
@@ -115,55 +224,39 @@ export function TimerButton({
 
   if (done) return log;
 
-  // Таймер идёт в Weeek: остановить его отсюда нельзя (API Weeek запускает и останавливает таймер только
-  // от владельца токена), поэтому показываем и не даём запустить второй — иначе время посчитается дважды.
-  if (!mine && !Number.isNaN(weeekStart)) {
-    return (
-      <div className="inline-flex" role="group" aria-label="Время">
-        <span
-          className="inline-flex h-8 items-center gap-2 rounded-l-md border border-sky-500/50 px-3 font-mono text-xs tabular-nums text-sky-600 dark:text-sky-400"
-          title="Таймер запущен в Weeek — остановите его там, время спишется в Weeek само"
-        >
-          <span className="size-2 rounded-full bg-sky-500 motion-safe:animate-pulse" aria-hidden />
-          {clock(Date.now() - weeekStart)}
-          <span className="font-sans">в Weeek{weeek?.person ? ` · ${weeek.person.split(" ")[0]}` : ""}</span>
-        </span>
-        {log}
-      </div>
-    );
-  }
+  const toggle = () => {
+    if (busy) return;
 
-  const other = timer && timer.taskId !== taskId ? timer : null;
+    const before = timer;
+
+    if (mine) {
+      onTimer(null);
+      void write(["weeek", "timer", "stop", String(taskId)]).then((ok) => !ok && onTimer(before));
+    } else {
+      onTimer({ person: null, startedAt: new Date().toISOString(), mine: true });
+      void write(["weeek", "timer", "start", String(taskId)], "Таймер Weeek запущен").then((ok) => !ok && onTimer(before));
+    }
+  };
 
   return (
     <div className="inline-flex" role="group" aria-label="Время">
-      {mine && startedAt ? (
+      {mine && !Number.isNaN(start) ? (
         <Button
           size="sm"
           variant="outline"
           className="min-w-[8.5rem] rounded-r-none border-sky-500/50 font-mono tabular-nums text-sky-600 dark:text-sky-400"
-          onClick={() => onStop(Math.max(2, Math.round((Date.now() - startedAt) / 60_000)))}
+          aria-label="Остановить таймер Weeek — время спишется само"
+          onClick={toggle}
         >
-          <span className="size-2 rounded-full bg-sky-500 motion-safe:animate-pulse" aria-hidden /> {clock(Date.now() - startedAt)} · Стоп
+          <span className="size-2 rounded-full bg-sky-500 motion-safe:animate-pulse" aria-hidden /> {clock(Date.now() - start)} · Стоп
         </Button>
       ) : (
         <Button
           size="sm"
           variant="outline"
           className="rounded-r-none"
-          disabled={starting !== null}
-          onClick={() => {
-            if (other) {
-              toast.error(`Уже идёт таймер по #${other.taskId} «${other.title}». Остановите его и спишите время.`);
-
-              return;
-            }
-            setStarting(Date.now());
-            void rpc.call("timer.start", { taskId, title }).catch((e: unknown) => {
-              setStarting(null);
-              toast.error(errText(e));
-            });
-          }}
+          aria-label={timer?.person ? `Запустить таймер Weeek (сейчас идёт у ${timer.person})` : "Запустить таймер Weeek"}
+          onClick={toggle}
         >
           <Icon name="Play" aria-hidden /> Старт
         </Button>
@@ -173,11 +266,18 @@ export function TimerButton({
   );
 }
 
-/** Идущий таймер в шапке раздела: какая задача и сколько. */
+/** Мой идущий таймер Weeek в шапке раздела: какая задача и сколько. */
 export function TimerChip({ onOpen }: { onOpen: (id: number) => void }) {
-  const timer = useTimer();
+  const q = useEwk<Array<{ taskId: number; title: string; startedAt: string }>>(["weeek", "timer"]);
+  const { reload } = q;
+  const timer = q.data?.[0];
 
   useTick(Boolean(timer));
+  useEffect(() => {
+    const t = setInterval(() => document.visibilityState === "visible" && reload(), 60_000);
+
+    return () => clearInterval(t);
+  }, [reload]);
 
   if (!timer) return null;
 
@@ -186,80 +286,91 @@ export function TimerChip({ onOpen }: { onOpen: (id: number) => void }) {
       type="button"
       onClick={() => onOpen(timer.taskId)}
       className="inline-flex h-8 max-w-72 items-center gap-2 rounded-md border border-sky-500/50 px-2.5 text-sm text-sky-600 hover:bg-state-hover dark:text-sky-400"
-      title={timer.title}
+      title={`Таймер Weeek: #${timer.taskId} ${timer.title}`}
     >
-      <span className="size-2 animate-pulse rounded-full bg-sky-500" />
-      <span className="font-mono tabular-nums">{clock(Date.now() - timer.startedAt)}</span>
+      <span className="size-2 rounded-full bg-sky-500 motion-safe:animate-pulse" aria-hidden />
+      <span className="font-mono tabular-nums">{clock(Date.now() - Date.parse(timer.startedAt))}</span>
       <span className="truncate text-muted-foreground">#{timer.taskId}</span>
     </button>
   );
 }
 
-// ── списать время ──
+// ── списать время или исправить свою запись ──
 
 const QUICK = ["15м", "30м", "1ч", "2ч", "4ч"];
+const BACK_DAYS = 14;
 const isoOf = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
 
 export function LogDialog({
   taskId,
   open,
-  minutes,
-  fromTimer,
+  entry,
   onClose,
   onDone,
 }: {
   taskId: number;
   open: boolean;
-  minutes?: number;
-  /** Пришли из «Стоп»: после списания таймер сбрасывается, «Отмена» оставляет его идти. */
-  fromTimer?: boolean;
+  /** Своя запись — исправить её, а не добавить новую. */
+  entry?: TimeEntry | null;
   onClose: () => void;
   onDone: () => void;
 }) {
   const { write, busy } = useWrite();
-  const rpc = useRpc<typeof rpcContract>();
   const [value, setValue] = useState("");
   const [date, setDate] = useState(todayIso());
   const [overtime, setOvertime] = useState(false);
 
   useEffect(() => {
     if (open) {
-      setValue(minutes ? fmtMin(minutes).replace(/\s/g, "") : "");
-      setDate(todayIso());
-      setOvertime(false);
+      setValue(entry ? fmtMin(entry.minutes).replace(/\s/g, "") : "");
+      setDate(entry?.date ?? todayIso());
+      setOvertime(entry?.overtime ?? false);
     }
-  }, [open, minutes]);
+  }, [open, entry]);
 
-  const submit = async () => {
-    const argv = ["weeek", "task", "log", String(taskId), value.trim().replace(/\s+/g, ""), "--date", date];
-
-    if (overtime) argv.push("--overtime");
+  const submit = () => {
     if (busy) return;
-    if (await write(argv)) {
-      if (fromTimer) await rpc.call("timer.stop", null).catch(() => null);
+
+    const how = value.trim().replace(/\s+/g, "");
+    const argv = entry?.id
+      ? [
+          "weeek",
+          "time",
+          "edit",
+          entry.id,
+          "--duration",
+          how,
+          "--date",
+          date,
+          ...(overtime !== entry.overtime ? [overtime ? "--overtime" : "--no-overtime"] : []),
+        ]
+      : ["weeek", "task", "log", String(taskId), how, "--date", date, ...(overtime ? ["--overtime"] : [])];
+
+    void write(argv, entry ? "Запись исправлена" : undefined, undefined, () => {
       onClose();
       onDone();
-    }
+    });
   };
 
   const today = new Date();
-  const earliest = new Date(today.getTime() - 60 * 86_400_000);
+  const earliest = new Date(today.getTime() - BACK_DAYS * 86_400_000);
 
   return (
     <Dialog open={open} onOpenChange={(o) => !o && onClose()}>
       <DialogContent className="w-[min(26rem,94vw)] gap-5">
         <div className="space-y-1">
-          <DialogTitle>Списать время</DialogTitle>
+          <DialogTitle>{entry ? "Исправить запись" : "Списать время"}</DialogTitle>
           <DialogDescription>
-            {minutes ? `Таймер остановлен на ${fmtMin(minutes)}. ` : ""}
-            Запишется на вас в задачу #{taskId}.
+            {entry
+              ? `Было ${fmtMin(entry.minutes)} за ${new Date(entry.date).toLocaleDateString("ru-RU")}.`
+              : `Запишется на вас в задачу #${taskId}. Можно за последние ${BACK_DAYS} дней.`}
           </DialogDescription>
         </div>
         <form
           className="space-y-4"
           onSubmit={(e) => {
             e.preventDefault();
-            if (value.trim()) void submit();
+            if (value.trim()) submit();
           }}
         >
           <div className="space-y-2">
@@ -282,7 +393,7 @@ export function LogDialog({
           </div>
           <div className="space-y-2">
             <Label>Когда</Label>
-<div className="flex items-center gap-2">
+            <div className="flex items-center gap-2">
               <ToggleGroup type="single" size="sm" value={date} onValueChange={(v) => v && setDate(v)} className="justify-start">
                 {[0, 1, 2].map((n) => {
                   const d = isoOf(new Date(today.getTime() - n * 86_400_000));
@@ -312,21 +423,11 @@ export function LogDialog({
             </Label>
           </div>
           <div className="flex items-center justify-end gap-2 pt-1">
-            {fromTimer ? (
-              <Button
-                type="button"
-                variant="ghost"
-                className="mr-auto text-muted-foreground"
-                onClick={() => void rpc.call("timer.stop", null).then(onClose)}
-              >
-                Сбросить таймер
-              </Button>
-            ) : null}
             <Button type="button" variant="ghost" onClick={onClose}>
               Отмена
             </Button>
             <Button type="submit" disabled={busy || !value.trim()}>
-              {busy ? "Списываю…" : "Списать"}
+              {busy ? "Сохраняю…" : entry ? "Сохранить" : "Списать"}
             </Button>
           </div>
         </form>

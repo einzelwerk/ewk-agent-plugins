@@ -11,7 +11,7 @@ import { homedir } from "node:os";
 import { dirname, join } from "node:path";
 import { promisify } from "node:util";
 import { z } from "zod";
-import { rpcContract, type ProjectRow, type ThreadKind, type TimerState } from "./contract";
+import { rpcContract, type ProjectRow, type ThreadKind } from "./contract";
 import { Hub, HubError, splitArgs } from "./hub";
 import { threadPrompt } from "./prompts";
 
@@ -27,6 +27,12 @@ const WRITE_COMMANDS = [
   ["weeek", "task", "done"],
   ["weeek", "task", "reopen"],
   ["weeek", "task", "log"],
+  ["weeek", "time", "edit"],
+  ["weeek", "time", "delete"],
+  ["weeek", "timer", "start"],
+  ["weeek", "timer", "stop"],
+  ["weeek", "token", "set"],
+  ["weeek", "token", "clear"],
   ["github", "link"],
   ["github", "unlink"],
   ["wiki", "create"],
@@ -70,7 +76,10 @@ async function originOf(path: string): Promise<string | null> {
 }
 
 const sameRepo = (url: string, repo: string) =>
-  url.replace(/\.git$/, "").toLowerCase().endsWith(`${GITHUB_ORG}/${repo}`.toLowerCase());
+  url
+    .replace(/\.git$/, "")
+    .toLowerCase()
+    .endsWith(`${GITHUB_ORG}/${repo}`.toLowerCase());
 
 interface PersonJson {
   id: string;
@@ -192,7 +201,9 @@ export default async function plugin(bb: BbPluginApi) {
         const [projects, repos, doctor] = await Promise.all([
           hub.json<ProjectJson[]>(["projects", ...(all ? [] : ["--active"])]),
           hub.json<RepoJson[]>(["github", "repos", "--limit", "all"]).catch(() => [] as RepoJson[]),
-          hub.json<DoctorJson>(["doctor", "--level", "warning", "--top", "500"]).catch(() => ({ checks: [], notes: ["doctor недоступен"] })),
+          hub
+            .json<DoctorJson>(["doctor", "--level", "warning", "--top", "500"])
+            .catch(() => ({ checks: [], notes: ["doctor недоступен"] })),
         ]);
 
         const reposBy = new Map<number, string[]>();
@@ -255,37 +266,6 @@ export default async function plugin(bb: BbPluginApi) {
       return { threadId: thread.id };
     },
 
-    "timer.get": async () => (await bb.storage.kv.get<TimerState>("timer")) ?? null,
-
-    "timer.start": async ({ taskId, title }) => {
-      const now = (await bb.storage.kv.get<TimerState>("timer")) ?? null;
-
-      if (now && now.taskId !== taskId) {
-        throw new experimental_PluginRpcRefusal({
-          code: "conflict",
-          message: `Уже идёт таймер по #${now.taskId} «${now.title}». Остановите его и спишите время.`,
-        });
-      }
-
-      const t = now ?? { taskId, title, startedAt: Date.now() };
-
-      await bb.storage.kv.set("timer", t);
-      bb.rpc.experimental_invalidate(["timer"]);
-      bb.realtime.publish("ewk-hub-timer", t);
-
-      return t;
-    },
-
-    "timer.stop": async () => {
-      const t = (await bb.storage.kv.get<TimerState>("timer")) ?? null;
-
-      await bb.storage.kv.delete("timer");
-      bb.rpc.experimental_invalidate(["timer"]);
-      bb.realtime.publish("ewk-hub-timer", null);
-
-      return t;
-    },
-
     "thread.spawn": async ({ request, kind, taskId, title }) => {
       const name = kind === "custom" || !taskId ? title : `${TITLES[kind]}: #${taskId} ${title}`;
       const thread = await bb.sdk.threads
@@ -344,9 +324,7 @@ export default async function plugin(bb: BbPluginApi) {
 
       if (!hostId) throw new experimental_PluginRpcRefusal({ code: "invalid", message: "Нет машины bb для папки." });
 
-      const created = await bb.sdk.projects
-        .create({ name: repo, source: { hostId, path, type: "local_path" } })
-        .catch(refuse);
+      const created = await bb.sdk.projects.create({ name: repo, source: { hostId, path, type: "local_path" } }).catch(refuse);
 
       if (weeekProjectId) await bb.storage.kv.set(`link:${weeekProjectId}`, created.id);
       bb.rpc.experimental_invalidate(weeekProjectId ? [`link:${weeekProjectId}`] : []);

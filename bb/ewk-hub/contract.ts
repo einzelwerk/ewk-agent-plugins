@@ -32,11 +32,6 @@ export const projectRow = z.object({
 });
 export type ProjectRow = z.infer<typeof projectRow>;
 
-export const timerState = z
-  .object({ taskId: z.number(), title: z.string(), startedAt: z.number() })
-  .nullable();
-export type TimerState = z.infer<typeof timerState>;
-
 export const threadKind = z.enum(["estimate", "spec", "take", "custom"]);
 export type ThreadKind = z.infer<typeof threadKind>;
 
@@ -125,15 +120,6 @@ export const rpcContract = defineRpcContract({
       .strict(),
     output: z.object({ bbProjectId: z.string(), path: z.string(), cloned: z.boolean() }),
   },
-
-  /** Свой таймер плагина (в Weeek таймер общего токена был бы не ваш): идёт на этой машине. */
-  "timer.get": { input: z.null(), output: timerState, tags: () => ["timer"] },
-  "timer.start": {
-    input: z.object({ taskId: z.number().int().positive(), title: z.string().max(500) }).strict(),
-    output: timerState,
-  },
-  /** Остановить: вернёт, сколько натикало; время списывается отдельной кнопкой (weeek task log). */
-  "timer.stop": { input: z.null(), output: timerState },
 
   /** Задача Weeek, по которой запущен тред (если запущен из плагина). */
   "thread.task": {

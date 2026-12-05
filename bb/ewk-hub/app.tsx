@@ -38,7 +38,7 @@ import { DoctorList } from "./ui/doctor";
 import { FolderSelect, useFolder } from "./ui/folders";
 import { Kanban, type KanbanColumn } from "./ui/kanban";
 import { SearchPalette } from "./ui/palette";
-import { TimerChip } from "./ui/actions";
+import { TimerChip, WeeekKeyDialog, WeeekKeyForm } from "./ui/actions";
 import { TaskDialog } from "./ui/task";
 
 type Open = (id: number | null) => void;
@@ -54,8 +54,8 @@ function ConnectCard() {
     <div className="mx-auto max-w-lg space-y-3 rounded-lg border border-border bg-card p-5">
       <h2 className="text-base font-semibold">Подключите EWK Hub</h2>
       <p className="text-sm text-muted-foreground">
-        Вход через EWK ID, как в Claude и CLI. Плагин видит то же, что и вы. Агентам — только чтение; писать
-        (комментарии, связи) можно только вашими кнопками.
+        Вход через EWK ID, как в Claude и CLI. Плагин видит то же, что и вы. Агентам — только чтение; писать (комментарии, связи) можно
+        только вашими кнопками.
       </p>
       <Button
         disabled={busy}
@@ -173,10 +173,7 @@ function ProjectsList() {
     return list.filter(
       (p: ProjectRow) =>
         (filter !== "issues" || p.issues > 0) &&
-        (!s ||
-          p.name.toLowerCase().includes(s) ||
-          (p.client ?? "").toLowerCase().includes(s) ||
-          p.repos.some((r) => r.includes(s))),
+        (!s || p.name.toLowerCase().includes(s) || (p.client ?? "").toLowerCase().includes(s) || p.repos.some((r) => r.includes(s))),
     );
   }, [list, q, filter]);
 
@@ -212,9 +209,7 @@ function ProjectsList() {
       ) : overview.error ? (
         <ErrorBox text={overview.error.message} />
       ) : !rows.length ? (
-        <Muted className="rounded-lg border border-dashed border-border">
-          {q ? `По «${q}» проектов нет.` : "Проектов нет."}
-        </Muted>
+        <Muted className="rounded-lg border border-dashed border-border">{q ? `По «${q}» проектов нет.` : "Проектов нет."}</Muted>
       ) : (
         <div className="overflow-x-auto rounded-lg border border-border">
           <table className="w-full text-sm">
@@ -234,7 +229,11 @@ function ProjectsList() {
                   const open = () => nav.toPluginPanel(PANEL, { subPath: `projects/${p.id}` });
 
                   return (
-                    <tr key={p.id} onClick={open} className={cn("cursor-pointer transition-colors hover:bg-state-hover", !p.openTasks && "text-muted-foreground")}>
+                    <tr
+                      key={p.id}
+                      onClick={open}
+                      className={cn("cursor-pointer transition-colors hover:bg-state-hover", !p.openTasks && "text-muted-foreground")}
+                    >
                       <td className="max-w-80 px-3 py-2">
                         <button
                           type="button"
@@ -255,7 +254,11 @@ function ProjectsList() {
                         {p.repos.length ? `${p.repos[0]}${p.repos.length > 1 ? ` +${p.repos.length - 1}` : ""}` : "—"}
                       </td>
                       <td className="px-3 py-2 text-right tabular-nums">
-                        {p.issues ? <span className="text-amber-600 dark:text-amber-400">{p.issues}</span> : <span className="text-muted-foreground">—</span>}
+                        {p.issues ? (
+                          <span className="text-amber-600 dark:text-amber-400">{p.issues}</span>
+                        ) : (
+                          <span className="text-muted-foreground">—</span>
+                        )}
                       </td>
                     </tr>
                   );
@@ -264,9 +267,7 @@ function ProjectsList() {
           </table>
         </div>
       )}
-      {overview.data?.notes.length ? (
-        <p className="text-xs text-muted-foreground">{overview.data.notes.join(" ")}</p>
-      ) : null}
+      {overview.data?.notes.length ? <p className="text-xs text-muted-foreground">{overview.data.notes.join(" ")}</p> : null}
     </Section>
   );
 }
@@ -275,7 +276,17 @@ function ProjectsList() {
 
 const openCount = (b: Board) => b.columns.reduce((s, c) => s + c.open, 0);
 
-function ProjectBoard({ id, onOpen, boardId, setBoardId }: { id: number; onOpen: Open; boardId: number | null; setBoardId: (b: number) => void }) {
+function ProjectBoard({
+  id,
+  onOpen,
+  boardId,
+  setBoardId,
+}: {
+  id: number;
+  onOpen: Open;
+  boardId: number | null;
+  setBoardId: (b: number) => void;
+}) {
   const boards = useEwk<Board[]>(["weeek", "boards", String(id)]);
   const open = useEwk<Task[]>(["weeek", "tasks", String(id), "--limit", "all"]);
   const done = useEwk<Task[]>(["weeek", "tasks", String(id), "--done", "--since", "14d", "--limit", "200"]);
@@ -285,11 +296,7 @@ function ProjectBoard({ id, onOpen, boardId, setBoardId }: { id: number; onOpen:
     const s = q.trim().toLowerCase();
 
     return [...(open.data ?? []), ...(done.data ?? [])].filter(
-      (t) =>
-        !s ||
-        t.title.toLowerCase().includes(s) ||
-        String(t.id).includes(s) ||
-        t.assignees.some((a) => a.toLowerCase().includes(s)),
+      (t) => !s || t.title.toLowerCase().includes(s) || String(t.id).includes(s) || t.assignees.some((a) => a.toLowerCase().includes(s)),
     );
   }, [open.data, done.data, q]);
 
@@ -359,7 +366,8 @@ function ProjectPage({ id, onOpen, view, board }: { id: number; onOpen: Open; vi
   const navTo = useBbNavigate();
   // Вкладка и доска — в адресе: projects/<id>/<вкладка>/<доска>.
   const tab = view === "repos" || view === "doctor" ? view : "board";
-  const setTab = (v: "board" | "repos" | "doctor") => navTo.toPluginPanel(PANEL, { subPath: `projects/${id}${v === "board" ? "" : `/${v}`}` });
+  const setTab = (v: "board" | "repos" | "doctor") =>
+    navTo.toPluginPanel(PANEL, { subPath: `projects/${id}${v === "board" ? "" : `/${v}`}` });
   const boardId = board && /^\d+$/.test(board) ? Number(board) : null;
   const setBoardId = (b: number) => navTo.toPluginPanel(PANEL, { subPath: `projects/${id}/board/${b}` });
   const nav = useBbNavigate();
@@ -432,7 +440,11 @@ function ProjectPage({ id, onOpen, view, board }: { id: number; onOpen: Open; vi
             {p.worked90d.length ? (
               <HoverCard openDelay={200}>
                 <HoverCardTrigger asChild>
-                  <button type="button" className="flex -space-x-1.5 rounded-full" aria-label={`Команда: ${top.map((w) => w.person).join(", ")}`}>
+                  <button
+                    type="button"
+                    className="flex -space-x-1.5 rounded-full"
+                    aria-label={`Команда: ${top.map((w) => w.person).join(", ")}`}
+                  >
                     {p.worked90d.slice(0, 6).map((w) => (
                       <Avatar key={w.person} name={w.person} />
                     ))}
@@ -501,8 +513,8 @@ function ProjectPage({ id, onOpen, view, board }: { id: number; onOpen: Open; vi
           </div>
         ) : (
           <Muted className="rounded-lg border border-border">
-            Репозитории не связаны. Это не ошибка, если у проекта нет кода. Похожие репозитории doctor предложит связать
-            одной кнопкой (вкладка «Проверки»).
+            Репозитории не связаны. Это не ошибка, если у проекта нет кода. Похожие репозитории doctor предложит связать одной кнопкой
+            (вкладка «Проверки»).
           </Muted>
         )
       ) : null}
@@ -594,11 +606,14 @@ function EwkPage({ subPath }: PluginNavPanelProps) {
           </div>
 
           {tab === "my" ? <MyBoard onOpen={setTask} /> : null}
-          {tab === "projects" && arg && /^\d+$/.test(arg) ? <ProjectPage id={Number(arg)} onOpen={setTask} view={base[2]} board={base[3]} /> : null}
+          {tab === "projects" && arg && /^\d+$/.test(arg) ? (
+            <ProjectPage id={Number(arg)} onOpen={setTask} view={base[2]} board={base[3]} />
+          ) : null}
           {tab === "projects" && !arg ? <ProjectsList /> : null}
           {tab === "doctor" ? <DoctorPage /> : null}
 
           <TaskDialog id={task} onOpen={setTask} />
+          <WeeekKeyDialog />
           <SearchPalette open={search} onClose={() => setSearch(false)} onOpenTask={setTask} />
         </Gate>
       </div>
@@ -701,34 +716,40 @@ function AuthSettings() {
   if (!auth.data?.connected) return <ConnectCard />;
 
   return (
-    <div className="flex items-center justify-between gap-3 rounded-lg border border-border p-4 text-sm">
-      <span>
-        Подключено к {auth.data.hubUrl}: {auth.data.name ?? "?"}
-        {auth.data.email ? ` <${auth.data.email}>` : ""}
-      </span>
-      {confirm ? (
-        <span className="flex shrink-0 items-center gap-2">
-          <span className="text-muted-foreground">Отключить EWK на этом компьютере?</span>
-          <Button
-            size="sm"
-            variant="destructive"
-            onClick={async () => {
-              await rpc.call("auth.logout", null);
-              setConfirm(false);
-              void auth.refetch();
-            }}
-          >
+    <div className="space-y-3">
+      <div className="flex items-center justify-between gap-3 rounded-lg border border-border p-4 text-sm">
+        <span>
+          Подключено к {auth.data.hubUrl}: {auth.data.name ?? "?"}
+          {auth.data.email ? ` <${auth.data.email}>` : ""}
+        </span>
+        {confirm ? (
+          <span className="flex shrink-0 items-center gap-2">
+            <span className="text-muted-foreground">Отключить EWK на этом компьютере?</span>
+            <Button
+              size="sm"
+              variant="destructive"
+              onClick={async () => {
+                await rpc.call("auth.logout", null);
+                setConfirm(false);
+                void auth.refetch();
+              }}
+            >
+              Выйти
+            </Button>
+            <Button size="sm" variant="ghost" onClick={() => setConfirm(false)}>
+              Отмена
+            </Button>
+          </span>
+        ) : (
+          <Button size="sm" variant="outline" onClick={() => setConfirm(true)}>
             Выйти
           </Button>
-          <Button size="sm" variant="ghost" onClick={() => setConfirm(false)}>
-            Отмена
-          </Button>
-        </span>
-      ) : (
-        <Button size="sm" variant="outline" onClick={() => setConfirm(true)}>
-          Выйти
-        </Button>
-      )}
+        )}
+      </div>
+      <div className="space-y-2 rounded-lg border border-border p-4">
+        <h3 className="text-sm font-medium">Личный ключ Weeek</h3>
+        <WeeekKeyForm />
+      </div>
     </div>
   );
 }
@@ -739,7 +760,7 @@ export default definePluginApp((app) => {
   app.slots.settingsSection({
     id: "ewk-hub-auth",
     title: "EWK Hub",
-    description: "Вход через EWK ID",
+    description: "Вход через EWK ID и личный ключ Weeek",
     component: AuthSettings,
   });
   app.slots.experimental_threadInfoSection({
