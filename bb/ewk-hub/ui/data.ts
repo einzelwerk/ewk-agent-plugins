@@ -1,0 +1,221 @@
+// Данные страницы: типы ответов Hub, загрузка команд ewk, форматирование.
+import { useEffect, useState } from "react";
+import { experimental_useRpcQuery as useRpcQuery, useRealtime, useRpc } from "@get-bb/plugin-sdk/app";
+import { rpcContract, type RunResult } from "../contract";
+
+export const PANEL = "ewk";
+
+export interface Task {
+  id: number;
+  title: string;
+  url: string;
+  projectId: number | null;
+  projectName: string | null;
+  board: string | null;
+  boardId: number | null;
+  column: string | null;
+  columnId: number | null;
+  status: string;
+  done: boolean;
+  assignees: string[];
+  estimateMin: number | null;
+  loggedMin: number;
+  overrun: number | null;
+  dueDate: string | null;
+  priority: number | null;
+  tags: string[];
+  updatedAt: string | null;
+  completedAt: string | null;
+}
+
+export interface TaskCard {
+  id: number;
+  title: string;
+  url: string;
+  projectId: number | null;
+  projectName: string | null;
+  board: string | null;
+  column: string | null;
+  done: boolean;
+  assignees: string[];
+  author: string | null;
+  estimateMin: number | null;
+  loggedMin: number;
+  timeByPerson: Record<string, number>;
+  lastLoggedAt: string | null;
+  dueDate: string | null;
+  priority: number | null;
+  tags: string[];
+  customFields: Record<string, unknown>;
+  createdAt: string | null;
+  updatedAt: string | null;
+  completedAt: string | null;
+  parent: { id: number; title?: string; status?: string } | null;
+  subTasks: Array<{ id: number; title?: string; status?: string; done?: boolean }>;
+  mentions: Array<{ id: number; title: string; status: string }>;
+  mentionedBy: Array<{ id: number; title: string; status: string }>;
+  files: Array<{ ref: string; name: string; size: number | null; where: string; service: string | null }>;
+  description: string;
+  commentsCount: number;
+  comments: Array<{ id: number; author: string; at: string; replyToAuthor: string | null; text: string }>;
+}
+
+export interface Board {
+  id: number;
+  name: string;
+  columns: Array<{ id: number; name: string; status: string; open: number }>;
+}
+
+export interface ProjectCard {
+  id: number;
+  name: string;
+  url: string;
+  client: string | null;
+  portfolio: string | null;
+  access: string;
+  team: string[];
+  worked90d: Array<{ person: string; minutes: number }>;
+  tasks: { open: number; done: number; estimate: number; logged: number; lastDone: string | null } | null;
+  hubBlock: { found: boolean; wiki?: string; links: Record<string, string> };
+  repos: Array<{
+    name: string;
+    url: string;
+    archived: boolean;
+    component: string | null;
+    openPulls: number;
+    pushedAt: string | null;
+    via: string[];
+  }>;
+}
+
+export type FixAction =
+  | { kind: "run"; label: string; argv: string[]; confirm: string }
+  | { kind: "agent"; label: string; prompt: string; repo?: string }
+  | { kind: "manual"; label: string; title: string; steps: string[]; text?: string; url?: string; urlLabel?: string }
+  | { kind: "details"; label: string; argv: string[] };
+
+export type Level = "error" | "warning" | "info";
+
+export interface DoctorItem {
+  projectId?: number;
+  project?: string;
+  repo?: string;
+  text: string;
+  actions?: FixAction[];
+}
+
+export interface DoctorCheck {
+  service: "weeek" | "wiki" | "github";
+  code: string;
+  level: Level;
+  title: string;
+  hint: string;
+  count: number;
+  items: DoctorItem[];
+}
+
+export interface DoctorData {
+  scope: string;
+  projects: number;
+  checks: DoctorCheck[];
+  notes: string[];
+}
+
+export interface SearchData {
+  projects: Array<{ id: number; name: string; client: string | null; inactive: boolean }>;
+  tasks: Task[];
+  repos: Array<{ name: string; url: string; archived: boolean; projectIds: number[] }>;
+}
+
+export interface WikiHit {
+  title: string;
+  url: string;
+  context?: string;
+}
+
+export function errText(e: unknown): string {
+  return e instanceof Error ? e.message : String(e);
+}
+
+/** Команда ewk с --json: данные, загрузка, ошибка, перезагрузка. argv = null — не загружать. */
+export function useEwk<T>(argv: string[] | null) {
+  const rpc = useRpc<typeof rpcContract>();
+  const key = argv ? JSON.stringify(argv) : "";
+  const [state, setState] = useState<{ data?: T; error?: string; loading: boolean }>({ loading: Boolean(argv) });
+  const [tick, setTick] = useState(0);
+
+  useEffect(() => {
+    if (!argv) {
+      setState({ loading: false });
+
+      return;
+    }
+
+    let live = true;
+
+    setState((s) => ({ ...s, loading: true }));
+    rpc.call("ewk.run", { argv: [...argv, "--json"] }).then(
+      (r: RunResult) => {
+        if (!live) return;
+        if (r.exitCode !== 0) setState({ loading: false, error: (r.stderr || r.stdout).trim() || "ошибка" });
+        else setState({ loading: false, data: r.data as T });
+      },
+      (e: unknown) => live && setState({ loading: false, error: errText(e) }),
+    );
+
+    return () => {
+      live = false;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [key, tick]);
+
+  return { ...state, reload: () => setTick((t) => t + 1) };
+}
+
+export function useAuth() {
+  const q = useRpcQuery({ contract: rpcContract, method: "auth.status", input: null });
+
+  useRealtime("ewk-hub-auth", () => void q.refetch());
+
+  return q;
+}
+
+export const fmtMin = (m: number | null | undefined) => {
+  if (m == null) return "—";
+  if (m === 0) return "0";
+  const h = Math.floor(m / 60);
+  const r = m % 60;
+
+  return h ? (r ? `${h}ч ${r}м` : `${h}ч`) : `${r}м`;
+};
+
+export const fmtDate = (s: string | null | undefined) =>
+  s ? new Date(s).toLocaleDateString("ru-RU", { day: "numeric", month: "short", year: "numeric" }) : "—";
+
+export const fmtAgo = (s: string | null | undefined) => {
+  if (!s) return "—";
+  const d = Math.round((Date.now() - new Date(s).getTime()) / 86_400_000);
+
+  return d <= 0 ? "сегодня" : d === 1 ? "вчера" : d < 30 ? `${d} дн. назад` : fmtDate(s);
+};
+
+/** Общие статусы Hub в порядке работы — колонки «Моих задач». */
+export const STATUS_ORDER = ["к работе", "в работе", "на проверке", "блокер", "другое", "готово"];
+
+export const STATUS_TITLE: Record<string, string> = {
+  "к работе": "К работе",
+  "в работе": "В работе",
+  "на проверке": "На проверке",
+  блокер: "Блокер",
+  другое: "Другое",
+  готово: "Готово",
+  закрыта: "Закрыта",
+};
+
+export const initials = (name: string) =>
+  name
+    .split(/\s+/)
+    .filter(Boolean)
+    .slice(0, 2)
+    .map((w) => w[0]!.toUpperCase())
+    .join("");

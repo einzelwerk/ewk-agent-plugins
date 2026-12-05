@@ -32,7 +32,7 @@ export const projectRow = z.object({
 });
 export type ProjectRow = z.infer<typeof projectRow>;
 
-export const threadKind = z.enum(["estimate", "spec", "take"]);
+export const threadKind = z.enum(["estimate", "spec", "take", "custom"]);
 export type ThreadKind = z.infer<typeof threadKind>;
 
 export const rpcContract = defineRpcContract({
@@ -42,6 +42,15 @@ export const rpcContract = defineRpcContract({
 
   /** Любая команда ewk на чтение, например ["weeek", "task", "123", "--json"]. */
   "ewk.run": { input: z.object({ argv: z.array(z.string().max(2000)).max(50) }).strict(), output: runResult },
+
+  /**
+   * Запись по кнопке человека: только команды из списка (комментарий в Weeek, связь репозитория,
+   * папка в wiki). Агентам этот метод недоступен — у них инструмент только на чтение.
+   */
+  "ewk.write": {
+    input: z.object({ argv: z.array(z.string().max(10_000)).min(2).max(20) }).strict(),
+    output: runResult,
+  },
 
   /** Список проектов для главной страницы: проекты + репозитории + число отклонений doctor. */
   "projects.overview": {
@@ -67,10 +76,18 @@ export const rpcContract = defineRpcContract({
       .object({
         bbProjectId: z.string().min(1),
         kind: threadKind,
-        taskId: z.number().int().positive(),
+        taskId: z.number().int().positive().nullable(),
         title: z.string().max(500),
+        /** Для kind = custom: готовое задание (например, исправление из doctor). */
+        prompt: z.string().max(20_000).optional(),
       })
       .strict(),
     output: z.object({ threadId: z.string() }),
+  },
+
+  /** Задача Weeek, по которой запущен тред (если запущен из плагина). */
+  "thread.task": {
+    input: z.object({ threadId: z.string().min(1) }).strict(),
+    output: z.object({ taskId: z.number().nullable(), kind: z.string().nullable() }),
   },
 });

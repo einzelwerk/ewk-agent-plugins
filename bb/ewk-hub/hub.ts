@@ -228,8 +228,11 @@ export class Hub {
     }
   }
 
-  /** Выполнить команду ewk. Всегда без записи: запись — через агента и ewk_write. */
-  async run(argv: string[], caller: Caller, signal?: AbortSignal): Promise<RunResult> {
+  /**
+   * Выполнить команду ewk. По умолчанию без записи. write — только для кнопок человека
+   * (сервер плагина проверяет список разрешённых команд); агентам запись не даётся.
+   */
+  async run(argv: string[], caller: Caller, signal?: AbortSignal, write = false): Promise<RunResult> {
     const c = await this.fresh();
     const res = await fetch(new URL("/api/run", c.url), {
       method: "POST",
@@ -237,7 +240,7 @@ export class Hub {
         Authorization: `Bearer ${c.accessToken}`,
         "Content-Type": "application/json",
         "X-Ewk-Client": caller === "agent" ? "agent" : "bb",
-        "X-Ewk-Readonly": "1",
+        ...(write && caller === "user" ? {} : { "X-Ewk-Readonly": "1" }),
       },
       body: JSON.stringify({ argv }),
       signal: signal ?? AbortSignal.timeout(60_000),
