@@ -90,7 +90,14 @@ const timeOf = (logged?: number, est?: number | null) =>
     </span>
   ) : null;
 
-type Rel = { id: number; title?: string; status?: string; done?: boolean; loggedMin?: number; estimateMin?: number | null };
+type Rel = {
+  id: number;
+  title?: string;
+  status?: string;
+  done?: boolean;
+  loggedMin?: number;
+  estimateMin?: number | null;
+};
 
 function TaskList({ items, onOpen, note }: { items: Rel[]; onOpen: (id: number) => void; note?: (r: Rel) => ReactNode }) {
   return (
@@ -123,7 +130,7 @@ const dayTitle = (iso: string) => {
  * Время как в трекерах времени (Toggl, Harvest, Weeek): итоги строкой, ниже журнал по дням
  * с суммой за день. Подзадачи суммируем сами — Weeek этого не делает.
  */
-function TimeSection({ t, onLog, onOpen }: { t: TaskCard; onLog: () => void; onOpen: (id: number) => void }) {
+function TimeSection({ t, onOpen }: { t: TaskCard; onOpen: (id: number) => void }) {
   const sub = t.subtaskTime ?? null;
   const [scope, setScope] = useState<"all" | "own">("all");
   const [allDays, setAllDays] = useState(false);
@@ -136,9 +143,22 @@ function TimeSection({ t, onLog, onOpen }: { t: TaskCard; onLog: () => void; onO
   const partial = withSubs && !t.estimateMin && (sub.estimated ?? sub.tasks) < sub.tasks;
   const over = Boolean(estimate && !partial && total > estimate);
 
-  const days = new Map<string, TimeEntry[]>();
+  const days = new Map<string, Array<TimeEntry & { count: number }>>();
 
-  for (const e of [...entries].sort((a, b) => b.date.localeCompare(a.date))) days.set(e.date, [...(days.get(e.date) ?? []), e]);
+  // Как в Toggl: за день одна строка на человека, задачу и вид времени — с суммой и числом записей.
+  const merged = new Map<string, TimeEntry & { count: number }>();
+
+  for (const e of entries) {
+    const k = [e.date, e.person, e.taskId ?? "", e.overtime].join("|");
+    const m = merged.get(k);
+
+    if (m) ((m.minutes += e.minutes), (m.count += 1));
+    else merged.set(k, { ...e, count: 1 });
+  }
+
+  for (const e of [...merged.values()].sort((a, b) => b.date.localeCompare(a.date) || b.minutes - a.minutes)) {
+    days.set(e.date, [...(days.get(e.date) ?? []), e]);
+  }
   const dayList = [...days];
   const shownDays = allDays ? dayList : dayList.slice(0, 4);
 
@@ -150,7 +170,12 @@ function TimeSection({ t, onLog, onOpen }: { t: TaskCard; onLog: () => void; onO
       "Оценка",
       <span>
         {fmtMin(estimate)}
-        {partial ? <span className="text-xs font-normal text-muted-foreground"> у {sub!.estimated ?? 0} из {sub!.tasks}</span> : null}
+        {partial ? (
+          <span className="text-xs font-normal text-muted-foreground">
+            {" "}
+            у {sub!.estimated ?? 0} из {sub!.tasks}
+          </span>
+        ) : null}
       </span>,
     ],
   ];
@@ -159,27 +184,22 @@ function TimeSection({ t, onLog, onOpen }: { t: TaskCard; onLog: () => void; onO
     <Section
       title="Время"
       right={
-        <>
-          {sub ? (
-            <ToggleGroup
-              type="single"
-              size="sm"
-              value={scope}
-              onValueChange={(v) => v && setScope(v as "all" | "own")}
-              aria-label="Чьё время"
-            >
-              <ToggleGroupItem value="all" className="h-7 px-2 text-xs">
-                С подзадачами
-              </ToggleGroupItem>
-              <ToggleGroupItem value="own" className="h-7 px-2 text-xs">
-                Только эта
-              </ToggleGroupItem>
-            </ToggleGroup>
-          ) : null}
-          <Button size="sm" variant="ghost" onClick={onLog}>
-            <Icon name="Clock" /> Списать
-          </Button>
-        </>
+        sub ? (
+          <ToggleGroup
+            type="single"
+            size="sm"
+            value={scope}
+            onValueChange={(v) => v && setScope(v as "all" | "own")}
+            aria-label="Чьё время"
+          >
+            <ToggleGroupItem value="all" className="h-7 px-2 text-xs">
+              С подзадачами
+            </ToggleGroupItem>
+            <ToggleGroupItem value="own" className="h-7 px-2 text-xs">
+              Только эта
+            </ToggleGroupItem>
+          </ToggleGroup>
+        ) : null
       }
     >
       <dl className="grid grid-cols-2 gap-x-6 gap-y-3 sm:grid-cols-4">
@@ -190,9 +210,7 @@ function TimeSection({ t, onLog, onOpen }: { t: TaskCard; onLog: () => void; onO
           </div>
         ))}
       </dl>
-      {over && estimate ? (
-        <p className="text-xs text-destructive">Факт больше оценки на {fmtMin(total - estimate)}.</p>
-      ) : null}
+      {over && estimate ? <p className="text-xs text-destructive">Факт больше оценки на {fmtMin(total - estimate)}.</p> : null}
 
       {dayList.length ? (
         <div className="space-y-3 pt-1">
@@ -200,7 +218,7 @@ function TimeSection({ t, onLog, onOpen }: { t: TaskCard; onLog: () => void; onO
             <div key={day}>
               <div className="flex items-baseline justify-between border-b border-border pb-1 text-xs text-muted-foreground">
                 <span>{dayTitle(day)}</span>
-                <span className="tabular-nums">{fmtMin(sum(list))}</span>
+                {list.length > 1 ? <span className="tabular-nums">{fmtMin(sum(list))}</span> : null}
               </div>
               <ul>
                 {list.map((e, i) => (
@@ -225,6 +243,7 @@ function TimeSection({ t, onLog, onOpen }: { t: TaskCard; onLog: () => void; onO
                           сверхурочно
                         </Badge>
                       ) : null}
+                      {e.count > 1 ? <span className="text-xs tabular-nums text-muted-foreground">×{e.count}</span> : null}
                       <span className="w-14 text-right tabular-nums">{fmtMin(e.minutes)}</span>
                     </span>
                   </li>
@@ -239,21 +258,13 @@ function TimeSection({ t, onLog, onOpen }: { t: TaskCard; onLog: () => void; onO
           ) : null}
         </div>
       ) : (
-        <EmptyState icon="Clock" message="Время ещё не списывали. Запустите таймер в шапке или нажмите «Списать»." />
+        <EmptyState icon="Clock" message="Время ещё не списывали — «Старт» или «Списать» в шапке." />
       )}
     </Section>
   );
 }
 
-function Sidebar({
-  t,
-  onProject,
-  onMove,
-}: {
-  t: TaskCard;
-  onProject: (id: number) => void;
-  onMove: () => void;
-}) {
+function Sidebar({ t, onProject, onMove }: { t: TaskCard; onProject: (id: number) => void; onMove: () => void }) {
   const status = statusOf(t.column, t.done);
   const overdue = t.dueDate && !t.done && new Date(t.dueDate) < new Date(new Date().toDateString());
 
@@ -261,7 +272,12 @@ function Sidebar({
     <div className="divide-y divide-border">
       <div className="pb-2">
         <Prop label="Статус">
-          <button type="button" onClick={onMove} className="-mx-1.5 inline-flex max-w-full items-center gap-2 rounded-md px-1.5 py-0.5 text-left hover:bg-state-hover" title="Переместить или закрыть">
+          <button
+            type="button"
+            onClick={onMove}
+            className="-mx-1.5 inline-flex max-w-full items-center gap-2 rounded-md px-1.5 py-0.5 text-left hover:bg-state-hover"
+            title="Переместить или закрыть"
+          >
             <StatusDot status={status} />
             <span className="truncate">{t.done ? "Закрыта" : (t.column ?? STATUS_TITLE[status])}</span>
             <Icon name="ChevronDown" className="size-3.5 shrink-0 text-muted-foreground" />
@@ -280,7 +296,12 @@ function Sidebar({
                 {t.projectName}
               </button>
               {t.board ? (
-                <button type="button" onClick={onMove} className="text-muted-foreground hover:text-foreground hover:underline" title="Сменить доску">
+                <button
+                  type="button"
+                  onClick={onMove}
+                  className="text-muted-foreground hover:text-foreground hover:underline"
+                  title="Сменить доску"
+                >
                   · {t.board}
                 </button>
               ) : null}
@@ -304,7 +325,9 @@ function Sidebar({
           {t.dueDate ? (
             <span className={cn(overdue && "text-destructive")}>
               {fmtDate(t.dueDate)}
-              {!t.done ? <span className={cn("text-muted-foreground", overdue && "text-destructive/80")}> · {fmtRel(t.dueDate)}</span> : null}
+              {!t.done ? (
+                <span className={cn("text-muted-foreground", overdue && "text-destructive/80")}> · {fmtRel(t.dueDate)}</span>
+              ) : null}
             </span>
           ) : (
             <span className="text-muted-foreground">—</span>
@@ -346,7 +369,9 @@ function Comments({ t, reload }: { t: TaskCard; reload: () => void }) {
     setSending(true);
 
     try {
-      const r = await rpc.call("ewk.write", { argv: ["weeek", "task", "comment", String(t.id), text.trim()] });
+      const r = await rpc.call("ewk.write", {
+        argv: ["weeek", "task", "comment", String(t.id), text.trim()],
+      });
 
       if (r.exitCode !== 0) throw new Error(r.stderr || r.stdout);
       setText("");
@@ -455,20 +480,23 @@ function TaskBody({ id, onOpen }: { id: number; onOpen: (id: number | null) => v
             label="Скопировать ссылку на задачу"
           />
         </nav>
-        <TimerButton taskId={t.id} title={t.title} onStop={(minutes) => setLog({ minutes })} />
+        <TimerButton taskId={t.id} title={t.title} onStop={(minutes) => setLog({ minutes })} onLog={() => setLog({})} />
         <AgentMenu onPick={setAgent} />
         <Button size="sm" variant={t.done ? "outline" : "default"} disabled={!t.projectId} onClick={() => setMove("close")}>
           <Icon name={t.done ? "ArrowReloadHorizontal" : "Check"} /> {t.done ? "Открыть снова" : "Завершить"}
         </Button>
         <TooltipProvider delayDuration={300}>
-        <Tooltip>
-          <TooltipTrigger asChild>
-            <Ext href={t.url} className="inline-flex size-8 items-center justify-center rounded-md text-muted-foreground hover:bg-state-hover hover:text-foreground">
-              <Icon name="ExternalLink" className="size-4" />
-            </Ext>
-          </TooltipTrigger>
-          <TooltipContent>Открыть в Weeek</TooltipContent>
-        </Tooltip>
+          <Tooltip>
+            <TooltipTrigger asChild>
+              <Ext
+                href={t.url}
+                className="inline-flex size-8 items-center justify-center rounded-md text-muted-foreground hover:bg-state-hover hover:text-foreground"
+              >
+                <Icon name="ExternalLink" className="size-4" />
+              </Ext>
+            </TooltipTrigger>
+            <TooltipContent>Открыть в Weeek</TooltipContent>
+          </Tooltip>
         </TooltipProvider>
       </header>
 
@@ -480,7 +508,12 @@ function TaskBody({ id, onOpen }: { id: number; onOpen: (id: number | null) => v
               <DialogDescription className="sr-only">Задача Weeek #{t.id}</DialogDescription>
               {agent ? (
                 <AgentComposer
-                  task={{ id: t.id, title: t.title, projectId: t.projectId, projectName: t.projectName }}
+                  task={{
+                    id: t.id,
+                    title: t.title,
+                    projectId: t.projectId,
+                    projectName: t.projectName,
+                  }}
                   repos={(project.data?.repos ?? []).filter((r) => !r.archived).map((r) => r.name)}
                   kind={agent}
                   onClose={() => setAgent(null)}
@@ -526,7 +559,7 @@ function TaskBody({ id, onOpen }: { id: number; onOpen: (id: number | null) => v
               </Section>
             ) : null}
 
-            <TimeSection t={t} onLog={() => setLog({})} onOpen={onOpen} />
+            <TimeSection t={t} onOpen={onOpen} />
 
             <Comments t={t} reload={card.reload} />
           </div>
@@ -538,7 +571,12 @@ function TaskBody({ id, onOpen }: { id: number; onOpen: (id: number | null) => v
       </div>
 
       <MoveDialog
-        task={{ id: t.id, done: t.done, boardId: t.boardId, columnId: t.columnId }}
+        task={{
+          id: t.id,
+          done: t.done,
+          boardId: t.boardId,
+          columnId: t.columnId,
+        }}
         boards={boards.data ?? []}
         open={move !== null}
         mode={move ?? "move"}

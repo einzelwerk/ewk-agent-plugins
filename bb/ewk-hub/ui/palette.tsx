@@ -5,7 +5,7 @@ import { useBbNavigate } from "@get-bb/plugin-sdk/app";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
 import { Icon } from "@/components/ui/icon";
 import { cn } from "@/lib/utils";
-import { SearchField } from "./common";
+import { Command, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList } from "@/components/ui/command";
 import { PANEL, STATUS_DOT, statusOf, useEwk, type SearchData, type WikiHit } from "./data";
 
 interface Hit {
@@ -41,7 +41,6 @@ export function SearchPalette({
 }) {
   const nav = useBbNavigate();
   const [q, setQ] = useState("");
-  const [sel, setSel] = useState(0);
   const query = useDebounced(q.trim(), 250);
   const res = useEwk<SearchData>(open && query.length >= 2 ? ["search", query, "--limit", "8"] : null);
   const wiki = useEwk<WikiHit[]>(open && query.length >= 3 && !/^#?\d+$/.test(query) ? ["wiki", "search", query] : null);
@@ -49,7 +48,6 @@ export function SearchPalette({
   const close = () => {
     onClose();
     setQ("");
-    setSel(0);
   };
 
   const hits = useMemo<Hit[]>(() => {
@@ -120,70 +118,51 @@ export function SearchPalette({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [res.data, wiki.data, q]);
 
-  useEffect(() => setSel(0), [hits.length]);
-
   const loading = (res.loading || wiki.loading) && query.length >= 2;
-  let lastGroup = "";
+  const groups = [...new Set(hits.map((h) => h.group))];
 
   return (
     <Dialog open={open} onOpenChange={(o) => !o && close()}>
       <DialogContent className="top-[12vh] w-[min(42rem,94vw)] max-w-none translate-y-0 gap-0 overflow-hidden p-0">
         <DialogTitle className="sr-only">Поиск</DialogTitle>
         <DialogDescription className="sr-only">Задачи, проекты, репозитории и документы wiki</DialogDescription>
-        <div className="border-b border-border p-2 pr-10">
-          <SearchField
-            autoFocus
-            value={q}
-            onChange={setQ}
-            placeholder="Задача, #номер, проект, репозиторий или документ"
-            onKeyDown={(e) => {
-              if (e.key === "ArrowDown") (e.preventDefault(), setSel((s) => Math.min(s + 1, hits.length - 1)));
-              if (e.key === "ArrowUp") (e.preventDefault(), setSel((s) => Math.max(s - 1, 0)));
-              if (e.key === "Enter") (e.preventDefault(), hits[sel]?.run());
-            }}
-          />
-        </div>
-        <div className="max-h-[60vh] overflow-y-auto p-1.5">
-          {q.trim().length < 2 ? (
-            <p className="px-3 py-6 text-center text-sm text-muted-foreground">
-              Ищет по названиям и описаниям задач, проектам, клиентам, репозиториям и wiki.
-            </p>
-          ) : !hits.length ? (
-            <p className="px-3 py-6 text-center text-sm text-muted-foreground">{loading ? "Ищу…" : "Ничего не найдено."}</p>
-          ) : (
-            hits.map((h, i) => {
-              const header = h.group !== lastGroup ? h.group : null;
-
-              lastGroup = h.group;
-
-              return (
-                <div key={h.key}>
-                  {header ? <div className="px-2.5 pb-1 pt-2 text-xs font-medium text-muted-foreground">{header}</div> : null}
-                  <button
-                    type="button"
-                    onMouseEnter={() => setSel(i)}
-                    onClick={h.run}
-                    className={cn("flex w-full items-center gap-3 rounded-md px-2.5 py-1.5 text-left", i === sel && "bg-state-active")}
-                  >
-                    {h.dot ? (
-                      <span className={cn("size-2 shrink-0 rounded-full", h.dot)} />
-                    ) : (
-                      <Icon name={h.icon} className="size-4 shrink-0 text-muted-foreground" />
-                    )}
-                    <span className="min-w-0 flex-1 truncate text-sm">{h.title}</span>
-                    {h.sub ? <span className="max-w-[45%] shrink-0 truncate text-xs text-muted-foreground">{h.sub}</span> : null}
-                  </button>
-                </div>
-              );
-            })
-          )}
-          {loading && hits.length ? <p className="px-2.5 py-1 text-xs text-muted-foreground">Ищу ещё…</p> : null}
-        </div>
-        <div className="flex gap-4 border-t border-border px-3 py-1.5 text-xs text-muted-foreground">
-          <span>↑↓ выбрать</span>
-          <span>Enter открыть</span>
-          <span>Esc закрыть</span>
-        </div>
+        <Command shouldFilter={false} loop className="bg-transparent">
+          <div className="pr-10">
+            <CommandInput autoFocus value={q} onValueChange={setQ} placeholder="Задача, #номер, проект, репозиторий или документ" />
+          </div>
+          <CommandList className="max-h-[60vh] p-1">
+            {q.trim().length < 2 ? (
+              <p className="px-3 py-6 text-center text-sm text-muted-foreground">
+                Ищет по задачам, проектам, клиентам, репозиториям и wiki.
+              </p>
+            ) : (
+              <CommandEmpty>{loading ? "Ищу…" : "Ничего не найдено."}</CommandEmpty>
+            )}
+            {groups.map((g) => (
+              <CommandGroup key={g} heading={g}>
+                {hits
+                  .filter((h) => h.group === g)
+                  .map((h) => (
+                    <CommandItem key={h.key} value={h.key} onSelect={h.run} className="gap-3">
+                      {h.dot ? (
+                        <span className={cn("size-2 shrink-0 rounded-full", h.dot)} />
+                      ) : (
+                        <Icon name={h.icon} className="text-muted-foreground" />
+                      )}
+                      <span className="min-w-0 flex-1 truncate">{h.title}</span>
+                      {h.sub ? <span className="max-w-[45%] shrink-0 truncate text-xs text-muted-foreground">{h.sub}</span> : null}
+                    </CommandItem>
+                  ))}
+              </CommandGroup>
+            ))}
+            {loading && hits.length ? <p className="px-2.5 py-1 text-xs text-muted-foreground">Ищу ещё…</p> : null}
+          </CommandList>
+          <div className="flex gap-4 border-t border-border px-3 py-1.5 text-xs text-muted-foreground">
+            <span>↑↓ выбрать</span>
+            <span>Enter открыть</span>
+            <span>Esc закрыть</span>
+          </div>
+        </Command>
       </DialogContent>
     </Dialog>
   );

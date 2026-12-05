@@ -5,11 +5,18 @@ import { experimental_useRpcQuery as useRpcQuery, useRealtime, useRpc } from "@g
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
+import { ru } from "react-day-picker/locale";
+import { Calendar } from "@/components/ui/calendar";
+import { Checkbox } from "@/components/ui/checkbox";
+import { Command, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList } from "@/components/ui/command";
 import { Icon } from "@/components/ui/icon";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
+import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { cn } from "@/lib/utils";
 import { rpcContract } from "../contract";
-import { SearchField } from "./common";
-import { errText, fmtMin, STATUS_DOT, todayIso, type Board } from "./data";
+import { errText, fmtDate, fmtMin, fmtRel, STATUS_DOT, todayIso, type Board } from "./data";
 
 /** Запись в Weeek через Hub: ошибка — тост, успех — тост и колбэк. */
 export function useWrite() {
@@ -41,7 +48,11 @@ export function useWrite() {
 // ── таймер ──
 
 export function useTimer() {
-  const q = useRpcQuery({ contract: rpcContract, method: "timer.get", input: null });
+  const q = useRpcQuery({
+    contract: rpcContract,
+    method: "timer.get",
+    input: null,
+  });
 
   useRealtime("ewk-hub-timer", () => void q.refetch());
 
@@ -65,42 +76,54 @@ export const clock = (ms: number) => {
   return `${Math.floor(s / 3600)}:${String(Math.floor((s % 3600) / 60)).padStart(2, "0")}:${String(s % 60).padStart(2, "0")}`;
 };
 
-/** Кнопка таймера в карточке: старт или стоп (после стопа — окно списания с натикавшим временем). */
-export function TimerButton({ taskId, title, onStop }: { taskId: number; title: string; onStop: (minutes: number) => void }) {
+/** Время в шапке карточки: таймер (старт/стоп) и ручное списание — одной группой. */
+export function TimerButton({
+  taskId,
+  title,
+  onStop,
+  onLog,
+}: {
+  taskId: number;
+  title: string;
+  onStop: (minutes: number) => void;
+  onLog: () => void;
+}) {
   const rpc = useRpc<typeof rpcContract>();
   const timer = useTimer();
   const mine = timer?.taskId === taskId;
 
   useTick(mine);
 
-  if (mine) {
-    return (
-      <Button
-        size="sm"
-        variant="outline"
-        className="border-sky-500/50 font-mono tabular-nums text-sky-600 dark:text-sky-400"
-        onClick={async () => {
-          const t = await rpc.call("timer.stop", null);
-
-          if (t) onStop(Math.max(2, Math.round((Date.now() - t.startedAt) / 60_000)));
-        }}
-      >
-        <Icon name="CircleX" /> {clock(Date.now() - timer.startedAt)} · Стоп
-      </Button>
-    );
-  }
-
   return (
-    <Button
-      size="sm"
-      variant="outline"
-      aria-label={timer ? `Идёт таймер по #${timer.taskId}` : "Запустить таймер"}
-      onClick={() =>
-        void rpc.call("timer.start", { taskId, title }).catch((e: unknown) => toast.error(errText(e)))
-      }
-    >
-      <Icon name="Play" /> Старт
-    </Button>
+    <div className="inline-flex" role="group" aria-label="Время">
+      {mine ? (
+        <Button
+          size="sm"
+          variant="outline"
+          className="rounded-r-none border-sky-500/50 font-mono tabular-nums text-sky-600 dark:text-sky-400"
+          onClick={async () => {
+            const t = await rpc.call("timer.stop", null);
+
+            if (t) onStop(Math.max(2, Math.round((Date.now() - t.startedAt) / 60_000)));
+          }}
+        >
+          <span className="size-2 animate-pulse rounded-full bg-sky-500" /> {clock(Date.now() - timer.startedAt)} · Стоп
+        </Button>
+      ) : (
+        <Button
+          size="sm"
+          variant="outline"
+          className="rounded-r-none"
+          aria-label={timer ? `Сейчас идёт таймер по #${timer.taskId}` : "Запустить таймер"}
+          onClick={() => void rpc.call("timer.start", { taskId, title }).catch((e: unknown) => toast.error(errText(e)))}
+        >
+          <Icon name="Play" /> Старт
+        </Button>
+      )}
+      <Button size="sm" variant="outline" className="-ml-px rounded-l-none" onClick={onLog}>
+        <Icon name="Clock" /> Списать
+      </Button>
+    </div>
   );
 }
 
@@ -128,6 +151,9 @@ export function TimerChip({ onOpen }: { onOpen: (id: number) => void }) {
 
 // ── списать время ──
 
+const QUICK = ["15м", "30м", "1ч", "2ч", "4ч"];
+const isoOf = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+
 export function LogDialog({
   taskId,
   open,
@@ -145,6 +171,7 @@ export function LogDialog({
   const [value, setValue] = useState("");
   const [date, setDate] = useState(todayIso());
   const [overtime, setOvertime] = useState(false);
+  const [calendar, setCalendar] = useState(false);
 
   useEffect(() => {
     if (open) {
@@ -161,55 +188,81 @@ export function LogDialog({
     if (await write(argv)) (onClose(), onDone());
   };
 
+  const today = new Date();
+  const earliest = new Date(today.getTime() - 60 * 86_400_000);
+
   return (
     <Dialog open={open} onOpenChange={(o) => !o && onClose()}>
-      <DialogContent className="w-[min(26rem,94vw)]">
-        <DialogTitle>Списать время</DialogTitle>
-        <DialogDescription>
-          {minutes ? `Таймер остановлен: ${fmtMin(minutes)}. ` : ""}Время запишется на вас в задачу #{taskId}.
-        </DialogDescription>
-        <div className="space-y-3">
-          <label className="block space-y-1">
-            <span className="text-sm font-medium">Сколько</span>
-            <input
+      <DialogContent className="w-[min(26rem,94vw)] gap-5">
+        <div className="space-y-1">
+          <DialogTitle>Списать время</DialogTitle>
+          <DialogDescription>
+            {minutes ? `Таймер остановлен на ${fmtMin(minutes)}. ` : ""}
+            Запишется на вас в задачу #{taskId}.
+          </DialogDescription>
+        </div>
+        <form
+          className="space-y-4"
+          onSubmit={(e) => {
+            e.preventDefault();
+            if (value.trim()) void submit();
+          }}
+        >
+          <div className="space-y-2">
+            <Label htmlFor="ewk-log-value">Сколько</Label>
+            <Input
+              id="ewk-log-value"
               autoFocus
               value={value}
               onChange={(e) => setValue(e.target.value)}
-              onKeyDown={(e) => e.key === "Enter" && value.trim() && void submit()}
-              placeholder="1ч30м, 90, 1:30"
-              className="h-9 w-full rounded-md border border-input bg-transparent px-3 text-sm outline-none focus-visible:ring-1 focus-visible:ring-ring"
+              placeholder="1ч 30м, 90 или 1:30"
+              autoComplete="off"
             />
-            <span className="flex flex-wrap gap-1 pt-1">
-              {["15м", "30м", "1ч", "2ч", "4ч"].map((v) => (
-                <button key={v} type="button" onClick={() => setValue(v)} className="rounded-md border border-border px-2 py-0.5 text-xs hover:bg-state-hover">
+            <ToggleGroup type="single" size="sm" value={value} onValueChange={(v) => v && setValue(v)} className="justify-start">
+              {QUICK.map((v) => (
+                <ToggleGroupItem key={v} value={v} className="h-7 px-2.5 text-xs tabular-nums">
                   {v}
-                </button>
+                </ToggleGroupItem>
               ))}
-            </span>
-          </label>
-          <label className="block space-y-1">
-            <span className="text-sm font-medium">Дата</span>
-            <input
-              type="date"
-              value={date}
-              max={todayIso()}
-              onChange={(e) => setDate(e.target.value)}
-              className="h-9 w-full rounded-md border border-input bg-transparent px-3 text-sm"
-            />
-          </label>
-          <label className="flex items-center gap-2 text-sm">
-            <input type="checkbox" checked={overtime} onChange={(e) => setOvertime(e.target.checked)} className="size-4" />
-            Сверхурочно
-          </label>
-        </div>
-        <div className="flex justify-end gap-2">
-          <Button variant="ghost" onClick={onClose}>
-            Отмена
-          </Button>
-          <Button disabled={busy || !value.trim()} onClick={() => void submit()}>
-            <Icon name="Check" /> {busy ? "Списываю…" : "Списать"}
-          </Button>
-        </div>
+            </ToggleGroup>
+          </div>
+          <div className="space-y-2">
+            <Label>Дата</Label>
+            <Popover open={calendar} onOpenChange={setCalendar}>
+              <PopoverTrigger asChild>
+                <Button type="button" variant="outline" className="w-full justify-start font-normal">
+                  <Icon name="Clock" className="text-muted-foreground" />
+                  {fmtDate(date)}
+                  <span className="text-muted-foreground">· {fmtRel(date)}</span>
+                </Button>
+              </PopoverTrigger>
+              <PopoverContent className="w-auto p-0" align="start">
+                <Calendar
+                  mode="single"
+                  locale={ru}
+                  weekStartsOn={1}
+                  selected={new Date(`${date}T00:00:00`)}
+                  onSelect={(d) => d && (setDate(isoOf(d)), setCalendar(false))}
+                  disabled={{ before: earliest, after: today }}
+                />
+              </PopoverContent>
+            </Popover>
+          </div>
+          <div className="flex items-center gap-2">
+            <Checkbox id="ewk-log-overtime" checked={overtime} onCheckedChange={(v) => setOvertime(v === true)} />
+            <Label htmlFor="ewk-log-overtime" className="font-normal">
+              Сверхурочно
+            </Label>
+          </div>
+          <div className="flex justify-end gap-2 pt-1">
+            <Button type="button" variant="ghost" onClick={onClose}>
+              Отмена
+            </Button>
+            <Button type="submit" disabled={busy || !value.trim()}>
+              {busy ? "Списываю…" : "Списать"}
+            </Button>
+          </div>
+        </form>
       </DialogContent>
     </Dialog>
   );
@@ -239,7 +292,12 @@ export function MoveDialog({
   onClose,
   onDone,
 }: {
-  task: { id: number; done: boolean; boardId: number | null; columnId: number | null };
+  task: {
+    id: number;
+    done: boolean;
+    boardId: number | null;
+    columnId: number | null;
+  };
   boards: Board[];
   open: boolean;
   mode: "close" | "move";
@@ -247,8 +305,6 @@ export function MoveDialog({
   onDone: () => void;
 }) {
   const { write, busy } = useWrite();
-  const [q, setQ] = useState("");
-  const [sel, setSel] = useState(0);
   const id = String(task.id);
   const board = boards.find((b) => b.id === task.boardId) ?? boards[0];
 
@@ -259,7 +315,13 @@ export function MoveDialog({
     const done = cols.find((c) => c.status === "готово");
 
     if (task.done) {
-      out.push({ key: "reopen", label: "Открыть снова", icon: "ArrowReloadHorizontal", argv: ["weeek", "task", "reopen", id], ok: "Задача снова открыта" });
+      out.push({
+        key: "reopen",
+        label: "Открыть снова",
+        icon: "ArrowReloadHorizontal",
+        argv: ["weeek", "task", "reopen", id],
+        ok: "Задача снова открыта",
+      });
     } else {
       if (review && review.id !== task.columnId) {
         out.push({
@@ -282,7 +344,13 @@ export function MoveDialog({
       });
 
       if (done) {
-        out.push({ key: "done-only", label: "Закрыть, колонку не менять", icon: "Check", argv: ["weeek", "task", "done", id], ok: "Задача закрыта" });
+        out.push({
+          key: "done-only",
+          label: "Закрыть, колонку не менять",
+          icon: "Check",
+          argv: ["weeek", "task", "done", id],
+          ok: "Задача закрыта",
+        });
       }
     }
 
@@ -310,61 +378,72 @@ export function MoveDialog({
       });
     }
 
-    if (mode === "move") out.sort((a, b) => Number(b.key.startsWith("c")) - Number(a.key.startsWith("c")));
-
     return out;
   }, [board, boards, task, id, mode]);
 
-  const s = q.trim().toLowerCase();
-  const shown = choices.filter((c) => !s || `${c.label} ${c.hint ?? ""}`.toLowerCase().includes(s));
-
-  useEffect(() => setSel(0), [q, open]);
-
-  const pick = async (c: Choice | undefined) => {
-    if (!c || busy) return;
-    if (await write(c.argv, c.ok)) (onClose(), setQ(""), onDone());
+  const pick = async (c: Choice) => {
+    if (busy) return;
+    if (await write(c.argv, c.ok)) (onClose(), onDone());
   };
 
+  const groups = [
+    {
+      title: task.done ? "Задача закрыта" : "Завершить",
+      items: choices.filter((c) => !/^[cb]\d/.test(c.key)),
+    },
+    {
+      title: board ? `Колонки · ${board.name}` : "Колонки",
+      items: choices.filter((c) => c.key.startsWith("c")),
+    },
+    {
+      title: "Другая доска",
+      items: choices.filter((c) => c.key.startsWith("b")),
+    },
+  ];
+
+  if (mode === "move") groups.push(groups.shift()!);
+
   return (
-    <Dialog open={open} onOpenChange={(o) => !o && (onClose(), setQ(""))}>
+    <Dialog open={open} onOpenChange={(o) => !o && onClose()}>
       <DialogContent className="top-[15vh] w-[min(34rem,94vw)] max-w-none translate-y-0 gap-0 overflow-hidden p-0">
         <DialogTitle className="sr-only">{mode === "close" ? "Завершить задачу" : "Переместить задачу"}</DialogTitle>
         <DialogDescription className="sr-only">Колонка, закрытие или другая доска</DialogDescription>
-        <div className="border-b border-border p-2 pr-10">
-          <SearchField
-            autoFocus
-            value={q}
-            onChange={setQ}
-            placeholder={mode === "close" ? "Куда: на проверку, готово, другая колонка…" : "Колонка или доска…"}
-            onKeyDown={(e) => {
-              if (e.key === "ArrowDown") (e.preventDefault(), setSel((v) => Math.min(v + 1, shown.length - 1)));
-              if (e.key === "ArrowUp") (e.preventDefault(), setSel((v) => Math.max(v - 1, 0)));
-              if (e.key === "Enter") (e.preventDefault(), void pick(shown[sel]));
-            }}
-          />
-        </div>
-        <div className="max-h-[55vh] overflow-y-auto p-1.5">
-          {!board ? <p className="px-3 py-4 text-sm text-muted-foreground">Доски проекта ещё загружаются…</p> : null}
-          {shown.map((c, i) => (
-            <button
-              key={c.key}
-              type="button"
-              disabled={busy}
-              onMouseEnter={() => setSel(i)}
-              onClick={() => void pick(c)}
-              className={cn("flex w-full items-center gap-3 rounded-md px-2.5 py-2 text-left", i === sel && "bg-state-active")}
-            >
-              {c.dot ? <span className={cn("size-2.5 shrink-0 rounded-full", c.dot)} /> : <Icon name={c.icon ?? "ChevronRight"} className="size-4 shrink-0 text-muted-foreground" />}
-              <span className="min-w-0 flex-1 truncate text-sm">{c.label}</span>
-              {c.hint ? <span className="shrink-0 text-xs text-muted-foreground">{c.hint}</span> : null}
-            </button>
-          ))}
-        </div>
-        <div className="flex gap-4 border-t border-border px-3 py-1.5 text-xs text-muted-foreground">
-          <span>↑↓ выбрать</span>
-          <span>Enter применить</span>
-          <span>{busy ? "Сохраняю в Weeek…" : "Esc закрыть"}</span>
-        </div>
+        <Command loop className="bg-transparent">
+          <div className="pr-10">
+            <CommandInput autoFocus placeholder={mode === "close" ? "На проверку, готово, другая колонка…" : "Колонка или доска…"} />
+          </div>
+          <CommandList className="max-h-[55vh] p-1">
+            <CommandEmpty>{board ? "Ничего не нашлось." : "Загружаю доски проекта…"}</CommandEmpty>
+            {groups.map((g) =>
+              g.items.length ? (
+                <CommandGroup key={g.title} heading={g.title}>
+                  {g.items.map((c) => (
+                    <CommandItem
+                      key={c.key}
+                      value={`${c.label} ${c.hint ?? ""}`}
+                      disabled={busy}
+                      onSelect={() => void pick(c)}
+                      className="gap-3 py-2"
+                    >
+                      {c.dot ? (
+                        <span className={cn("size-2.5 shrink-0 rounded-full", c.dot)} />
+                      ) : (
+                        <Icon name={c.icon ?? "ChevronRight"} className="text-muted-foreground" />
+                      )}
+                      <span className="min-w-0 flex-1 truncate">{c.label}</span>
+                      {c.hint ? <span className="shrink-0 text-xs text-muted-foreground">{c.hint}</span> : null}
+                    </CommandItem>
+                  ))}
+                </CommandGroup>
+              ) : null,
+            )}
+          </CommandList>
+          <div className="flex gap-4 border-t border-border px-3 py-1.5 text-xs text-muted-foreground">
+            <span>↑↓ выбрать</span>
+            <span>Enter применить</span>
+            <span>{busy ? "Сохраняю в Weeek…" : "Esc закрыть"}</span>
+          </div>
+        </Command>
       </DialogContent>
     </Dialog>
   );
