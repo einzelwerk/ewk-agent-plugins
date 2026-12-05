@@ -13,6 +13,7 @@ import { promisify } from "node:util";
 import { z } from "zod";
 import { rpcContract, type ProjectRow, type ThreadKind } from "./contract";
 import { Hub, HubError, splitArgs } from "./hub";
+import { startMonitor } from "./monitor";
 import { threadPrompt } from "./prompts";
 
 const DEFAULT_HUB = "https://hub.einzelwerk.cloud";
@@ -107,10 +108,36 @@ export default async function plugin(bb: BbPluginApi) {
       default: DEFAULT_HUB,
       experimental_schema: z.url(),
     },
+    notifications: {
+      type: "boolean",
+      label: "Уведомления о серверах и сайтах",
+      description: "Сервер недоступен, приложение упало, деплой провалился и другие события Coolify — тостом bb, а когда окно свёрнуто — системным уведомлением.",
+      default: true,
+    },
+    probes: {
+      type: "boolean",
+      label: "Проверять сайты с этого компьютера",
+      description:
+        "Помогает понять, у кого сайт не открывается: у всех или только у сервера Hub. Не больше 5 сайтов за раз, один запрос HEAD на сайт, без переходов по редиректам; сайты за Cloudflare не проверяются. Хранится только последний результат.",
+      default: true,
+    },
+    probeInterval: {
+      type: "select",
+      label: "Как часто проверять сайты",
+      options: ["15", "30", "60"],
+      experimental_optionLabels: { "15": "раз в 15 минут", "30": "раз в 30 минут", "60": "раз в час" },
+      default: "30",
+    },
   });
 
   const hubUrl = async () => (await settings.get()).hubUrl.replace(/\/+$/, "");
   const hub = new Hub(bb.storage.experimental_directory(), hubUrl);
+
+  startMonitor(bb, hub, async () => {
+    const v = await settings.get();
+
+    return { probes: v.probes, probeInterval: v.probeInterval, notifications: v.notifications };
+  });
   const redirectUri = () => `${bb.server.loopbackBaseUrl}/api/v1/plugins/ewk-hub/http${CALLBACK}`;
 
   const refuse = (e: unknown): never => {

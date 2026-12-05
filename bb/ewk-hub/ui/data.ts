@@ -110,6 +110,20 @@ export interface ProjectCard {
     pushedAt: string | null;
     via: string[];
   }>;
+  /** Ресурсы Coolify из связанных репозиториев; null — нет доступа к Coolify. */
+  coolify?: Array<{
+    uuid: string;
+    name: string;
+    kind: "application" | "database" | "service";
+    environment: string | null;
+    status: string;
+    branch: string | null;
+    domains: string[];
+    server: string | null;
+    buildPack: string | null;
+    lastDeployment: { status: string; createdAt: string; commit: string | null; message: string | null } | null;
+    problems: string[];
+  }> | null;
 }
 
 export type FixAction =

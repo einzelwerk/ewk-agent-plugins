@@ -39,6 +39,8 @@ import { FolderSelect, useFolder } from "./ui/folders";
 import { Kanban, type KanbanColumn } from "./ui/kanban";
 import { SearchPalette } from "./ui/palette";
 import { TimerChip, WeeekKeyDialog, WeeekKeyForm } from "./ui/actions";
+import { ResourceList, ServersPage } from "./ui/servers";
+import { EventToasts } from "./ui/notify";
 import { TaskDialog } from "./ui/task";
 
 type Open = (id: number | null) => void;
@@ -365,8 +367,8 @@ function Fact({ label, value, sub, warn }: { label: string; value: ReactNode; su
 function ProjectPage({ id, onOpen, view, board }: { id: number; onOpen: Open; view?: string; board?: string }) {
   const navTo = useBbNavigate();
   // Вкладка и доска — в адресе: projects/<id>/<вкладка>/<доска>.
-  const tab = view === "repos" || view === "doctor" ? view : "board";
-  const setTab = (v: "board" | "repos" | "doctor") =>
+  const tab = view === "repos" || view === "doctor" || view === "coolify" ? view : "board";
+  const setTab = (v: "board" | "repos" | "doctor" | "coolify") =>
     navTo.toPluginPanel(PANEL, { subPath: `projects/${id}${v === "board" ? "" : `/${v}`}` });
   const boardId = board && /^\d+$/.test(board) ? Number(board) : null;
   const setBoardId = (b: number) => navTo.toPluginPanel(PANEL, { subPath: `projects/${id}/board/${b}` });
@@ -483,8 +485,30 @@ function ProjectPage({ id, onOpen, view, board }: { id: number; onOpen: Open; vi
           { id: "board", label: "Доска" },
           { id: "repos", label: `Репозитории ${p.repos.length}` },
           { id: "doctor", label: `Проверки${doctor.data ? ` ${issues}` : ""}` },
+          ...(p.coolify?.length ? [{ id: "coolify" as const, label: `Coolify ${p.coolify.length}` }] : []),
         ]}
       />
+
+      {tab === "coolify" ? (
+        p.coolify?.length ? (
+          <div className="rounded-lg border border-border bg-card px-4 py-1">
+            <ResourceList
+              items={p.coolify.map((r) => ({
+                ...r,
+                project: null,
+                detail: null,
+                repo: null,
+                up: r.status.startsWith("running"),
+                server: r.server ? { uuid: "", name: r.server } : null,
+              }))}
+            />
+          </div>
+        ) : (
+          <Muted className="rounded-lg border border-border">
+            В Coolify нет приложений из репозиториев этого проекта.
+          </Muted>
+        )
+      ) : null}
 
       {tab === "board" ? <ProjectBoard id={id} onOpen={onOpen} boardId={boardId} setBoardId={setBoardId} /> : null}
 
@@ -564,7 +588,7 @@ function EwkPage({ subPath }: PluginNavPanelProps) {
   const [search, setSearch] = useState(false);
   const go = (sub: string) => nav.toPluginPanel(PANEL, { subPath: sub });
   const setTask = (id: number | null) => go([...base, ...(id === null ? [] : ["task", String(id)])].join("/"));
-  const tab = section === "projects" ? "projects" : section === "doctor" ? "doctor" : "my";
+  const tab = section === "projects" || section === "doctor" || section === "servers" ? section : "my";
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -591,6 +615,7 @@ function EwkPage({ subPath }: PluginNavPanelProps) {
                 { id: "my", label: "Мои задачи" },
                 { id: "projects", label: "Проекты" },
                 { id: "doctor", label: "Проверки" },
+                { id: "servers", label: "Серверы" },
               ]}
             />
             <button
@@ -611,6 +636,7 @@ function EwkPage({ subPath }: PluginNavPanelProps) {
           ) : null}
           {tab === "projects" && !arg ? <ProjectsList /> : null}
           {tab === "doctor" ? <DoctorPage /> : null}
+          {tab === "servers" ? <ServersPage /> : null}
 
           <TaskDialog id={task} onOpen={setTask} />
           <WeeekKeyDialog />
@@ -756,6 +782,7 @@ function AuthSettings() {
 
 export default definePluginApp((app) => {
   app.slots.navPanel({ id: "ewk", title: "EWK", icon: "GridView", path: PANEL, component: EwkPage });
+  app.slots.experimental_appOverlay({ id: "ewk-events", component: EventToasts });
   app.slots.homepageSection({ id: "ewk-my-tasks", title: "Мои задачи в Weeek", component: HomeTasks });
   app.slots.settingsSection({
     id: "ewk-hub-auth",
