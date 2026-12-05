@@ -17,8 +17,23 @@ import { Button } from "@/components/ui/button";
 import { Icon } from "@/components/ui/icon";
 import { cn } from "@/lib/utils";
 import { rpcContract, type ProjectRow } from "./contract";
-import { HoverCard, HoverCardContent, HoverCardTrigger } from "@/components/ui/hover-card";
-import { Avatar, ErrorBox, Ext, Loading, Muted, Picker, Pill, SearchField, Section, Tabs } from "./ui/common";
+import {
+  HoverCard,
+  HoverCardContent,
+  HoverCardTrigger,
+} from "@/components/ui/hover-card";
+import {
+  Avatar,
+  ErrorBox,
+  Ext,
+  Loading,
+  Muted,
+  Picker,
+  Pill,
+  SearchField,
+  Section,
+  Tabs,
+} from "./ui/common";
 import {
   errText,
   fmtAgo,
@@ -39,7 +54,7 @@ import { FolderSelect, useFolder } from "./ui/folders";
 import { Kanban, type KanbanColumn } from "./ui/kanban";
 import { SearchPalette } from "./ui/palette";
 import { TimerChip, WeeekKeyDialog, WeeekKeyForm } from "./ui/actions";
-import { ResourceList, ServersPage } from "./ui/servers";
+import { FollowProject, ResourceList, ServersPage } from "./ui/servers";
 import { EventToasts } from "./ui/notify";
 import { TaskDialog } from "./ui/task";
 
@@ -56,8 +71,9 @@ function ConnectCard() {
     <div className="mx-auto max-w-lg space-y-3 rounded-lg border border-border bg-card p-5">
       <h2 className="text-base font-semibold">Подключите EWK Hub</h2>
       <p className="text-sm text-muted-foreground">
-        Вход через EWK ID, как в Claude и CLI. Плагин видит то же, что и вы. Агентам — только чтение; писать (комментарии, связи) можно
-        только вашими кнопками.
+        Вход через EWK ID, как в Claude и CLI. Плагин видит то же, что и вы.
+        Агентам — только чтение; писать (комментарии, связи) можно только вашими
+        кнопками.
       </p>
       <Button
         disabled={busy}
@@ -105,21 +121,43 @@ function byStatus(tasks: Task[]): KanbanColumn[] {
     tasks: tasks.filter((t) => (t.done ? "готово" : t.status) === s),
   }));
 
-  return cols.filter((c) => c.tasks.length || ["к работе", "в работе", "на проверке", "готово"].includes(c.id));
+  return cols.filter(
+    (c) =>
+      c.tasks.length ||
+      ["к работе", "в работе", "на проверке", "готово"].includes(c.id),
+  );
 }
 
 function MyBoard({ onOpen }: { onOpen: Open }) {
   const open = useEwk<Task[]>(["my", "tasks", "--limit", "all"]);
-  const done = useEwk<Task[]>(["weeek", "tasks", "--assignee", "me", "--done", "--since", "7d", "--limit", "50"]);
+  const done = useEwk<Task[]>([
+    "weeek",
+    "tasks",
+    "--assignee",
+    "me",
+    "--done",
+    "--since",
+    "7d",
+    "--limit",
+    "50",
+  ]);
   const [project, setProject] = useState("");
   const [q, setQ] = useState("");
-  const all = useMemo(() => [...(open.data ?? []), ...(done.data ?? [])], [open.data, done.data]);
-  const projects = useMemo(() => [...new Set(all.map((t) => t.projectName ?? "без проекта"))].sort(), [all]);
+  const all = useMemo(
+    () => [...(open.data ?? []), ...(done.data ?? [])],
+    [open.data, done.data],
+  );
+  const projects = useMemo(
+    () => [...new Set(all.map((t) => t.projectName ?? "без проекта"))].sort(),
+    [all],
+  );
   const s = q.trim().toLowerCase();
   const shown = all.filter(
     (t) =>
       (!project || (t.projectName ?? "без проекта") === project) &&
-      (!s || t.title.toLowerCase().includes(s) || String(t.id).includes(s.replace("#", ""))),
+      (!s ||
+        t.title.toLowerCase().includes(s) ||
+        String(t.id).includes(s.replace("#", ""))),
   );
   const cols = byStatus(shown);
   const doneCol = cols.find((c) => c.id === "готово");
@@ -132,7 +170,12 @@ function MyBoard({ onOpen }: { onOpen: Open }) {
       bare
       right={
         <div className="flex flex-wrap items-center gap-2">
-          <SearchField className="w-60" value={q} onChange={setQ} placeholder="Название или номер" />
+          <SearchField
+            className="w-60"
+            value={q}
+            onChange={setQ}
+            placeholder="Название или номер"
+          />
           <Picker
             label="Проект"
             value={project || null}
@@ -140,7 +183,12 @@ function MyBoard({ onOpen }: { onOpen: Open }) {
             placeholder={`Все проекты · ${projects.length}`}
             options={projects.map((p) => ({ value: p, label: p }))}
           />
-          <Button size="sm" variant="ghost" aria-label="Обновить" onClick={() => (open.reload(), done.reload())}>
+          <Button
+            size="sm"
+            variant="ghost"
+            aria-label="Обновить"
+            onClick={() => (open.reload(), done.reload())}
+          >
             <Icon name="ArrowReloadHorizontal" />
           </Button>
         </div>
@@ -151,7 +199,12 @@ function MyBoard({ onOpen }: { onOpen: Open }) {
       ) : open.error ? (
         <ErrorBox text={open.error} />
       ) : (
-        <Kanban columns={cols} onOpen={onOpen} showProject empty={<Muted>На вас нет открытых задач.</Muted>} />
+        <Kanban
+          columns={cols}
+          onOpen={onOpen}
+          showProject
+          empty={<Muted>На вас нет открытых задач.</Muted>}
+        />
       )}
     </Section>
   );
@@ -165,7 +218,11 @@ function ProjectsList() {
   const nav = useBbNavigate();
   const [filter, setFilter] = useState<ProjectFilter>("active");
   const [q, setQ] = useState("");
-  const overview = useRpcQuery({ contract: rpcContract, method: "projects.overview", input: { all: filter === "all" } });
+  const overview = useRpcQuery({
+    contract: rpcContract,
+    method: "projects.overview",
+    input: { all: filter === "all" },
+  });
   const list = overview.data?.projects ?? [];
   const issues = list.filter((p: ProjectRow) => p.issues > 0).length;
 
@@ -175,7 +232,10 @@ function ProjectsList() {
     return list.filter(
       (p: ProjectRow) =>
         (filter !== "issues" || p.issues > 0) &&
-        (!s || p.name.toLowerCase().includes(s) || (p.client ?? "").toLowerCase().includes(s) || p.repos.some((r) => r.includes(s))),
+        (!s ||
+          p.name.toLowerCase().includes(s) ||
+          (p.client ?? "").toLowerCase().includes(s) ||
+          p.repos.some((r) => r.includes(s))),
     );
   }, [list, q, filter]);
 
@@ -185,7 +245,12 @@ function ProjectsList() {
       bare
       right={
         <div className="flex flex-wrap items-center gap-2">
-          <SearchField className="w-72" value={q} onChange={setQ} placeholder="Проект, клиент или репозиторий" />
+          <SearchField
+            className="w-72"
+            value={q}
+            onChange={setQ}
+            placeholder="Проект, клиент или репозиторий"
+          />
           <Tabs
             value={filter}
             onChange={setFilter}
@@ -195,8 +260,12 @@ function ProjectsList() {
                 id: "issues",
                 label: (
                   <span className="inline-flex items-center gap-1.5">
-                    <Icon name="AlertTriangle" className="size-3.5 text-amber-500" />
-                    Требуют внимания{overview.data && filter !== "all" ? ` ${issues}` : ""}
+                    <Icon
+                      name="AlertTriangle"
+                      className="size-3.5 text-amber-500"
+                    />
+                    Требуют внимания
+                    {overview.data && filter !== "all" ? ` ${issues}` : ""}
                   </span>
                 ),
               },
@@ -211,7 +280,9 @@ function ProjectsList() {
       ) : overview.error ? (
         <ErrorBox text={overview.error.message} />
       ) : !rows.length ? (
-        <Muted className="rounded-lg border border-dashed border-border">{q ? `По «${q}» проектов нет.` : "Проектов нет."}</Muted>
+        <Muted className="rounded-lg border border-dashed border-border">
+          {q ? `По «${q}» проектов нет.` : "Проектов нет."}
+        </Muted>
       ) : (
         <div className="overflow-x-auto rounded-lg border border-border">
           <table className="w-full text-sm">
@@ -226,15 +297,23 @@ function ProjectsList() {
             </thead>
             <tbody className="divide-y divide-border">
               {[...rows]
-                .sort((a, b) => b.openTasks - a.openTasks || a.name.localeCompare(b.name, "ru"))
+                .sort(
+                  (a, b) =>
+                    b.openTasks - a.openTasks ||
+                    a.name.localeCompare(b.name, "ru"),
+                )
                 .map((p) => {
-                  const open = () => nav.toPluginPanel(PANEL, { subPath: `projects/${p.id}` });
+                  const open = () =>
+                    nav.toPluginPanel(PANEL, { subPath: `projects/${p.id}` });
 
                   return (
                     <tr
                       key={p.id}
                       onClick={open}
-                      className={cn("cursor-pointer transition-colors hover:bg-state-hover", !p.openTasks && "text-muted-foreground")}
+                      className={cn(
+                        "cursor-pointer transition-colors hover:bg-state-hover",
+                        !p.openTasks && "text-muted-foreground",
+                      )}
                     >
                       <td className="max-w-80 px-3 py-2">
                         <button
@@ -246,18 +325,34 @@ function ProjectsList() {
                         </button>
                         {p.inactive || p.access === "no-ai" ? (
                           <span className="ml-2 text-xs text-muted-foreground">
-                            {[p.inactive ? "неактивен" : null, p.access === "no-ai" ? "без AI" : null].filter(Boolean).join(" · ")}
+                            {[
+                              p.inactive ? "неактивен" : null,
+                              p.access === "no-ai" ? "без AI" : null,
+                            ]
+                              .filter(Boolean)
+                              .join(" · ")}
                           </span>
                         ) : null}
                       </td>
-                      <td className="max-w-56 truncate px-3 py-2 text-muted-foreground">{p.client ?? "—"}</td>
-                      <td className="px-3 py-2 text-right tabular-nums">{p.openTasks || "—"}</td>
-                      <td className="max-w-64 truncate px-3 py-2 text-muted-foreground" translate="no">
-                        {p.repos.length ? `${p.repos[0]}${p.repos.length > 1 ? ` +${p.repos.length - 1}` : ""}` : "—"}
+                      <td className="max-w-56 truncate px-3 py-2 text-muted-foreground">
+                        {p.client ?? "—"}
+                      </td>
+                      <td className="px-3 py-2 text-right tabular-nums">
+                        {p.openTasks || "—"}
+                      </td>
+                      <td
+                        className="max-w-64 truncate px-3 py-2 text-muted-foreground"
+                        translate="no"
+                      >
+                        {p.repos.length
+                          ? `${p.repos[0]}${p.repos.length > 1 ? ` +${p.repos.length - 1}` : ""}`
+                          : "—"}
                       </td>
                       <td className="px-3 py-2 text-right tabular-nums">
                         {p.issues ? (
-                          <span className="text-amber-600 dark:text-amber-400">{p.issues}</span>
+                          <span className="text-amber-600 dark:text-amber-400">
+                            {p.issues}
+                          </span>
                         ) : (
                           <span className="text-muted-foreground">—</span>
                         )}
@@ -269,7 +364,11 @@ function ProjectsList() {
           </table>
         </div>
       )}
-      {overview.data?.notes.length ? <p className="text-xs text-muted-foreground">{overview.data.notes.join(" ")}</p> : null}
+      {overview.data?.notes.length ? (
+        <p className="text-xs text-muted-foreground">
+          {overview.data.notes.join(" ")}
+        </p>
+      ) : null}
     </Section>
   );
 }
@@ -291,20 +390,35 @@ function ProjectBoard({
 }) {
   const boards = useEwk<Board[]>(["weeek", "boards", String(id)]);
   const open = useEwk<Task[]>(["weeek", "tasks", String(id), "--limit", "all"]);
-  const done = useEwk<Task[]>(["weeek", "tasks", String(id), "--done", "--since", "14d", "--limit", "200"]);
+  const done = useEwk<Task[]>([
+    "weeek",
+    "tasks",
+    String(id),
+    "--done",
+    "--since",
+    "14d",
+    "--limit",
+    "200",
+  ]);
   const [q, setQ] = useState("");
 
   const all = useMemo(() => {
     const s = q.trim().toLowerCase();
 
     return [...(open.data ?? []), ...(done.data ?? [])].filter(
-      (t) => !s || t.title.toLowerCase().includes(s) || String(t.id).includes(s) || t.assignees.some((a) => a.toLowerCase().includes(s)),
+      (t) =>
+        !s ||
+        t.title.toLowerCase().includes(s) ||
+        String(t.id).includes(s) ||
+        t.assignees.some((a) => a.toLowerCase().includes(s)),
     );
   }, [open.data, done.data, q]);
 
   // Доска по умолчанию — где больше всего открытых задач.
   const list = boards.data ?? [];
-  const current = list.find((b) => b.id === boardId) ?? [...list].sort((a, b) => openCount(b) - openCount(a))[0];
+  const current =
+    list.find((b) => b.id === boardId) ??
+    [...list].sort((a, b) => openCount(b) - openCount(a))[0];
 
   const columns: KanbanColumn[] = current
     ? current.columns.map((c) => ({
@@ -315,9 +429,12 @@ function ProjectBoard({
       }))
     : byStatus(all);
 
-  const noBoard = current ? all.filter((t) => !t.done && !list.some((b) => b.id === t.boardId)) : [];
+  const noBoard = current
+    ? all.filter((t) => !t.done && !list.some((b) => b.id === t.boardId))
+    : [];
 
-  if (noBoard.length) columns.push({ id: "none", title: "Без доски", tasks: noBoard });
+  if (noBoard.length)
+    columns.push({ id: "none", title: "Без доски", tasks: noBoard });
 
   return (
     <div className="space-y-3">
@@ -332,46 +449,92 @@ function ProjectBoard({
                 id: String(b.id),
                 label: (
                   <>
-                    {b.name} <span className="ml-1 text-xs tabular-nums text-muted-foreground">{openCount(b)}</span>
+                    {b.name}{" "}
+                    <span className="ml-1 text-xs tabular-nums text-muted-foreground">
+                      {openCount(b)}
+                    </span>
                   </>
                 ),
               }))}
             />
           </div>
         ) : (
-          <span className="flex-1 text-sm text-muted-foreground">{current ? `Доска ${current.name}` : ""}</span>
+          <span className="flex-1 text-sm text-muted-foreground">
+            {current ? `Доска ${current.name}` : ""}
+          </span>
         )}
-        <SearchField className="w-64" value={q} onChange={setQ} placeholder="Задача, номер или человек" />
+        <SearchField
+          className="w-64"
+          value={q}
+          onChange={setQ}
+          placeholder="Задача, номер или человек"
+        />
       </div>
       {open.loading && !open.data ? (
         <Loading what="задачи" />
       ) : open.error ? (
         <ErrorBox text={open.error} />
       ) : (
-        <Kanban columns={columns} onOpen={onOpen} empty={<Muted>Открытых задач нет.</Muted>} />
+        <Kanban
+          columns={columns}
+          onOpen={onOpen}
+          empty={<Muted>Открытых задач нет.</Muted>}
+        />
       )}
     </div>
   );
 }
 
-function Fact({ label, value, sub, warn }: { label: string; value: ReactNode; sub?: string; warn?: boolean }) {
+function Fact({
+  label,
+  value,
+  sub,
+  warn,
+}: {
+  label: string;
+  value: ReactNode;
+  sub?: string;
+  warn?: boolean;
+}) {
   return (
     <div className="flex items-baseline gap-2">
       <span className="text-xs text-muted-foreground">{label}</span>
-      <span className={cn("font-medium tabular-nums", warn && "text-destructive")}>{value}</span>
-      {sub ? <span className="text-xs text-muted-foreground">{sub}</span> : null}
+      <span
+        className={cn("font-medium tabular-nums", warn && "text-destructive")}
+      >
+        {value}
+      </span>
+      {sub ? (
+        <span className="text-xs text-muted-foreground">{sub}</span>
+      ) : null}
     </div>
   );
 }
 
-function ProjectPage({ id, onOpen, view, board }: { id: number; onOpen: Open; view?: string; board?: string }) {
+function ProjectPage({
+  id,
+  onOpen,
+  view,
+  board,
+}: {
+  id: number;
+  onOpen: Open;
+  view?: string;
+  board?: string;
+}) {
   const navTo = useBbNavigate();
   // Вкладка и доска — в адресе: projects/<id>/<вкладка>/<доска>.
-  const tab = view === "repos" || view === "doctor" || view === "coolify" ? view : "board";
+  const tab =
+    view === "repos" || view === "doctor" || view === "coolify"
+      ? view
+      : "board";
   const setTab = (v: "board" | "repos" | "doctor" | "coolify") =>
-    navTo.toPluginPanel(PANEL, { subPath: `projects/${id}${v === "board" ? "" : `/${v}`}` });
+    navTo.toPluginPanel(PANEL, {
+      subPath: `projects/${id}${v === "board" ? "" : `/${v}`}`,
+    });
   const boardId = board && /^\d+$/.test(board) ? Number(board) : null;
-  const setBoardId = (b: number) => navTo.toPluginPanel(PANEL, { subPath: `projects/${id}/board/${b}` });
+  const setBoardId = (b: number) =>
+    navTo.toPluginPanel(PANEL, { subPath: `projects/${id}/board/${b}` });
   const nav = useBbNavigate();
   const card = useEwk<ProjectCard>(["project", String(id)]);
   const doctor = useEwk<DoctorData>(["doctor", String(id)]);
@@ -383,7 +546,9 @@ function ProjectPage({ id, onOpen, view, board }: { id: number; onOpen: Open; vi
   if (card.error) return <ErrorBox text={card.error} />;
   if (!p) return null;
 
-  const issues = (doctor.data?.checks ?? []).filter((c) => c.level !== "info").reduce((s, c) => s + c.count, 0);
+  const issues = (doctor.data?.checks ?? [])
+    .filter((c) => c.level !== "info")
+    .reduce((s, c) => s + c.count, 0);
   const t = p.tasks;
   const ratio = t && t.estimate ? t.logged / t.estimate : null;
   const top = p.worked90d.slice(0, 6);
@@ -403,11 +568,17 @@ function ProjectPage({ id, onOpen, view, board }: { id: number; onOpen: Open; vi
             <h1 className="text-xl font-semibold">{p.name}</h1>
             <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-muted-foreground">
               <span>{p.client ?? "клиент не указан"}</span>
-              <Ext href={p.url} className="inline-flex items-center gap-1 text-muted-foreground">
+              <Ext
+                href={p.url}
+                className="inline-flex items-center gap-1 text-muted-foreground"
+              >
                 <Icon name="ExternalLink" className="size-3.5" /> Weeek
               </Ext>
               {p.hubBlock.wiki ? (
-                <Ext href={p.hubBlock.wiki} className="inline-flex items-center gap-1 text-muted-foreground">
+                <Ext
+                  href={p.hubBlock.wiki}
+                  className="inline-flex items-center gap-1 text-muted-foreground"
+                >
                   <Icon name="FileText" className="size-3.5" /> Wiki
                 </Ext>
               ) : null}
@@ -424,21 +595,34 @@ function ProjectPage({ id, onOpen, view, board }: { id: number; onOpen: Open; vi
           <label className="flex items-center gap-2 text-xs text-muted-foreground">
             <Icon name="Folder" className="size-4" />
             Папка агента
-            <FolderSelect projects={projects} value={folder} onChange={(v) => void set(v)} />
+            <FolderSelect
+              projects={projects}
+              value={folder}
+              onChange={(v) => void set(v)}
+            />
           </label>
         </div>
 
         <div className="flex flex-wrap items-center gap-x-6 gap-y-2 rounded-lg border border-border bg-card px-4 py-2.5 text-sm">
-          <Fact label="Открыто" value={t?.open ?? 0} sub={`закрыто ${t?.done ?? 0}`} />
+          <Fact
+            label="Открыто"
+            value={t?.open ?? 0}
+            sub={`закрыто ${t?.done ?? 0}`}
+          />
           <Fact
             label="Потрачено"
             value={fmtMin(t?.logged ?? 0)}
             sub={ratio ? `из оценки ${fmtMin(t!.estimate)}` : "оценок нет"}
             warn={Boolean(ratio && ratio > 1.1)}
           />
-          <Fact label="Последнее закрытие" value={t?.lastDone ? fmtAgo(t.lastDone) : "—"} />
+          <Fact
+            label="Последнее закрытие"
+            value={t?.lastDone ? fmtAgo(t.lastDone) : "—"}
+          />
           <div className="flex items-center gap-2">
-            <span className="text-xs text-muted-foreground">Команда за 90 дней</span>
+            <span className="text-xs text-muted-foreground">
+              Команда за 90 дней
+            </span>
             {p.worked90d.length ? (
               <HoverCard openDelay={200}>
                 <HoverCardTrigger asChild>
@@ -452,12 +636,22 @@ function ProjectPage({ id, onOpen, view, board }: { id: number; onOpen: Open; vi
                     ))}
                   </button>
                 </HoverCardTrigger>
-                <HoverCardContent align="start" className="w-64 space-y-1.5 p-3">
+                <HoverCardContent
+                  align="start"
+                  className="w-64 space-y-1.5 p-3"
+                >
                   {p.worked90d.slice(0, 15).map((w) => (
-                    <div key={w.person} className="flex items-center gap-2 text-sm">
+                    <div
+                      key={w.person}
+                      className="flex items-center gap-2 text-sm"
+                    >
                       <Avatar name={w.person} size="xs" />
-                      <span className="min-w-0 flex-1 truncate">{w.person}</span>
-                      <span className="tabular-nums text-muted-foreground">{fmtMin(w.minutes)}</span>
+                      <span className="min-w-0 flex-1 truncate">
+                        {w.person}
+                      </span>
+                      <span className="tabular-nums text-muted-foreground">
+                        {fmtMin(w.minutes)}
+                      </span>
                     </div>
                   ))}
                 </HoverCardContent>
@@ -472,7 +666,8 @@ function ProjectPage({ id, onOpen, view, board }: { id: number; onOpen: Open; vi
               className="ml-auto inline-flex items-center gap-1.5 text-amber-600 hover:underline dark:text-amber-400"
               onClick={() => setTab("doctor")}
             >
-              <Icon name="AlertTriangle" className="size-4" /> {issues} требуют внимания
+              <Icon name="AlertTriangle" className="size-4" /> {issues} требуют
+              внимания
             </button>
           ) : null}
         </div>
@@ -485,23 +680,34 @@ function ProjectPage({ id, onOpen, view, board }: { id: number; onOpen: Open; vi
           { id: "board", label: "Доска" },
           { id: "repos", label: `Репозитории ${p.repos.length}` },
           { id: "doctor", label: `Проверки${doctor.data ? ` ${issues}` : ""}` },
-          ...(p.coolify?.length ? [{ id: "coolify" as const, label: `Coolify ${p.coolify.length}` }] : []),
+          ...(p.coolify?.length
+            ? [{ id: "coolify" as const, label: `Coolify ${p.coolify.length}` }]
+            : []),
         ]}
       />
 
       {tab === "coolify" ? (
         p.coolify?.length ? (
-          <div className="rounded-lg border border-border bg-card px-4 py-1">
-            <ResourceList
-              items={p.coolify.map((r) => ({
-                ...r,
-                project: null,
-                detail: null,
-                repo: null,
-                up: r.status.startsWith("running"),
-                server: r.server ? { uuid: "", name: r.server } : null,
-              }))}
-            />
+          <div className="space-y-2">
+            <div className="flex items-center justify-between gap-2">
+              <span className="text-xs text-muted-foreground">
+                Приложения из репозиториев проекта. Провалы деплоев видят все;
+                успешные — автор коммита и подписчики.
+              </span>
+              <FollowProject projectId={id} />
+            </div>
+            <div className="rounded-lg border border-border bg-card px-4 py-1">
+              <ResourceList
+                items={p.coolify.map((r) => ({
+                  ...r,
+                  project: null,
+                  detail: null,
+                  repo: null,
+                  up: r.status.startsWith("running"),
+                  server: r.server ? { uuid: "", name: r.server } : null,
+                }))}
+              />
+            </div>
           </div>
         ) : (
           <Muted className="rounded-lg border border-border">
@@ -510,13 +716,23 @@ function ProjectPage({ id, onOpen, view, board }: { id: number; onOpen: Open; vi
         )
       ) : null}
 
-      {tab === "board" ? <ProjectBoard id={id} onOpen={onOpen} boardId={boardId} setBoardId={setBoardId} /> : null}
+      {tab === "board" ? (
+        <ProjectBoard
+          id={id}
+          onOpen={onOpen}
+          boardId={boardId}
+          setBoardId={setBoardId}
+        />
+      ) : null}
 
       {tab === "repos" ? (
         p.repos.length ? (
           <div className="grid grid-cols-1 gap-2 md:grid-cols-2">
             {p.repos.map((r) => (
-              <div key={r.name} className="space-y-1 rounded-lg border border-border bg-card p-3">
+              <div
+                key={r.name}
+                className="space-y-1 rounded-lg border border-border bg-card p-3"
+              >
                 <div className="flex items-center gap-2">
                   <Icon name="Github" className="size-4" />
                   <Ext href={r.url} className="text-sm font-medium">
@@ -527,7 +743,8 @@ function ProjectPage({ id, onOpen, view, board }: { id: number; onOpen: Open; vi
                 <div className="flex flex-wrap gap-1.5 text-xs text-muted-foreground">
                   {r.component ? <Pill>{r.component}</Pill> : null}
                   <Pill>
-                    <Icon name="GitPullRequest" className="size-3" /> PR {r.openPulls}
+                    <Icon name="GitPullRequest" className="size-3" /> PR{" "}
+                    {r.openPulls}
                   </Pill>
                   <Pill>push {fmtAgo(r.pushedAt)}</Pill>
                   <Pill>связь: {r.via.join(", ")}</Pill>
@@ -537,8 +754,9 @@ function ProjectPage({ id, onOpen, view, board }: { id: number; onOpen: Open; vi
           </div>
         ) : (
           <Muted className="rounded-lg border border-border">
-            Репозитории не связаны. Это не ошибка, если у проекта нет кода. Похожие репозитории doctor предложит связать одной кнопкой
-            (вкладка «Проверки»).
+            Репозитории не связаны. Это не ошибка, если у проекта нет кода.
+            Похожие репозитории doctor предложит связать одной кнопкой (вкладка
+            «Проверки»).
           </Muted>
         )
       ) : null}
@@ -563,13 +781,22 @@ function DoctorPage() {
   const doctor = useEwk<DoctorData>(["doctor", "--top", "500"]);
 
   return (
-    <Section title={doctor.data ? `Проверки · ${doctor.data.projects} активных проектов` : "Проверки"} bare>
+    <Section
+      title={
+        doctor.data
+          ? `Проверки · ${doctor.data.projects} активных проектов`
+          : "Проверки"
+      }
+      bare
+    >
       <DoctorList
         data={doctor.data}
         loading={doctor.loading}
         error={doctor.error}
         reload={doctor.reload}
-        onOpenProject={(id) => nav.toPluginPanel(PANEL, { subPath: `projects/${id}` })}
+        onOpenProject={(id) =>
+          nav.toPluginPanel(PANEL, { subPath: `projects/${id}` })
+        }
       />
     </Section>
   );
@@ -582,13 +809,18 @@ function EwkPage({ subPath }: PluginNavPanelProps) {
   // Адрес: <страница>[/task/<id>] — открытая задача живёт в адресе: ссылкой можно поделиться, «назад» её закрывает.
   const parts = subPath.split("/").filter(Boolean).map(decodeURIComponent);
   const ti = parts.indexOf("task");
-  const task = ti >= 0 && /^\d+$/.test(parts[ti + 1] ?? "") ? Number(parts[ti + 1]) : null;
+  const task =
+    ti >= 0 && /^\d+$/.test(parts[ti + 1] ?? "") ? Number(parts[ti + 1]) : null;
   const base = ti >= 0 ? parts.slice(0, ti) : parts;
   const [section, arg] = base;
   const [search, setSearch] = useState(false);
   const go = (sub: string) => nav.toPluginPanel(PANEL, { subPath: sub });
-  const setTask = (id: number | null) => go([...base, ...(id === null ? [] : ["task", String(id)])].join("/"));
-  const tab = section === "projects" || section === "doctor" || section === "servers" ? section : "my";
+  const setTask = (id: number | null) =>
+    go([...base, ...(id === null ? [] : ["task", String(id)])].join("/"));
+  const tab =
+    section === "projects" || section === "doctor" || section === "servers"
+      ? section
+      : "my";
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -624,15 +856,24 @@ function EwkPage({ subPath }: PluginNavPanelProps) {
               className="ml-auto flex h-8 w-full max-w-sm items-center gap-2 rounded-md border border-input px-2.5 text-sm text-muted-foreground transition-colors hover:bg-state-hover"
             >
               <Icon name="Search" className="size-4" />
-              <span className="flex-1 truncate text-left">Поиск задач, проектов, wiki…</span>
-              <kbd className="rounded border border-border px-1.5 font-mono text-[10px]">Ctrl K</kbd>
+              <span className="flex-1 truncate text-left">
+                Поиск задач, проектов, wiki…
+              </span>
+              <kbd className="rounded border border-border px-1.5 font-mono text-[10px]">
+                Ctrl K
+              </kbd>
             </button>
             <TimerChip onOpen={setTask} />
           </div>
 
           {tab === "my" ? <MyBoard onOpen={setTask} /> : null}
           {tab === "projects" && arg && /^\d+$/.test(arg) ? (
-            <ProjectPage id={Number(arg)} onOpen={setTask} view={base[2]} board={base[3]} />
+            <ProjectPage
+              id={Number(arg)}
+              onOpen={setTask}
+              view={base[2]}
+              board={base[3]}
+            />
           ) : null}
           {tab === "projects" && !arg ? <ProjectsList /> : null}
           {tab === "doctor" ? <DoctorPage /> : null}
@@ -640,7 +881,11 @@ function EwkPage({ subPath }: PluginNavPanelProps) {
 
           <TaskDialog id={task} onOpen={setTask} />
           <WeeekKeyDialog />
-          <SearchPalette open={search} onClose={() => setSearch(false)} onOpenTask={setTask} />
+          <SearchPalette
+            open={search}
+            onClose={() => setSearch(false)}
+            onOpenTask={setTask}
+          />
         </Gate>
       </div>
     </div>
@@ -652,7 +897,9 @@ function EwkPage({ subPath }: PluginNavPanelProps) {
 function HomeTasks() {
   const nav = useBbNavigate();
   const auth = useAuth();
-  const tasks = useEwk<Task[]>(auth.data?.connected ? ["my", "tasks", "--limit", "8"] : null);
+  const tasks = useEwk<Task[]>(
+    auth.data?.connected ? ["my", "tasks", "--limit", "8"] : null,
+  );
 
   if (auth.isLoading) return null;
 
@@ -660,7 +907,11 @@ function HomeTasks() {
     return (
       <Muted className="rounded-lg border border-border">
         EWK Hub не подключён.{" "}
-        <button type="button" className="underline" onClick={() => nav.toPluginPanel(PANEL)}>
+        <button
+          type="button"
+          className="underline"
+          onClick={() => nav.toPluginPanel(PANEL)}
+        >
           Подключить
         </button>
       </Muted>
@@ -678,9 +929,13 @@ function HomeTasks() {
           <button
             type="button"
             className="flex w-full items-center gap-3 px-3 py-1.5 text-left hover:bg-state-hover"
-            onClick={() => nav.toPluginPanel(PANEL, { subPath: `task/${t.id}` })}
+            onClick={() =>
+              nav.toPluginPanel(PANEL, { subPath: `task/${t.id}` })
+            }
           >
-            <span className="font-mono text-xs text-muted-foreground">#{t.id}</span>
+            <span className="font-mono text-xs text-muted-foreground">
+              #{t.id}
+            </span>
             <span className="min-w-0 flex-1 truncate">{t.title}</span>
             <span className="shrink-0 text-xs text-muted-foreground">
               {t.projectName ?? ""} · {STATUS_TITLE[t.status] ?? t.status}
@@ -696,7 +951,11 @@ function HomeTasks() {
 
 function ThreadTask({ threadId }: ExperimentalThreadInfoProps) {
   const nav = useBbNavigate();
-  const link = useRpcQuery({ contract: rpcContract, method: "thread.task", input: { threadId } });
+  const link = useRpcQuery({
+    contract: rpcContract,
+    method: "thread.task",
+    input: { threadId },
+  });
   const id = link.data?.taskId ?? null;
   const card = useEwk<TaskCard>(id ? ["weeek", "task", String(id)] : null);
   const t = card.data;
@@ -709,7 +968,10 @@ function ThreadTask({ threadId }: ExperimentalThreadInfoProps) {
         <DetailRow label="Задача" icon="ListTodo">
           <button
             type="button"
-            className={cn("text-left hover:underline", !t && "text-muted-foreground")}
+            className={cn(
+              "text-left hover:underline",
+              !t && "text-muted-foreground",
+            )}
             onClick={() => nav.toPluginPanel(PANEL, { subPath: `task/${id}` })}
           >
             #{id} {t?.title ?? ""}
@@ -717,7 +979,9 @@ function ThreadTask({ threadId }: ExperimentalThreadInfoProps) {
         </DetailRow>
         {t ? (
           <>
-            <DetailRow label="Где">{[t.projectName, t.column].filter(Boolean).join(" › ")}</DetailRow>
+            <DetailRow label="Где">
+              {[t.projectName, t.column].filter(Boolean).join(" › ")}
+            </DetailRow>
             <DetailRow label="Время">
               {fmtMin(t.loggedMin)} из {fmtMin(t.estimateMin)}
             </DetailRow>
@@ -750,7 +1014,9 @@ function AuthSettings() {
         </span>
         {confirm ? (
           <span className="flex shrink-0 items-center gap-2">
-            <span className="text-muted-foreground">Отключить EWK на этом компьютере?</span>
+            <span className="text-muted-foreground">
+              Отключить EWK на этом компьютере?
+            </span>
             <Button
               size="sm"
               variant="destructive"
@@ -781,9 +1047,22 @@ function AuthSettings() {
 }
 
 export default definePluginApp((app) => {
-  app.slots.navPanel({ id: "ewk", title: "EWK", icon: "GridView", path: PANEL, component: EwkPage });
-  app.slots.experimental_appOverlay({ id: "ewk-events", component: EventToasts });
-  app.slots.homepageSection({ id: "ewk-my-tasks", title: "Мои задачи в Weeek", component: HomeTasks });
+  app.slots.navPanel({
+    id: "ewk",
+    title: "EWK",
+    icon: "GridView",
+    path: PANEL,
+    component: EwkPage,
+  });
+  app.slots.experimental_appOverlay({
+    id: "ewk-events",
+    component: EventToasts,
+  });
+  app.slots.homepageSection({
+    id: "ewk-my-tasks",
+    title: "Мои задачи в Weeek",
+    component: HomeTasks,
+  });
   app.slots.settingsSection({
     id: "ewk-hub-auth",
     title: "EWK Hub",

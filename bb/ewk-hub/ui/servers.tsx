@@ -3,7 +3,10 @@ import { useState } from "react";
 import { Icon } from "@/components/ui/icon";
 import { cn } from "@/lib/utils";
 import { ErrorBox, Ext, Loading, Muted, Pill, Section } from "./common";
+import { useWrite } from "./actions";
 import { fmtAgo, useEwk } from "./data";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
 
 export interface Target {
   id: string;
@@ -17,7 +20,13 @@ export interface Target {
   cdn: string | null;
   certExpires: string | null;
   checkedAt: string | null;
-  probes?: Array<{ ok: boolean; status: number | null; ms: number | null; error: string | null; at: string }>;
+  probes?: Array<{
+    ok: boolean;
+    status: number | null;
+    ms: number | null;
+    error: string | null;
+    at: string;
+  }>;
 }
 
 interface Server {
@@ -55,7 +64,12 @@ export interface CoolifyResource {
   domains: string[];
   detail: string | null;
   problems: string[];
-  lastDeployment?: { status: string; createdAt: string; commit: string | null; message: string | null } | null;
+  lastDeployment?: {
+    status: string;
+    createdAt: string;
+    commit: string | null;
+    message: string | null;
+  } | null;
 }
 
 interface HubEvent {
@@ -64,6 +78,241 @@ interface HubEvent {
   level: "error" | "warning" | "ok";
   title: string;
   text: string | null;
+}
+
+interface Hidden {
+  ref: string;
+  kind: "server" | "resource";
+  name: string;
+  reason: string | null;
+  at: string;
+}
+
+/** «3 мин назад» — точнее, чем общий fmtAgo с днями. */
+const minsAgo = (iso: string) => {
+  const m = Math.round((Date.now() - Date.parse(iso)) / 60_000);
+
+  return m < 1
+    ? "только что"
+    : m < 60
+      ? `${m} мин назад`
+      : `${Math.round(m / 60)} ч назад`;
+};
+
+function Stat({
+  tone,
+  label,
+  value,
+  sub,
+}: {
+  tone: keyof typeof DOT;
+  label: string;
+  value: string;
+  sub?: string;
+}) {
+  return (
+    <div className="min-w-0 rounded-lg border border-border bg-card px-4 py-3">
+      <div className="flex items-center gap-2 text-xs text-muted-foreground">
+        <Dot tone={tone} /> {label}
+        {sub ? <span className="ml-auto truncate">{sub}</span> : null}
+      </div>
+      <div
+        className={cn(
+          "mt-1 truncate text-sm font-medium",
+          tone === "bad" && "text-destructive",
+        )}
+      >
+        {value}
+      </div>
+    </div>
+  );
+}
+
+/** Скрыть для всех: два шага, без модалки. */
+function HideButton({ refName, label }: { refName: string; label: string }) {
+  const { write, busy } = useWrite();
+  const [ask, setAsk] = useState(false);
+  const [reason, setReason] = useState("");
+
+  if (!ask) {
+    return (
+      <button
+        type="button"
+        className="mt-2 text-xs text-muted-foreground hover:text-foreground"
+        onClick={() => setAsk(true)}
+      >
+        {label}…
+      </button>
+    );
+  }
+
+  return (
+    <div className="mt-2 flex flex-wrap items-center gap-2 text-xs">
+      <span className="text-muted-foreground">
+        Скрыть для всей команды: не будет в списках, проверок и уведомлений.
+      </span>
+      <Input
+        value={reason}
+        onChange={(e) => setReason(e.target.value)}
+        placeholder="почему (необязательно)"
+        className="h-7 w-56 text-xs"
+      />
+      <Button
+        size="sm"
+        variant="outline"
+        disabled={busy}
+        onClick={() =>
+          void write(
+            [
+              "coolify",
+              "hide",
+              refName,
+              ...(reason.trim() ? ["--reason", reason.trim()] : []),
+            ],
+            "Скрыто",
+          )
+        }
+      >
+        Скрыть
+      </Button>
+      <Button size="sm" variant="ghost" onClick={() => setAsk(false)}>
+        Отмена
+      </Button>
+    </div>
+  );
+}
+
+function HiddenList({ items }: { items: Hidden[] }) {
+  const { write, busy } = useWrite();
+  const [open, setOpen] = useState(false);
+
+  return (
+    <section className="space-y-2">
+      <button
+        type="button"
+        className="flex items-center gap-1 text-xs text-muted-foreground hover:text-foreground"
+        onClick={() => setOpen((v) => !v)}
+      >
+        <Icon
+          name={open ? "ChevronDown" : "ChevronRight"}
+          className="size-3.5"
+        />{" "}
+        Скрытые: {items.length}
+      </button>
+      {open ? (
+        <div className="divide-y divide-border rounded-lg border border-border bg-card">
+          {items.map((h) => (
+            <div
+              key={h.ref}
+              className="flex items-center gap-3 px-4 py-2.5 text-sm"
+            >
+              <Dot tone="off" />
+              <div className="min-w-0 flex-1">
+                <div className="truncate">{h.name}</div>
+                {h.reason ? (
+                  <div className="truncate text-xs text-muted-foreground">
+                    {h.reason}
+                  </div>
+                ) : null}
+              </div>
+              <Button
+                size="sm"
+                variant="ghost"
+                disabled={busy}
+                onClick={() =>
+                  void write(
+                    ["coolify", "unhide", h.ref],
+                    `Снова видно: ${h.name}`,
+                  )
+                }
+              >
+                Вернуть
+              </Button>
+            </div>
+          ))}
+        </div>
+      ) : null}
+    </section>
+  );
+}
+
+/** Уведомления о деплоях: логин GitHub (свои коммиты) и подписки. */
+function DeploysCard() {
+  const q = useEwk<{
+    githubLogin: string | null;
+    follows: Array<{ ref: string; name: string }>;
+  }>(["coolify", "follows"]);
+  const { write, busy } = useWrite();
+  const [login, setLogin] = useState("");
+
+  if (!q.data) return null;
+
+  return (
+    <Section title="Мои деплои">
+      <div className="space-y-2 px-4 py-3 text-sm">
+        {q.data.githubLogin ? (
+          <div className="text-muted-foreground">
+            Уведомления об успешных деплоях ваших коммитов (GitHub{" "}
+            <span className="text-foreground">{q.data.githubLogin}</span>).
+            Провалы видят все.
+          </div>
+        ) : (
+          <form
+            className="space-y-2"
+            onSubmit={(e) => {
+              e.preventDefault();
+              if (login.trim())
+                void write(
+                  ["me", "github", login.trim()],
+                  "Логин GitHub сохранён",
+                );
+            }}
+          >
+            <div className="text-muted-foreground">
+              Укажите логин GitHub — Hub сообщит, когда ваш коммит выкатится.
+            </div>
+            <div className="flex gap-2">
+              <Input
+                value={login}
+                onChange={(e) => setLogin(e.target.value)}
+                placeholder="логин GitHub"
+                className="h-8 min-w-0 flex-1"
+              />
+              <Button size="sm" type="submit" disabled={busy || !login.trim()}>
+                Сохранить
+              </Button>
+            </div>
+          </form>
+        )}
+        {q.data.follows.length ? (
+          <div className="space-y-1">
+            <div className="text-xs text-muted-foreground">
+              Подписки — деплои вручную, через API и чужие коммиты:
+            </div>
+            {q.data.follows.map((f) => (
+              <div key={f.ref} className="flex items-center gap-2">
+                <span className="min-w-0 flex-1 truncate">{f.name}</span>
+                <button
+                  type="button"
+                  className="text-xs text-muted-foreground hover:text-foreground"
+                  disabled={busy}
+                  onClick={() =>
+                    void write(["coolify", "unfollow", f.ref], "Отписано")
+                  }
+                >
+                  отписаться
+                </button>
+              </div>
+            ))}
+          </div>
+        ) : (
+          <div className="text-xs text-muted-foreground">
+            Подписаться на деплои проекта — кнопка на вкладке Coolify в проекте.
+          </div>
+        )}
+      </div>
+    </Section>
+  );
 }
 
 const gb = (b: number | null) => (b ? `${Math.round(b / 1024 ** 3)} ГБ` : null);
@@ -75,12 +324,29 @@ const DOT = {
   off: "bg-muted-foreground/40",
 } as const;
 
-export function Dot({ tone, className }: { tone: keyof typeof DOT; className?: string }) {
-  return <span aria-hidden className={cn("inline-block size-2 shrink-0 rounded-full", DOT[tone], className)} />;
+export function Dot({
+  tone,
+  className,
+}: {
+  tone: keyof typeof DOT;
+  className?: string;
+}) {
+  return (
+    <span
+      aria-hidden
+      className={cn(
+        "inline-block size-2 shrink-0 rounded-full",
+        DOT[tone],
+        className,
+      )}
+    />
+  );
 }
 
 /** Статус ресурса Coolify: running:healthy → «работает». */
-export function resourceTone(r: Pick<CoolifyResource, "up" | "status" | "problems">): keyof typeof DOT {
+export function resourceTone(
+  r: Pick<CoolifyResource, "up" | "status" | "problems">,
+): keyof typeof DOT {
   if (r.problems.length) return "bad";
   if (/degraded|restarting/.test(r.status)) return "warn";
 
@@ -103,12 +369,21 @@ export const statusRu = (s: string) => {
 
 function ServerRow({ s }: { s: Server }) {
   const [open, setOpen] = useState(false);
-  const detail = useEwk<{ resources: CoolifyResource[] }>(open ? ["coolify", "server", s.uuid] : null);
+  const detail = useEwk<{ resources: CoolifyResource[] }>(
+    open ? ["coolify", "server", s.uuid] : null,
+  );
   const bad = s.problems.length > 0;
-  const facts = [s.ip, s.cpus ? `${s.cpus} CPU` : null, gb(s.memoryBytes), s.os].filter(Boolean).join(" · ");
+  const facts = [s.ip, s.cpus ? `${s.cpus} CPU` : null, gb(s.memoryBytes), s.os]
+    .filter(Boolean)
+    .join(" · ");
 
   return (
-    <div className={cn("border-b border-border last:border-b-0", bad && "bg-destructive/5")}>
+    <div
+      className={cn(
+        "border-b border-border last:border-b-0",
+        bad && "bg-destructive/5",
+      )}
+    >
       <button
         type="button"
         onClick={() => setOpen((v) => !v)}
@@ -133,23 +408,38 @@ function ServerRow({ s }: { s: Server }) {
           <div className="tabular-nums">
             работает {s.running} из {s.resources}
           </div>
-          {s.ssh?.ok ? <div className="tabular-nums">SSH {s.ssh.ms} мс</div> : null}
+          {s.ssh?.ok ? (
+            <div className="tabular-nums">SSH {s.ssh.ms} мс</div>
+          ) : null}
         </div>
-        <Icon name={open ? "ChevronDown" : "ChevronRight"} className="mt-0.5 size-4 shrink-0 text-muted-foreground" />
+        <Icon
+          name={open ? "ChevronDown" : "ChevronRight"}
+          className="mt-0.5 size-4 shrink-0 text-muted-foreground"
+        />
       </button>
       {open ? (
         <div className="px-4 pb-3 pl-9">
           {detail.loading && !detail.data ? <Loading what="ресурсы" /> : null}
           {detail.error ? <ErrorBox text={detail.error} /> : null}
-          {detail.data ? <ResourceList items={detail.data.resources} showServer={false} /> : null}
+          {detail.data ? (
+            <ResourceList items={detail.data.resources} showServer={false} />
+          ) : null}
+          <HideButton refName={s.uuid} label="Скрыть сервер" />
         </div>
       ) : null}
     </div>
   );
 }
 
-export function ResourceList({ items, showServer = true }: { items: CoolifyResource[]; showServer?: boolean }) {
-  if (!items.length) return <Muted className="p-0 py-2">Ничего не развёрнуто.</Muted>;
+export function ResourceList({
+  items,
+  showServer = true,
+}: {
+  items: CoolifyResource[];
+  showServer?: boolean;
+}) {
+  if (!items.length)
+    return <Muted className="p-0 py-2">Ничего не развёрнуто.</Muted>;
 
   return (
     <div className="divide-y divide-border">
@@ -160,11 +450,15 @@ export function ResourceList({ items, showServer = true }: { items: CoolifyResou
             <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-sm">
               <span className="font-medium">{r.name}</span>
               {r.environment ? <Pill>{r.environment}</Pill> : null}
-              <span className="text-xs text-muted-foreground">{statusRu(r.status)}</span>
+              <span className="text-xs text-muted-foreground">
+                {statusRu(r.status)}
+              </span>
             </div>
             <div className="flex flex-wrap gap-x-3 text-xs text-muted-foreground">
               {r.project ? <span>{r.project}</span> : null}
-              {r.kind === "database" ? <span>база {r.detail?.replace(/^standalone-/, "") ?? ""}</span> : null}
+              {r.kind === "database" ? (
+                <span>база {r.detail?.replace(/^standalone-/, "") ?? ""}</span>
+              ) : null}
               {r.branch ? (
                 <span className="inline-flex items-center gap-1">
                   <Icon name="GitBranch" className="size-3" /> {r.branch}
@@ -177,8 +471,17 @@ export function ResourceList({ items, showServer = true }: { items: CoolifyResou
                 </Ext>
               ))}
               {r.lastDeployment ? (
-                <span className={cn(r.lastDeployment.status === "failed" && "text-destructive")}>
-                  деплой {r.lastDeployment.status === "finished" ? "прошёл" : r.lastDeployment.status === "failed" ? "провалился" : r.lastDeployment.status}{" "}
+                <span
+                  className={cn(
+                    r.lastDeployment.status === "failed" && "text-destructive",
+                  )}
+                >
+                  деплой{" "}
+                  {r.lastDeployment.status === "finished"
+                    ? "прошёл"
+                    : r.lastDeployment.status === "failed"
+                      ? "провалился"
+                      : r.lastDeployment.status}{" "}
                   {fmtAgo(r.lastDeployment.createdAt)}
                 </span>
               ) : null}
@@ -201,13 +504,22 @@ function TargetLine({ t }: { t: Target }) {
 
   return (
     <div className="flex items-start gap-3 px-4 py-2.5">
-      <Dot tone={t.ok === false ? "bad" : t.ok ? "ok" : "off"} className="mt-1.5" />
+      <Dot
+        tone={t.ok === false ? "bad" : t.ok ? "ok" : "off"}
+        className="mt-1.5"
+      />
       <div className="min-w-0 flex-1">
         <div className="text-sm">{t.label}</div>
         <div className="text-xs text-muted-foreground">
-          {t.ok === false ? `не отвечает ${t.since ? fmtAgo(t.since) : ""}${t.error ? ` · ${t.error}` : ""}` : t.ok ? `${t.status ?? "ок"} · ${t.ms} мс` : "ещё не проверялся"}
+          {t.ok === false
+            ? `не отвечает ${t.since ? fmtAgo(t.since) : ""}${t.error ? ` · ${t.error}` : ""}`
+            : t.ok
+              ? `${t.status ?? "ок"} · ${t.ms} мс`
+              : "ещё не проверялся"}
           {t.cdn ? ` · за ${t.cdn}` : ""}
-          {local.length ? ` · у людей открывается ${localOk} из ${local.length}` : ""}
+          {local.length
+            ? ` · у людей открывается ${localOk} из ${local.length}`
+            : ""}
         </div>
       </div>
     </div>
@@ -215,7 +527,11 @@ function TargetLine({ t }: { t: Target }) {
 }
 
 export function ServersPage() {
-  const servers = useEwk<{ servers: Server[]; syncedAt: string | null }>(["coolify", "servers"]);
+  const servers = useEwk<{
+    servers: Server[];
+    syncedAt: string | null;
+    hidden: Hidden[];
+  }>(["coolify", "servers"]);
   const monitor = useEwk<{ targets: Target[] }>(["monitor", "--all"]);
   const events = useEwk<{ events: HubEvent[] }>(["events", "--limit", "15"]);
 
@@ -223,7 +539,10 @@ export function ServersPage() {
 
   if (servers.error) {
     return /Нет прав/.test(servers.error) ? (
-      <Muted className="rounded-lg border border-border">Серверы видны тем, у кого есть доступ к Coolify (право hub:coolify.read в EWK ID).</Muted>
+      <Muted className="rounded-lg border border-border">
+        Серверы видны тем, у кого есть доступ к Coolify (право hub:coolify.read
+        в EWK ID).
+      </Muted>
     ) : (
       <ErrorBox text={servers.error} />
     );
@@ -232,31 +551,54 @@ export function ServersPage() {
   const list = servers.data?.servers ?? [];
   const bad = list.filter((s) => s.problems.length);
   const targets = monitor.data?.targets ?? [];
-  const core = targets.filter((t) => t.kind === "coolify" || t.kind === "coolify-api");
+  const core = targets.filter(
+    (t) => t.kind === "coolify" || t.kind === "coolify-api",
+  );
   const sitesDown = targets.filter((t) => t.kind === "http" && t.ok === false);
   const sites = targets.filter((t) => t.kind === "http");
-  const certSoon = sites.filter((t) => t.certExpires && Date.parse(t.certExpires) - Date.now() < 14 * 86_400_000);
+  const coreDown = core.filter((t) => t.ok === false);
+  const hidden = servers.data?.hidden ?? [];
+  const certSoon = sites.filter(
+    (t) =>
+      t.certExpires && Date.parse(t.certExpires) - Date.now() < 14 * 86_400_000,
+  );
 
   return (
     <div className="grid gap-5 lg:grid-cols-[minmax(0,1fr)_22rem]">
       <div className="space-y-5">
-        <div className="flex flex-wrap items-center gap-x-6 gap-y-2 rounded-lg border border-border bg-card px-4 py-2.5 text-sm">
-          <span className="flex items-center gap-2">
-            <Dot tone={bad.length ? "bad" : "ok"} />
-            {bad.length ? `С проблемами ${bad.length} из ${list.length}` : `Все ${list.length} серверов в порядке`}
-          </span>
-          <span className="flex items-center gap-2">
-            <Dot tone={sitesDown.length ? "bad" : "ok"} />
-            {sitesDown.length ? `Не открываются ${sitesDown.length} из ${sites.length} сайтов` : `Сайты открываются (${sites.length})`}
-          </span>
-          {core.map((t) => (
-            <span key={t.id} className="flex items-center gap-2">
-              <Dot tone={t.ok === false ? "bad" : t.ok ? "ok" : "off"} /> {t.label}
-            </span>
-          ))}
-          <span className="ml-auto text-xs text-muted-foreground">
-            {servers.data?.syncedAt ? `Coolify обновлён ${fmtAgo(servers.data.syncedAt)}` : ""}
-          </span>
+        <div className="grid gap-2 sm:grid-cols-3">
+          <Stat
+            tone={bad.length ? "bad" : "ok"}
+            label="Серверы"
+            value={
+              bad.length
+                ? `${bad.length} из ${list.length} с проблемами`
+                : `все ${list.length} в порядке`
+            }
+          />
+          <Stat
+            tone={sitesDown.length ? "bad" : "ok"}
+            label="Прод-сайты"
+            value={
+              sitesDown.length
+                ? `${sitesDown.length} из ${sites.length} не открываются`
+                : `все ${sites.length} открываются`
+            }
+          />
+          <Stat
+            tone={coreDown.length ? "bad" : core.length ? "ok" : "off"}
+            label="Coolify"
+            value={
+              coreDown.length
+                ? `не отвечает: ${coreDown.map((t) => t.label.replace(/^Coolify API \((.+)\)$/, "API $1")).join(", ")}`
+                : "работает, API отвечает"
+            }
+            sub={
+              servers.data?.syncedAt
+                ? `данные ${minsAgo(servers.data.syncedAt)}`
+                : undefined
+            }
+          />
         </div>
 
         {sitesDown.length ? (
@@ -277,13 +619,20 @@ export function ServersPage() {
           )}
         </Section>
 
+        {hidden.length ? <HiddenList items={hidden} /> : null}
+
         {certSoon.length ? (
           <Section title="Сертификаты истекают в ближайшие 14 дней">
             <div className="divide-y divide-border">
               {certSoon.map((t) => (
-                <div key={t.id} className="flex justify-between px-4 py-2.5 text-sm">
+                <div
+                  key={t.id}
+                  className="flex justify-between px-4 py-2.5 text-sm"
+                >
                   <span>{t.label}</span>
-                  <span className="text-muted-foreground">{t.certExpires?.slice(0, 10)}</span>
+                  <span className="text-muted-foreground">
+                    {t.certExpires?.slice(0, 10)}
+                  </span>
                 </div>
               ))}
             </div>
@@ -291,26 +640,70 @@ export function ServersPage() {
         ) : null}
       </div>
 
-      <Section title="События">
-        {events.data?.events.length ? (
-          <div className="divide-y divide-border">
-            {events.data.events.map((e) => (
-              <div key={e.id} className="flex items-start gap-3 px-4 py-2.5">
-                <Dot tone={e.level === "error" ? "bad" : e.level === "warning" ? "warn" : "ok"} className="mt-1.5" />
-                <div className="min-w-0 flex-1">
-                  <div className="text-sm">{e.title}</div>
-                  <div className="text-xs text-muted-foreground">
-                    {fmtAgo(e.at)}
-                    {e.text ? ` · ${e.text}` : ""}
+      <div className="space-y-5">
+        <DeploysCard />
+        <Section title="События">
+          {events.data?.events.length ? (
+            <div className="divide-y divide-border">
+              {events.data.events.map((e) => (
+                <div key={e.id} className="flex items-start gap-3 px-4 py-2.5">
+                  <Dot
+                    tone={
+                      e.level === "error"
+                        ? "bad"
+                        : e.level === "warning"
+                          ? "warn"
+                          : "ok"
+                    }
+                    className="mt-1.5"
+                  />
+                  <div className="min-w-0 flex-1">
+                    <div className="text-sm">{e.title}</div>
+                    <div className="text-xs text-muted-foreground">
+                      {fmtAgo(e.at)}
+                      {e.text ? ` · ${e.text}` : ""}
+                    </div>
                   </div>
                 </div>
-              </div>
-            ))}
-          </div>
-        ) : (
-          <Muted>{events.loading ? "Загрузка…" : "Событий за 30 дней нет."}</Muted>
-        )}
-      </Section>
+              ))}
+            </div>
+          ) : (
+            <Muted>
+              {events.loading ? "Загрузка…" : "Событий за 30 дней нет."}
+            </Muted>
+          )}
+        </Section>
+      </div>
     </div>
+  );
+}
+
+/** Подписка на успешные деплои проекта (провалы и так видят все). */
+export function FollowProject({ projectId }: { projectId: number }) {
+  const q = useEwk<{
+    githubLogin: string | null;
+    follows: Array<{ ref: string }>;
+  }>(["coolify", "follows"]);
+  const { write, busy } = useWrite();
+  const ref = `project:${projectId}`;
+  const on = Boolean(q.data?.follows.some((f) => f.ref === ref));
+
+  if (!q.data) return null;
+
+  return (
+    <Button
+      size="sm"
+      variant={on ? "ghost" : "outline"}
+      disabled={busy}
+      onClick={() =>
+        void write(
+          ["coolify", on ? "unfollow" : "follow", on ? ref : String(projectId)],
+          on ? "Отписано от деплоев проекта" : "Подписка на деплои проекта",
+        )
+      }
+    >
+      <Icon name={on ? "Check" : "BellDot"} />{" "}
+      {on ? "Слежу за деплоями" : "Следить за деплоями"}
+    </Button>
   );
 }
