@@ -224,14 +224,20 @@ function CheckBlock({
       {open ? (
         <ul className="divide-y divide-border border-t border-border">
           {shown.map((i, n) => (
-            <li key={n} className="flex flex-wrap items-center gap-2 px-3 py-2 text-sm">
+            <li key={n} className="flex flex-wrap items-center gap-2 px-3 py-1.5 text-sm">
               <span className="min-w-0 flex-1">
-                {i.projectId && onOpenProject && i.project ? (
+                {i.projectId && onOpenProject && i.project && !i.text.includes(i.project) ? (
                   <button type="button" className="mr-1 text-muted-foreground hover:underline" onClick={() => onOpenProject(i.projectId!)}>
                     {i.project}:
                   </button>
                 ) : null}
-                {i.text}
+                {i.projectId && onOpenProject && i.project && i.text.includes(i.project) ? (
+                  <button type="button" className="text-left hover:underline" onClick={() => onOpenProject(i.projectId!)}>
+                    {i.text}
+                  </button>
+                ) : (
+                  i.text
+                )}
               </span>
               <span className="flex flex-wrap gap-1">
                 {(i.actions ?? []).map((a, k) => (
