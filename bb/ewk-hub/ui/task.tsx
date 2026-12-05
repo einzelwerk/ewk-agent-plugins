@@ -106,14 +106,16 @@ function Section({
     <FoldRoot open={open} onOpenChange={setOpen} asChild>
       <section className="space-y-3">
         <div className="flex min-h-8 items-center gap-2">
+<h3 className="m-0">
           <FoldTrigger className="-ml-2 flex items-center gap-2 rounded-md px-2 py-1 text-left transition-colors hover:bg-state-hover focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring">
             <Icon
               name="ChevronRight"
               className={cn("size-4 text-muted-foreground transition-transform duration-150", open && "rotate-90")}
             />
-            <h3 className="text-sm font-semibold">{title}</h3>
+            <span className="text-sm font-semibold">{title}</span>
             {count != null ? <span className="text-sm tabular-nums text-muted-foreground">{count}</span> : null}
           </FoldTrigger>
+          </h3>
           <div className="ml-auto flex items-center gap-1 text-sm">{open ? right : summary}</div>
         </div>
         <FoldContent className="space-y-3">{children}</FoldContent>
@@ -217,7 +219,7 @@ function TimeSection({ t, onOpen }: { t: TaskCard; onOpen: (id: number) => void 
     estimate && !partial && total
       ? diff <= 0
         ? `${t.done ? "уложились" : "осталось"} ${fmtMin(-diff) === "0" ? "ровно" : fmtMin(-diff)}`
-        : `выше оценки на ${fmtMin(diff)} (+${Math.round((diff / estimate) * 100)}%)`
+        : `больше оценки на ${fmtMin(diff)} (+${Math.round((diff / estimate) * 100)}%)`
       : null;
 
   const days = new Map<string, Array<TimeEntry & { count: number }>>();
@@ -239,23 +241,8 @@ function TimeSection({ t, onOpen }: { t: TaskCard; onOpen: (id: number) => void 
   const dayList = [...days];
   const shownDays = allDays ? dayList : dayList.slice(0, 4);
 
-  const facts: Array<[string, ReactNode]> = [
-    ["Всего", <span className={BUDGET[tone].text}>{fmtMin(total)}</span>],
-    ["Обычное", fmtMin(total - overtime)],
-    ["Сверхурочно", <span className={cn(overtime > 0 && "text-amber-600 dark:text-amber-400")}>{fmtMin(overtime)}</span>],
-    [
-      "Оценка",
-      <span>
-        {fmtMin(estimate)}
-        {partial ? (
-          <span className="text-xs font-normal text-muted-foreground">
-            {" "}
-            у {sub!.estimated ?? 0} из {sub!.tasks}
-          </span>
-        ) : null}
-      </span>,
-    ],
-  ];
+  const pct = estimate ? Math.min(100, (total / estimate) * 100) : 0;
+  const BAR: Record<string, string> = { under: "bg-emerald-500", on: "bg-green-500", warn: "bg-amber-500", over: "bg-red-500" };
 
   return (
     <Section
@@ -290,21 +277,32 @@ function TimeSection({ t, onOpen }: { t: TaskCard; onOpen: (id: number) => void 
         ) : null
       }
     >
-      <dl className="grid grid-cols-2 gap-x-6 gap-y-3 sm:grid-cols-4">
-        {facts.map(([label, value]) => (
-          <div key={label} className="min-w-0">
-            <dt className="text-xs text-muted-foreground">{label}</dt>
-            <dd className="text-base font-medium tabular-nums">{value}</dd>
-          </div>
-        ))}
-      </dl>
-      {verdict ? (
-        <p className="text-xs text-muted-foreground">
-          {BUDGET[tone].label ? <span className={cn(BUDGET[tone].text, "font-medium")}>{BUDGET[tone].label}</span> : null}
-          {BUDGET[tone].label ? " · " : ""}
-          {verdict}
+      <div className="space-y-2">
+        <p className="flex flex-wrap items-baseline gap-x-2 text-sm">
+          <span className={cn("text-xl font-semibold tabular-nums", BUDGET[tone].text)}>{fmtMin(total)}</span>
+          {estimate ? (
+            <span className="text-muted-foreground">
+              из {fmtMin(estimate)}
+              {partial ? ` (оценка есть у ${sub!.estimated ?? 0} из ${sub!.tasks} подзадач)` : ""}
+            </span>
+          ) : (
+            <span className="text-muted-foreground">оценки нет</span>
+          )}
+          {verdict ? (
+            <span className={cn("text-muted-foreground", tone !== "neutral" && BUDGET[tone].text)}>· {verdict}</span>
+          ) : null}
         </p>
-      ) : null}
+        {estimate && !partial ? (
+          <div className="h-1.5 overflow-hidden rounded-full bg-muted" role="presentation">
+            <div className={cn("h-full rounded-full", BAR[tone] ?? "bg-sky-500")} style={{ width: `${pct}%` }} />
+          </div>
+        ) : null}
+        {overtime > 0 ? (
+          <p className="text-xs text-muted-foreground">
+            из них сверхурочно <span className="tabular-nums text-amber-600 dark:text-amber-400">{fmtMin(overtime)}</span>
+          </p>
+        ) : null}
+      </div>
 
       {dayList.length ? (
         <div className="space-y-3 pt-1">
@@ -366,21 +364,29 @@ function Sidebar({ t, onProject, onMove }: { t: TaskCard; onProject: (id: number
     <div className="divide-y divide-border">
       <div className="pb-2">
         <Prop label="Статус">
+          {t.done ? (
+            <span className="inline-flex items-center gap-1.5">
+              <Icon name="CircleCheck" className="size-4 text-emerald-600 dark:text-emerald-400" aria-hidden />
+              Выполнена
+              {t.completedAt ? <span className="text-muted-foreground">{fmtDate(t.completedAt)}</span> : null}
+            </span>
+          ) : (
+            <span>Открыта</span>
+          )}
+        </Prop>
+        <Prop label="Колонка">
           <button
             type="button"
             onClick={onMove}
-            className="-mx-1.5 inline-flex max-w-full items-center gap-2 rounded-md px-1.5 py-0.5 text-left hover:bg-state-hover"
-            title="Переместить или закрыть"
+            aria-label={`Колонка: ${t.column ?? "нет"}. Перенести`}
+            className="-mx-1.5 inline-flex max-w-full items-center gap-2 rounded-md px-1.5 py-0.5 text-left hover:bg-state-hover focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
           >
-            <StatusDot status={status} />
-            <span className="truncate">{t.done ? "Закрыта" : (t.column ?? STATUS_TITLE[status])}</span>
-            <Icon name="ChevronDown" className="size-3.5 shrink-0 text-muted-foreground" />
+            <StatusDot status={statusOf(t.column, false)} />
+            <span className="truncate">{t.column ?? STATUS_TITLE[status] ?? "—"}</span>
+            <Icon name="ChevronDown" className="size-3.5 shrink-0 text-muted-foreground" aria-hidden />
           </button>
-          {t.done ? (
-            <span className="block text-xs text-muted-foreground">
-              {fmtDate(t.completedAt)}
-              {t.column ? ` · в колонке «${t.column}»` : ""}
-            </span>
+          {t.done && t.column && statusOf(t.column, false) !== "готово" ? (
+            <span className="mt-0.5 block text-xs text-amber-600 dark:text-amber-400">Выполнена, но не в «Готово»</span>
           ) : null}
         </Prop>
         <Prop label="Проект">
@@ -459,7 +465,7 @@ function Comments({ t, reload }: { t: TaskCard; reload: () => void }) {
   const [sending, setSending] = useState(false);
 
   const send = async () => {
-    if (!text.trim()) return;
+    if (!text.trim() || sending) return;
     setSending(true);
 
     try {
@@ -494,7 +500,6 @@ function Comments({ t, reload }: { t: TaskCard; reload: () => void }) {
             </div>
           </div>
         ))}
-        {!t.comments.length ? <EmptyState icon="MessageSquare" message="Комментариев пока нет — напишите первый." /> : null}
 
         <div className="rounded-lg border border-border bg-card focus-within:ring-1 focus-within:ring-ring">
           <textarea
@@ -504,11 +509,14 @@ function Comments({ t, reload }: { t: TaskCard; reload: () => void }) {
               if (e.key === "Enter" && (e.metaKey || e.ctrlKey)) void send();
             }}
             rows={2}
-            placeholder="Написать комментарий в Weeek…"
+            placeholder="Написать комментарий…"
+            aria-label="Комментарий в Weeek"
             className="block w-full resize-y bg-transparent px-3 py-2 text-sm outline-none"
           />
           <div className="flex items-center justify-between gap-2 border-t border-border px-2 py-1.5">
-            <span className="text-xs text-muted-foreground">Уйдёт от «EWK Agent» с подписью «ваше имя через EWK Hub» · Ctrl+Enter</span>
+            <span className="text-xs text-muted-foreground" title="В Weeek уйдёт от «EWK Agent» с подписью «ваше имя через EWK Hub»">
+              Ctrl+Enter — отправить
+            </span>
             <Button size="sm" disabled={sending || !text.trim()} onClick={() => void send()}>
               <Icon name="Sent" /> {sending ? "Отправляю…" : "Отправить"}
             </Button>
@@ -527,7 +535,7 @@ function TaskBody({ id, onOpen }: { id: number; onOpen: (id: number | null) => v
   const project = useEwk<ProjectCard>(t?.projectId ? ["project", String(t.projectId)] : null);
   const boards = useEwk<Board[]>(t?.projectId ? ["weeek", "boards", String(t.projectId)] : null);
   const [move, setMove] = useState<"close" | "move" | null>(null);
-  const [log, setLog] = useState<{ minutes?: number } | null>(null);
+  const [log, setLog] = useState<{ minutes?: number; fromTimer?: boolean } | null>(null);
   const [agent, setAgent] = useState<Kind | null>(null);
   const copy = useCopiedFeedback();
 
@@ -574,9 +582,9 @@ function TaskBody({ id, onOpen }: { id: number; onOpen: (id: number | null) => v
             label="Скопировать ссылку на задачу"
           />
         </nav>
-        <TimerButton taskId={t.id} title={t.title} onStop={(minutes) => setLog({ minutes })} onLog={() => setLog({})} />
+        <TimerButton taskId={t.id} title={t.title} done={t.done} onStop={(minutes) => setLog({ minutes, fromTimer: true })} onLog={() => setLog({})} />
         <AgentMenu onPick={setAgent} />
-        <Button size="sm" variant={t.done ? "outline" : "default"} disabled={!t.projectId} onClick={() => setMove("close")}>
+        <Button size="sm" variant={t.done ? "ghost" : "default"} disabled={!t.projectId} onClick={() => setMove("close")}>
           <Icon name={t.done ? "ArrowReloadHorizontal" : "Check"} /> {t.done ? "Открыть снова" : "Завершить"}
         </Button>
         <TooltipProvider delayDuration={300}>
@@ -584,6 +592,7 @@ function TaskBody({ id, onOpen }: { id: number; onOpen: (id: number | null) => v
             <TooltipTrigger asChild>
               <Ext
                 href={t.url}
+                aria-label="Открыть в Weeek"
                 className="inline-flex size-8 items-center justify-center rounded-md text-muted-foreground hover:bg-state-hover hover:text-foreground"
               >
                 <Icon name="ExternalLink" className="size-4" />
@@ -618,7 +627,9 @@ function TaskBody({ id, onOpen }: { id: number; onOpen: (id: number | null) => v
                   <RichText text={t.description.replace(FILE_URL, "(вложение)")} />
                 </Clamp>
               ) : (
-                <p className="text-sm text-muted-foreground">Без описания.</p>
+                <Ext href={t.url} className="inline-flex items-center gap-1 text-sm text-muted-foreground hover:text-foreground">
+                  Добавить описание в Weeek <Icon name="ExternalLink" className="size-3.5" aria-hidden />
+                </Ext>
               )}
               {t.files.length ? (
                 <div className="flex flex-wrap gap-2">
@@ -677,9 +688,17 @@ function TaskBody({ id, onOpen }: { id: number; onOpen: (id: number | null) => v
         open={move !== null}
         mode={move ?? "move"}
         onClose={() => setMove(null)}
-        onDone={() => (card.reload(), boards.reload())}
+        onApply={(patch) => card.mutate((d) => ({ ...d, ...patch, completedAt: patch.done ? new Date().toISOString() : d.completedAt }))}
+        onRevert={card.reload}
       />
-      <LogDialog taskId={t.id} open={log !== null} minutes={log?.minutes} onClose={() => setLog(null)} onDone={card.reload} />
+      <LogDialog
+        taskId={t.id}
+        open={log !== null}
+        minutes={log?.minutes}
+        fromTimer={log?.fromTimer}
+        onClose={() => setLog(null)}
+        onDone={card.reload}
+      />
     </div>
   );
 }

@@ -178,7 +178,11 @@ export default async function plugin(bb: BbPluginApi) {
 
       const r = await hub.run(argv, "user", undefined, true).catch(refuse);
 
-      if (r.exitCode === 0) bb.rpc.experimental_invalidate(["projects"]);
+      if (r.exitCode === 0) {
+        bb.rpc.experimental_invalidate(["projects"]);
+        // Канбаны и карточки на всех открытых страницах перечитают данные.
+        bb.realtime.publish("ewk-hub-tasks", { argv: argv.slice(0, 4) });
+      }
 
       return r;
     },

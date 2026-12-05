@@ -35,7 +35,7 @@ function CloneOffer({
   if (!repos.length) {
     return (
       <p className="text-xs text-muted-foreground">
-        У проекта нет связанного репозитория — выберите папку в строке под полем ввода или работайте без проекта.
+        Репозиторий не привязан — папку можно выбрать под полем ввода.
       </p>
     );
   }
@@ -43,7 +43,7 @@ function CloneOffer({
   return (
     <div className="flex flex-wrap items-center gap-2 rounded-md border border-dashed border-border px-3 py-2 text-sm">
       <Icon name="GitBranch" className="size-4 text-muted-foreground" />
-      <span className="text-muted-foreground">Папки с кодом проекта ещё нет.</span>
+      <span className="text-muted-foreground">Кода проекта нет на компьютере.</span>
       {repos.slice(0, 3).map((r) => (
         <Button
           key={r}
@@ -81,14 +81,11 @@ export function AgentMenu({ onPick }: { onPick: (kind: Kind) => void }) {
           <Icon name="Bot" /> Агент <Icon name="ChevronDown" className="!size-3.5 text-muted-foreground" />
         </Button>
       </DropdownMenuTrigger>
-      <DropdownMenuContent align="end" className="w-80">
+      <DropdownMenuContent align="end" className="w-56">
         {AGENT_ACTIONS.map((a) => (
-          <DropdownMenuItem key={a.kind} onSelect={() => onPick(a.kind)} className="items-start gap-2.5 py-2">
-            <Icon name={a.icon} className="mt-0.5 size-4 shrink-0 text-muted-foreground" />
-            <span className="min-w-0">
-              <span className="block text-sm">{a.label}</span>
-              <span className="block text-xs text-muted-foreground">{a.hint}</span>
-            </span>
+          <DropdownMenuItem key={a.kind} onSelect={() => onPick(a.kind)} className="gap-2.5">
+            <Icon name={a.icon} className="size-4 shrink-0 text-muted-foreground" aria-hidden />
+            {a.label}
           </DropdownMenuItem>
         ))}
       </DropdownMenuContent>
@@ -120,7 +117,6 @@ export function AgentComposer({
       <div className="flex items-center gap-2 text-sm">
         <Icon name={action.icon} className="size-4 text-muted-foreground" />
         <span className="font-medium">{action.label}</span>
-        <span className="truncate text-muted-foreground">— {action.hint}</span>
         <Button size="sm" variant="ghost" className="ml-auto h-7 px-2" onClick={onClose} aria-label="Скрыть">
           <Icon name="CircleX" />
         </Button>

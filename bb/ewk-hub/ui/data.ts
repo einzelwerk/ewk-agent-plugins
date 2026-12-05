@@ -174,6 +174,11 @@ export function useEwk<T>(argv: string[] | null) {
   const [state, setState] = useState<{ data?: T; error?: string; loading: boolean }>({ loading: Boolean(argv) });
   const [tick, setTick] = useState(0);
 
+  // После любой записи в Weeek (с этой или другой страницы) — тихо перечитать. Поиск не трогаем.
+  useRealtime("ewk-hub-tasks", () => {
+    if (argv && argv[0] !== "search" && argv[0] !== "wiki") setTick((n) => n + 1);
+  });
+
   useEffect(() => {
     if (!argv) {
       setState({ loading: false });
@@ -199,7 +204,12 @@ export function useEwk<T>(argv: string[] | null) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [key, tick]);
 
-  return { ...state, reload: () => setTick((t) => t + 1) };
+  return {
+    ...state,
+    reload: () => setTick((t) => t + 1),
+    /** Оптимистично поправить данные на месте, пока запись идёт в Weeek. */
+    mutate: (fn: (d: T) => T) => setState((s) => (s.data === undefined ? s : { ...s, data: fn(s.data) })),
+  };
 }
 
 export function useAuth() {
@@ -331,6 +341,8 @@ export function usePeople(): Person[] | null {
 export function statusOf(column: string | null, done: boolean): string {
   if (done) return "готово";
   const c = (column ?? "").toLowerCase();
+
+  if (/готов|done|закры/.test(c)) return "готово";
 
   if (/блок|block|ожида|hold/.test(c)) return "блокер";
   if (/провер|review|тест|qa/.test(c)) return "на проверке";

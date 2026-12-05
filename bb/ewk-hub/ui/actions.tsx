@@ -73,53 +73,79 @@ export const clock = (ms: number) => {
   return `${Math.floor(s / 3600)}:${String(Math.floor((s % 3600) / 60)).padStart(2, "0")}:${String(s % 60).padStart(2, "0")}`;
 };
 
-/** Время в шапке карточки: таймер (старт/стоп) и ручное списание — одной группой. */
+/**
+ * Время в шапке карточки: таймер и ручное списание одной группой.
+ * «Стоп» не сбрасывает таймер — он идёт, пока время не списано (иначе «Отмена» теряла бы время).
+ * У выполненной задачи таймера нет, только «Списать».
+ */
 export function TimerButton({
   taskId,
   title,
+  done,
   onStop,
   onLog,
 }: {
   taskId: number;
   title: string;
+  done: boolean;
   onStop: (minutes: number) => void;
   onLog: () => void;
 }) {
   const rpc = useRpc<typeof rpcContract>();
   const timer = useTimer();
-  const mine = timer?.taskId === taskId;
+  const [starting, setStarting] = useState<number | null>(null);
+  const mine = timer?.taskId === taskId || starting !== null;
+  const startedAt = timer?.taskId === taskId ? timer.startedAt : starting;
 
   useTick(mine);
+  useEffect(() => {
+    if (timer?.taskId === taskId) setStarting(null);
+  }, [timer, taskId]);
+
+  const log = (
+    <Button size="sm" variant="outline" className={cn(!done && "-ml-px rounded-l-none")} onClick={onLog}>
+      <Icon name="Clock" aria-hidden /> Списать
+    </Button>
+  );
+
+  if (done) return log;
+
+  const other = timer && timer.taskId !== taskId ? timer : null;
 
   return (
     <div className="inline-flex" role="group" aria-label="Время">
-      {mine ? (
+      {mine && startedAt ? (
         <Button
           size="sm"
           variant="outline"
-          className="rounded-r-none border-sky-500/50 font-mono tabular-nums text-sky-600 dark:text-sky-400"
-          onClick={async () => {
-            const t = await rpc.call("timer.stop", null);
-
-            if (t) onStop(Math.max(2, Math.round((Date.now() - t.startedAt) / 60_000)));
-          }}
+          className="min-w-[8.5rem] rounded-r-none border-sky-500/50 font-mono tabular-nums text-sky-600 dark:text-sky-400"
+          onClick={() => onStop(Math.max(2, Math.round((Date.now() - startedAt) / 60_000)))}
         >
-          <span className="size-2 animate-pulse rounded-full bg-sky-500" /> {clock(Date.now() - timer.startedAt)} · Стоп
+          <span className="size-2 rounded-full bg-sky-500 motion-safe:animate-pulse" aria-hidden /> {clock(Date.now() - startedAt)} · Стоп
         </Button>
       ) : (
         <Button
           size="sm"
           variant="outline"
           className="rounded-r-none"
-          aria-label={timer ? `Сейчас идёт таймер по #${timer.taskId}` : "Запустить таймер"}
-          onClick={() => void rpc.call("timer.start", { taskId, title }).catch((e: unknown) => toast.error(errText(e)))}
+          disabled={starting !== null}
+          onClick={() => {
+            if (other) {
+              toast.error(`Уже идёт таймер по #${other.taskId} «${other.title}». Остановите его и спишите время.`);
+
+              return;
+            }
+            setStarting(Date.now());
+            void rpc.call("timer.start", { taskId, title }).catch((e: unknown) => {
+              setStarting(null);
+              toast.error(errText(e));
+            });
+          }}
         >
-          <Icon name="Play" /> Старт
+          <Icon name="Play" aria-hidden /> Старт
         </Button>
       )}
-      <Button size="sm" variant="outline" className="-ml-px rounded-l-none" onClick={onLog}>
-        <Icon name="Clock" /> Списать
-      </Button>
+      {log}
     </div>
   );
 }
@@ -155,16 +181,20 @@ export function LogDialog({
   taskId,
   open,
   minutes,
+  fromTimer,
   onClose,
   onDone,
 }: {
   taskId: number;
   open: boolean;
   minutes?: number;
+  /** Пришли из «Стоп»: после списания таймер сбрасывается, «Отмена» оставляет его идти. */
+  fromTimer?: boolean;
   onClose: () => void;
   onDone: () => void;
 }) {
   const { write, busy } = useWrite();
+  const rpc = useRpc<typeof rpcContract>();
   const [value, setValue] = useState("");
   const [date, setDate] = useState(todayIso());
   const [overtime, setOvertime] = useState(false);
@@ -181,7 +211,12 @@ export function LogDialog({
     const argv = ["weeek", "task", "log", String(taskId), value.trim().replace(/\s+/g, ""), "--date", date];
 
     if (overtime) argv.push("--overtime");
-    if (await write(argv)) (onClose(), onDone());
+    if (busy) return;
+    if (await write(argv)) {
+      if (fromTimer) await rpc.call("timer.stop", null).catch(() => null);
+      onClose();
+      onDone();
+    }
   };
 
   const today = new Date();
@@ -253,7 +288,17 @@ export function LogDialog({
               Сверхурочно
             </Label>
           </div>
-          <div className="flex justify-end gap-2 pt-1">
+          <div className="flex items-center justify-end gap-2 pt-1">
+            {fromTimer ? (
+              <Button
+                type="button"
+                variant="ghost"
+                className="mr-auto text-muted-foreground"
+                onClick={() => void rpc.call("timer.stop", null).then(onClose)}
+              >
+                Сбросить таймер
+              </Button>
+            ) : null}
             <Button type="button" variant="ghost" onClick={onClose}>
               Отмена
             </Button>
@@ -269,19 +314,29 @@ export function LogDialog({
 
 // ── переместить или закрыть ──
 
+/** Что меняется в карточке сразу, до ответа Weeek. */
+export interface MovePatch {
+  done?: boolean;
+  column?: string;
+  columnId?: number;
+  board?: string;
+  boardId?: number;
+}
+
 interface Choice {
   key: string;
+  group: "quick" | "column" | "board";
   label: string;
-  hint?: string;
   dot?: string;
   icon?: string;
   argv: string[];
+  patch: MovePatch;
   ok: string;
 }
 
 /**
- * Окно как палитра команд: «На проверке», «Готово — закрыть», остальные колонки доски, другие доски.
- * mode = close — сначала закрытие; move — сначала колонки.
+ * Палитра «куда»: «На проверку» и «Готово» сверху, ниже остальные колонки доски и другие доски.
+ * Закрывается сразу; карточка меняется мгновенно (onApply), при ошибке — откат (onRevert) и тост.
  */
 export function MoveDialog({
   task,
@@ -289,21 +344,18 @@ export function MoveDialog({
   open,
   mode,
   onClose,
-  onDone,
+  onApply,
+  onRevert,
 }: {
-  task: {
-    id: number;
-    done: boolean;
-    boardId: number | null;
-    columnId: number | null;
-  };
+  task: { id: number; done: boolean; boardId: number | null; columnId: number | null };
   boards: Board[];
   open: boolean;
   mode: "close" | "move";
   onClose: () => void;
-  onDone: () => void;
+  onApply: (patch: MovePatch) => void;
+  onRevert: () => void;
 }) {
-  const { write, busy } = useWrite();
+  const { write } = useWrite();
   const id = String(task.id);
   const board = boards.find((b) => b.id === task.boardId) ?? boards[0];
 
@@ -316,51 +368,58 @@ export function MoveDialog({
     if (task.done) {
       out.push({
         key: "reopen",
+        group: "quick",
         label: "Открыть снова",
         icon: "ArrowReloadHorizontal",
         argv: ["weeek", "task", "reopen", id],
+        patch: { done: false },
         ok: "Задача снова открыта",
       });
     } else {
       if (review && review.id !== task.columnId) {
         out.push({
           key: "review",
-          label: `На проверку — «${review.name}»`,
-          hint: "задача остаётся открытой",
+          group: "quick",
+          label: "На проверку",
           dot: STATUS_DOT["на проверке"],
           argv: ["weeek", "task", "move", id, String(review.id)],
+          patch: { column: review.name, columnId: review.id },
           ok: `Перенесено в «${review.name}»`,
         });
       }
 
       out.push({
         key: "done",
-        label: done ? `Готово — закрыть и перенести в «${done.name}»` : "Готово — закрыть задачу",
-        hint: "отметить выполненной",
+        group: "quick",
+        label: "Готово",
         dot: STATUS_DOT["готово"],
         argv: done ? ["weeek", "task", "done", id, "--column", String(done.id)] : ["weeek", "task", "done", id],
-        ok: "Задача закрыта",
+        patch: done ? { done: true, column: done.name, columnId: done.id } : { done: true },
+        ok: "Задача выполнена",
       });
 
-      if (done) {
+      if (done && done.id !== task.columnId) {
         out.push({
-          key: "done-only",
-          label: "Закрыть, колонку не менять",
+          key: "done-here",
+          group: "quick",
+          label: "Выполнена, колонку не менять",
           icon: "Check",
           argv: ["weeek", "task", "done", id],
-          ok: "Задача закрыта",
+          patch: { done: true },
+          ok: "Задача выполнена",
         });
       }
     }
 
     for (const c of cols) {
-      if (c.id === task.columnId) continue;
+      if (c.id === task.columnId || (!task.done && (c.id === review?.id || c.id === done?.id))) continue;
       out.push({
         key: `c${c.id}`,
+        group: "column",
         label: c.name,
-        hint: board!.name,
         dot: STATUS_DOT[c.status] ?? STATUS_DOT["другое"],
         argv: ["weeek", "task", "move", id, String(c.id)],
+        patch: { column: c.name, columnId: c.id },
         ok: `Перенесено в «${c.name}»`,
       });
     }
@@ -369,79 +428,62 @@ export function MoveDialog({
       if (b.id === board?.id) continue;
       out.push({
         key: `b${b.id}`,
-        label: `Доска «${b.name}»`,
-        hint: "перенести на другую доску",
+        group: "board",
+        label: b.name,
         icon: "GridView",
         argv: ["weeek", "task", "board", id, String(b.id)],
+        patch: { board: b.name, boardId: b.id },
         ok: `Перенесено на доску «${b.name}»`,
       });
     }
 
     return out;
-  }, [board, boards, task, id, mode]);
+  }, [board, boards, task, id]);
 
-  const pick = async (c: Choice) => {
-    if (busy) return;
-    if (await write(c.argv, c.ok)) (onClose(), onDone());
+  const pick = (c: Choice) => {
+    onClose();
+    onApply(c.patch);
+    void write(c.argv, c.ok).then((ok) => !ok && onRevert());
   };
 
   const groups = [
-    {
-      title: task.done ? "Задача закрыта" : "Завершить",
-      items: choices.filter((c) => !/^[cb]\d/.test(c.key)),
-    },
-    {
-      title: board ? `Колонки · ${board.name}` : "Колонки",
-      items: choices.filter((c) => c.key.startsWith("c")),
-    },
-    {
-      title: "Другая доска",
-      items: choices.filter((c) => c.key.startsWith("b")),
-    },
+    { key: "quick", title: task.done ? "Задача выполнена" : "Завершить" },
+    { key: "column", title: board ? `Колонка на доске ${board.name}` : "Колонка" },
+    { key: "board", title: "Другая доска" },
   ];
 
   if (mode === "move") groups.push(groups.shift()!);
 
   return (
     <Dialog open={open} onOpenChange={(o) => !o && onClose()}>
-      <DialogContent className="top-[15vh] w-[min(34rem,94vw)] max-w-none translate-y-0 gap-0 overflow-hidden p-0">
-        <DialogTitle className="sr-only">{mode === "close" ? "Завершить задачу" : "Переместить задачу"}</DialogTitle>
-        <DialogDescription className="sr-only">Колонка, закрытие или другая доска</DialogDescription>
+      <DialogContent className="top-[15vh] w-[min(30rem,94vw)] max-w-none translate-y-0 gap-0 overflow-hidden p-0 duration-0 data-[state=open]:animate-none">
+        <DialogTitle className="sr-only">{mode === "close" ? "Завершить задачу" : "Перенести задачу"}</DialogTitle>
+        <DialogDescription className="sr-only">Колонка, выполнение или другая доска</DialogDescription>
         <Command loop className="bg-transparent">
           <div className="pr-10">
-            <CommandInput autoFocus placeholder={mode === "close" ? "На проверку, готово, другая колонка…" : "Колонка или доска…"} />
+            <CommandInput autoFocus placeholder={mode === "close" ? "Куда перенести…" : "Колонка или доска…"} />
           </div>
           <CommandList className="max-h-[55vh] p-1">
-            <CommandEmpty>{board ? "Ничего не нашлось." : "Загружаю доски проекта…"}</CommandEmpty>
-            {groups.map((g) =>
-              g.items.length ? (
-                <CommandGroup key={g.title} heading={g.title}>
-                  {g.items.map((c) => (
-                    <CommandItem
-                      key={c.key}
-                      value={`${c.label} ${c.hint ?? ""}`}
-                      disabled={busy}
-                      onSelect={() => void pick(c)}
-                      className="gap-3 py-2"
-                    >
+            <CommandEmpty>{board ? "Ничего не нашлось" : "Загружаю доски проекта…"}</CommandEmpty>
+            {groups.map((g) => {
+              const items = choices.filter((c) => c.group === g.key);
+
+              return items.length ? (
+                <CommandGroup key={g.key} heading={g.title}>
+                  {items.map((c) => (
+                    <CommandItem key={c.key} value={`${c.key} ${c.label}`} onSelect={() => pick(c)} className="gap-3 py-2">
                       {c.dot ? (
-                        <span className={cn("size-2.5 shrink-0 rounded-full", c.dot)} />
+                        <span className={cn("size-2.5 shrink-0 rounded-full", c.dot)} aria-hidden />
                       ) : (
-                        <Icon name={c.icon ?? "ChevronRight"} className="text-muted-foreground" />
+                        <Icon name={c.icon ?? "ChevronRight"} className="text-muted-foreground" aria-hidden />
                       )}
                       <span className="min-w-0 flex-1 truncate">{c.label}</span>
-                      {c.hint ? <span className="shrink-0 text-xs text-muted-foreground">{c.hint}</span> : null}
                     </CommandItem>
                   ))}
                 </CommandGroup>
-              ) : null,
-            )}
+              ) : null;
+            })}
           </CommandList>
-          <div className="flex gap-4 border-t border-border px-3 py-1.5 text-xs text-muted-foreground">
-            <span>↑↓ выбрать</span>
-            <span>Enter применить</span>
-            <span>{busy ? "Сохраняю в Weeek…" : "Esc закрыть"}</span>
-          </div>
         </Command>
       </DialogContent>
     </Dialog>
