@@ -3,7 +3,7 @@
   {
    "name": "bash",
    "title": "EWK Hub: чтение",
-   "description": "Выполняет bash-скрипт в песочнице EWK Hub (только чтение). Доступна команда `ewk` и обычные утилиты: grep, sed, awk, jq, sort, head, wc. Сети, python и диска нет; файлы живут в памяти до конца вызова.\n\nСначала команды, потом фильтры: `ewk tasks similar СДЭК --json | jq '.[] | {title, estimateMin, loggedMin}'`.\nЗапись (комментарии в Weeek, документы wiki) — только инструментом ewk_write.\n\nEWK Hub — команды. Подробнее: ewk <команда> --help. Любая команда: --json для данных.\n\nЧтение:\n  ewk doc types                  типы документов wiki и куда их класть\n  ewk my tasks                   мои открытые задачи во всех проектах\n  ewk project <project…>         карточка проекта: клиент, связи, команда, задачи\n  ewk project block <project…>   текст блока EWK Hub для описания проекта в Weeek\n  ewk projects                   проекты Weeek\n  ewk sync status                когда Hub последний раз синхронизировал Weeek\n  ewk task <id>                  задача: описание, оценка, факт, комментарии\n  ewk tasks <project…>           задачи проекта\n  ewk tasks similar <text…>      похожие задачи из всех проектов: оценка и фактическое время\n  ewk whoami                     кто я в Hub: роль, сервисы, права\n  ewk wiki collections           коллекции wiki и можно ли вам в них писать\n  ewk wiki folder <name…>        папка проекта в wiki: по связи из Weeek или по названию клиента\n  ewk wiki read <ref>            документ wiki целиком (markdown)\n  ewk wiki search <query…>       поиск документов в wiki\n  ewk wiki templates [name…]     шаблоны документов wiki; с названием — текст шаблона\n  ewk wiki tree [ref…]           дерево папок: коллекция или папка\n\nЗапись (через MCP — только инструментом ewk_write):\n  ewk task comment <id> <text…>  оставить комментарий в задаче Weeek\n  ewk wiki create                создать документ или папку в wiki (сразу опубликован)\n  ewk wiki update <ref>          дополнить или поправить документ wiki",
+   "description": "Выполняет bash-скрипт в песочнице EWK Hub (только чтение). Доступна команда `ewk` и обычные утилиты: grep, sed, awk, jq, sort, head, wc. Сети и python нет; файловая система в памяти и живёт до конца вызова. Один вызов — до 30 секунд: вместо циклов по проектам берите команды по всем проектам (ewk weeek tasks без проекта, ewk weeek time, ewk weeek stats).\n\nСначала команды, потом фильтры: `ewk weeek tasks similar СДЭК --json | jq '.[] | {title, estimateMin, loggedMin}'`.\nЗапись (комментарии в Weeek, документы wiki) — только инструментом ewk_write.\n\nEWK Hub — команды. Подробнее: ewk <команда> --help. Любая команда: --json для данных.\n[запись] — через MCP только инструментом ewk_write.\n\nСводные (по всем сервисам):\n  ewk my tasks                         мои открытые задачи во всех проектах\n  ewk project <project…>               карточка проекта: клиент, связи, команда, задачи\n  ewk project block <project…>         текст блока EWK Hub для описания проекта в Weeek\n  ewk projects                         проекты Weeek\n  ewk whoami                           кто я в Hub: роль, сервисы, права\n\nWeeek — задачи, комментарии, файлы, время:\n  ewk weeek boards <project…>          доски проекта: колонки и сколько в них открытых задач\n  ewk weeek comments [project…]        комментарии задач Weeek: по проектам, клиентам, задачам, доскам, людям, датам и тексту\n  ewk weeek doctor [project…]          гигиена Weeek: колонки закрытых задач, пустые поля, время без проекта, забытые таймеры, доски\n  ewk weeek file <ref>                 открыть файл задачи Weeek по ссылке из ewk weeek files: текст, картинка или ссылка\n  ewk weeek files <ids…>               файлы и картинки задачи Weeek: вложения, картинки из описания, файлы из комментариев\n  ewk weeek stats [project…]           сводка за период: создано, закрыто, открыто, время, оценки против факта\n  ewk weeek sync                       когда Hub последний раз синхронизировал Weeek и сколько комментариев ещё загружается\n  ewk weeek task <ids…>                задача или несколько: проект, колонка, люди, оценка, время по людям, описание, комментарии\n  ewk weeek task comment <id> <text…>  [запись] оставить комментарий в задаче Weeek\n  ewk weeek tasks [project…]           задачи с фильтрами: проект, клиент или все проекты\n  ewk weeek tasks problems [project…]  проблемные открытые задачи: перерасход, без людей и оценки, зависли, старые\n  ewk weeek tasks similar <text…>      похожие задачи из всех проектов: оценка и фактическое время\n  ewk weeek time [project…]            залогированное время за период: по проектам, людям, задачам, дням\n\nWiki (Outline) — документы:\n  ewk wiki collections                 коллекции wiki и можно ли вам в них писать\n  ewk wiki create                      [запись] создать документ или папку в wiki (сразу опубликован)\n  ewk wiki folder <name…>              папка проекта в wiki: по связи из Weeek или по названию клиента\n  ewk wiki read <ref>                  документ wiki целиком (markdown)\n  ewk wiki search <query…>             поиск документов в wiki\n  ewk wiki templates [name…]           шаблоны документов wiki; с названием — текст шаблона\n  ewk wiki tree [ref…]                 дерево папок: коллекция или папка\n  ewk wiki types                       типы документов wiki и куда их класть\n  ewk wiki update <ref>                [запись] дополнить или поправить документ wiki",
    "inputSchema": {
     "type": "object",
     "properties": {
@@ -11,7 +11,7 @@
       "type": "string",
       "minLength": 1,
       "maxLength": 20000,
-      "description": "bash-скрипт, например: ewk tasks similar интеграция сдэк --with-time"
+      "description": "bash-скрипт, например: ewk weeek tasks similar интеграция сдэк --with-fact"
      }
     },
     "required": [
@@ -28,16 +28,43 @@
    }
   },
   {
+   "name": "ewk_file",
+   "title": "EWK Hub: открыть файл",
+   "description": "Открывает файл из задачи Weeek по ссылке из `ewk weeek files <задача>` (или из карточки задачи), например weeek:9567:1. Картинки возвращаются изображением, текстовые файлы — текстом, остальное — ссылкой для человека (живёт около часа). Только чтение; видимость — как у задачи.",
+   "inputSchema": {
+    "type": "object",
+    "properties": {
+     "ref": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 100,
+      "description": "ссылка на файл: weeek:<задача>:<номер>"
+     }
+    },
+    "required": [
+     "ref"
+    ],
+    "$schema": "http://json-schema.org/draft-07/schema#"
+   },
+   "annotations": {
+    "readOnlyHint": true,
+    "openWorldHint": false
+   },
+   "execution": {
+    "taskSupport": "forbidden"
+   }
+  },
+  {
    "name": "ewk_write",
    "title": "EWK Hub: запись",
-   "description": "Записывает данные через EWK Hub. Каждое действие попадает в журнал с вашим именем. Команды:\n- task comment: оставить комментарий в задаче Weeek. Аргументы: id, text\n- wiki create: создать документ или папку в wiki (сразу опубликован). Аргументы: title, text, parent, collection\n- wiki update: дополнить или поправить документ wiki. Аргументы: ref, text, mode, find, title\nЗаписывайте то, о чём просит пользователь или что предписывают правила его задачи. Если запись из просьбы не следует, сначала спросите.",
+   "description": "Записывает данные через EWK Hub. Каждое действие попадает в журнал с вашим именем. Команды:\n- weeek task comment: оставить комментарий в задаче Weeek. Аргументы: id, text\n- wiki create: создать документ или папку в wiki (сразу опубликован). Аргументы: title, text, parent, collection\n- wiki update: дополнить или поправить документ wiki. Аргументы: ref, text, mode, find, title\nЗаписывайте то, о чём просит пользователь или что предписывают правила его задачи. Если запись из просьбы не следует, сначала спросите.",
    "inputSchema": {
     "type": "object",
     "properties": {
      "command": {
       "type": "string",
       "enum": [
-       "task comment",
+       "weeek task comment",
        "wiki create",
        "wiki update"
       ],

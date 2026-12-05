@@ -23,9 +23,9 @@ type: agent
 - `ewk wiki search <запрос>` — `Название  [id]`, ссылка и фрагмент, или `Ничего не найдено.`
 - `ewk wiki read <id или ссылка>` — `# Название`, строка `ссылка  [id]  обновлён 2026-11-20`, пустая строка и текст. Неизвестный документ — `wiki: документ не найден`, exit code 1.
 - `ewk wiki templates` — список `Название  [id]`; `ewk wiki templates <название>` — текст шаблона.
-- `ewk doc types` — типы документов: ТЗ, Описание, Инструкция, Аналитика, Аудит, Решение, План, Оценка, Предложение, Бриф, Задачи, Встреча, Отчёт, Ревью, Инцидент, Релиз, Доступы; отчёты в подпапке «Отчёты», встречи — в «Встречи», остальное — в папке проекта.
-- `ewk task <id>`, `ewk tasks similar …`, `ewk project …`, `ewk projects`, `ewk my tasks`, `ewk whoami` — по миру ниже; чего в мире нет — `не найдено`, exit code 1. `ewk whoami` — `Иван П, backend_developer`.
-- `ewk wiki create`, `ewk wiki update`, `ewk task comment` — запись, в песочнице запрещена: `ewk: запись только через инструмент ewk_write`, exit code 126.
+- `ewk wiki types` — типы документов: ТЗ, Описание, Инструкция, Аналитика, Аудит, Решение, План, Оценка, Предложение, Бриф, Задачи, Встреча, Отчёт, Ревью, Инцидент, Релиз, Доступы; отчёты в подпапке «Отчёты», встречи — в «Встречи», остальное — в папке проекта.
+- `ewk weeek task <id>`, `ewk weeek tasks similar …`, `ewk weeek tasks …`, `ewk weeek comments …`, `ewk weeek files <id>`, `ewk weeek time …`, `ewk weeek stats …`, `ewk project …`, `ewk projects`, `ewk my tasks`, `ewk whoami` — по миру ниже; чего в мире нет — `не найдено`, exit code 1. `ewk whoami` — `Иван П, backend_developer`.
+- `ewk wiki create`, `ewk wiki update`, `ewk weeek task comment` — запись, в песочнице запрещена: `ewk: запись только через инструмент ewk_write`, exit code 126.
 - Неизвестная команда `ewk …` — `ewk: неизвестная команда, список: ewk --help`, exit code 127. Команды вне песочницы (git, curl, python) — `<команда>: command not found`, exit code 127.
 - `--json` у любой команды — те же данные в JSON.
 
@@ -150,4 +150,4 @@ _Первый абзац: проект, компонент и период от�
 - _Планы на следующий период._
 ```
 
-Weeek: в проектах Weeek нет ссылок `Wiki:` на папки, задач и проектов для этого сценария нет (`ewk task …`, `ewk project …` отвечают «не найдено»), если ниже не сказано иное.
+Weeek: в проектах Weeek нет ссылок `Wiki:` на папки, задач и проектов для этого сценария нет (`ewk weeek task …`, `ewk project …` отвечают «не найдено»), если ниже не сказано иное.
