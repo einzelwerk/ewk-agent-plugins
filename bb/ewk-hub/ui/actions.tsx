@@ -5,18 +5,15 @@ import { experimental_useRpcQuery as useRpcQuery, useRealtime, useRpc } from "@g
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
-import { ru } from "react-day-picker/locale";
-import { Calendar } from "@/components/ui/calendar";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Command, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList } from "@/components/ui/command";
 import { Icon } from "@/components/ui/icon";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { cn } from "@/lib/utils";
 import { rpcContract } from "../contract";
-import { errText, fmtDate, fmtMin, fmtRel, STATUS_DOT, todayIso, type Board } from "./data";
+import { errText, fmtMin, STATUS_DOT, todayIso, type Board } from "./data";
 
 /** Запись в Weeek через Hub: ошибка — тост, успех — тост и колбэк. */
 export function useWrite() {
@@ -171,7 +168,6 @@ export function LogDialog({
   const [value, setValue] = useState("");
   const [date, setDate] = useState(todayIso());
   const [overtime, setOvertime] = useState(false);
-  const [calendar, setCalendar] = useState(false);
 
   useEffect(() => {
     if (open) {
@@ -227,26 +223,29 @@ export function LogDialog({
             </ToggleGroup>
           </div>
           <div className="space-y-2">
-            <Label>Дата</Label>
-            <Popover open={calendar} onOpenChange={setCalendar}>
-              <PopoverTrigger asChild>
-                <Button type="button" variant="outline" className="w-full justify-start font-normal">
-                  <Icon name="Clock" className="text-muted-foreground" />
-                  {fmtDate(date)}
-                  <span className="text-muted-foreground">· {fmtRel(date)}</span>
-                </Button>
-              </PopoverTrigger>
-              <PopoverContent className="w-auto p-0" align="start">
-                <Calendar
-                  mode="single"
-                  locale={ru}
-                  weekStartsOn={1}
-                  selected={new Date(`${date}T00:00:00`)}
-                  onSelect={(d) => d && (setDate(isoOf(d)), setCalendar(false))}
-                  disabled={{ before: earliest, after: today }}
-                />
-              </PopoverContent>
-            </Popover>
+            <Label>Когда</Label>
+<div className="flex items-center gap-2">
+              <ToggleGroup type="single" size="sm" value={date} onValueChange={(v) => v && setDate(v)} className="justify-start">
+                {[0, 1, 2].map((n) => {
+                  const d = isoOf(new Date(today.getTime() - n * 86_400_000));
+
+                  return (
+                    <ToggleGroupItem key={d} value={d} className="h-8 px-2.5 text-xs">
+                      {["Сегодня", "Вчера", "Позавчера"][n]}
+                    </ToggleGroupItem>
+                  );
+                })}
+              </ToggleGroup>
+              <Input
+                type="date"
+                aria-label="Другая дата"
+                value={date}
+                min={isoOf(earliest)}
+                max={isoOf(today)}
+                onChange={(e) => e.target.value && setDate(e.target.value)}
+                className="h-8 flex-1"
+              />
+            </div>
           </div>
           <div className="flex items-center gap-2">
             <Checkbox id="ewk-log-overtime" checked={overtime} onCheckedChange={(v) => setOvertime(v === true)} />
