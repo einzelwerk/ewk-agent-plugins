@@ -64,6 +64,7 @@ export interface TaskCard {
   subtaskTime?: {
     tasks: number;
     estimateMin: number | null;
+    estimated?: number;
     loggedMin: number;
     entries: Array<TimeEntry & { taskId: number; taskTitle: string }>;
   } | null;

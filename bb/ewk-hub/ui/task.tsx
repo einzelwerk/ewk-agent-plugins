@@ -175,7 +175,9 @@ function TimeBlock({ t, onLog, onOpen }: { t: TaskCard; onLog: () => void; onOpe
   const overtime = sum(entries.filter((e) => e.overtime));
   const total = regular + overtime;
   const estimate = scope === "all" && sub ? (t.estimateMin ?? sub.estimateMin) : t.estimateMin;
-  const over = estimate ? total > estimate : false;
+  // Оценка из подзадач, когда оценены не все, — неполная: превышение по ней не показываем.
+  const partial = scope === "all" && sub && !t.estimateMin && (sub.estimated ?? sub.tasks) < sub.tasks;
+  const over = estimate && !partial ? total > estimate : false;
   const pct = estimate ? Math.min(100, Math.round((total / estimate) * 100)) : 0;
   const max = Math.max(1, ...entries.map((e) => e.minutes));
   const [all, setAll] = useState(false);
@@ -229,12 +231,13 @@ function TimeBlock({ t, onLog, onOpen }: { t: TaskCard; onLog: () => void; onOpe
           <p className="text-xs text-muted-foreground">
             в задаче {fmtMin(sum(own))} · в подзадачах {fmtMin(sub.loggedMin)}
             {sub.estimateMin ? ` (оценка подзадач ${fmtMin(sub.estimateMin)})` : ""}
+            {partial ? ` · оценка есть у ${sub.estimated ?? 0} из ${sub.tasks}` : ""}
             {t.estimateMin && sub.estimateMin ? " · за оценку взята оценка самой задачи" : ""}
           </p>
         ) : null}
         {estimate ? (
           <div className="h-1.5 overflow-hidden rounded-full bg-muted">
-            <div className={cn("h-full rounded-full", over ? "bg-destructive" : "bg-sky-500")} style={{ width: `${pct}%` }} />
+            <div className={cn("h-full rounded-full", over ? "bg-destructive" : partial ? "bg-muted-foreground/40" : "bg-sky-500")} style={{ width: `${pct}%` }} />
           </div>
         ) : null}
         {entries.length ? (
