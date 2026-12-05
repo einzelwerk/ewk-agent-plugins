@@ -3,7 +3,7 @@
   {
    "name": "bash",
    "title": "EWK Hub: чтение",
-   "description": "Выполняет bash-скрипт в песочнице EWK Hub (только чтение). Доступна команда `ewk` и обычные утилиты: grep, sed, awk, jq, sort, head, wc. Сети, python и диска нет; файлы живут в памяти до конца вызова.\n\nСначала команды, потом фильтры: `ewk tasks similar СДЭК --json | jq '.[] | {title, estimateMin, loggedMin}'`.\nЗапись (комментарии в Weeek) — только инструментом ewk_write.\n\nEWK Hub — команды. Подробнее: ewk <команда> --help. Любая команда: --json для данных.\n\nЧтение:\n  ewk doc types                  типы документов wiki и куда их класть\n  ewk my tasks                   мои открытые задачи во всех проектах\n  ewk project <project…>         карточка проекта: клиент, связи, команда, задачи\n  ewk project block <project…>   текст блока EWK Hub для описания проекта в Weeek\n  ewk projects                   проекты Weeek\n  ewk sync status                когда Hub последний раз синхронизировал Weeek\n  ewk task <id>                  задача: описание, оценка, факт, комментарии\n  ewk tasks <project…>           задачи проекта\n  ewk tasks similar <text…>      похожие задачи из всех проектов: оценка и фактическое время\n  ewk whoami                     кто я в Hub: роль, сервисы, права\n\nЗапись (через MCP — только инструментом ewk_write):\n  ewk task comment <id> <text…>  оставить комментарий в задаче Weeek",
+   "description": "Выполняет bash-скрипт в песочнице EWK Hub (только чтение). Доступна команда `ewk` и обычные утилиты: grep, sed, awk, jq, sort, head, wc. Сети, python и диска нет; файлы живут в памяти до конца вызова.\n\nСначала команды, потом фильтры: `ewk tasks similar СДЭК --json | jq '.[] | {title, estimateMin, loggedMin}'`.\nЗапись (комментарии в Weeek, документы wiki) — только инструментом ewk_write.\n\nEWK Hub — команды. Подробнее: ewk <команда> --help. Любая команда: --json для данных.\n\nЧтение:\n  ewk doc types                  типы документов wiki и куда их класть\n  ewk my tasks                   мои открытые задачи во всех проектах\n  ewk project <project…>         карточка проекта: клиент, связи, команда, задачи\n  ewk project block <project…>   текст блока EWK Hub для описания проекта в Weeek\n  ewk projects                   проекты Weeek\n  ewk sync status                когда Hub последний раз синхронизировал Weeek\n  ewk task <id>                  задача: описание, оценка, факт, комментарии\n  ewk tasks <project…>           задачи проекта\n  ewk tasks similar <text…>      похожие задачи из всех проектов: оценка и фактическое время\n  ewk whoami                     кто я в Hub: роль, сервисы, права\n  ewk wiki collections           коллекции wiki и можно ли вам в них писать\n  ewk wiki folder <name…>        папка проекта в wiki: по связи из Weeek или по названию клиента\n  ewk wiki read <ref>            документ wiki целиком (markdown)\n  ewk wiki search <query…>       поиск документов в wiki\n  ewk wiki templates [name…]     шаблоны документов wiki; с названием — текст шаблона\n  ewk wiki tree [ref…]           дерево папок: коллекция или папка\n\nЗапись (через MCP — только инструментом ewk_write):\n  ewk task comment <id> <text…>  оставить комментарий в задаче Weeek\n  ewk wiki create                создать документ или папку в wiki (сразу опубликован)\n  ewk wiki update <ref>          дополнить или поправить документ wiki",
    "inputSchema": {
     "type": "object",
     "properties": {
@@ -30,14 +30,16 @@
   {
    "name": "ewk_write",
    "title": "EWK Hub: запись",
-   "description": "Записывает данные через EWK Hub. Каждое действие попадает в журнал с вашим именем. Команды:\n- task comment: оставить комментарий в задаче Weeek. Аргументы: id, text\nПеред записью покажите пользователю, что именно будет записано, если он об этом не просил явно.",
+   "description": "Записывает данные через EWK Hub. Каждое действие попадает в журнал с вашим именем. Команды:\n- task comment: оставить комментарий в задаче Weeek. Аргументы: id, text\n- wiki create: создать документ или папку в wiki (сразу опубликован). Аргументы: title, text, parent, collection\n- wiki update: дополнить или поправить документ wiki. Аргументы: ref, text, mode, find, title\nЗаписывайте то, о чём просит пользователь или что предписывают правила его задачи. Если запись из просьбы не следует, сначала спросите.",
    "inputSchema": {
     "type": "object",
     "properties": {
      "command": {
       "type": "string",
       "enum": [
-       "task comment"
+       "task comment",
+       "wiki create",
+       "wiki update"
       ],
       "description": "команда записи"
      },

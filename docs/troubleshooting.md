@@ -1,25 +1,23 @@
 # Если что-то не работает
 
-## Агент говорит, что инструменты wiki недоступны
+## Агент говорит, что EWK Hub или wiki недоступны
 
-Вы не вошли в wiki, или вход истёк.
+Вы не вошли в Hub, или вход истёк.
 
-- **Claude Code:** `/mcp` → `wiki` → **Authenticate**.
-- **claude.ai / Desktop:** Customize → Plugins → EWK → Connectors → **Connect**.
-- **ChatGPT:** Plugins → EWK Wiki → подключить заново.
+- **Claude Code:** `/mcp` → `plugin:ewk:hub` → **Authenticate**. Если `plugin:ewk:hub` нет в списке — перезапустите Claude Code или выполните `/reload-plugins`.
+- **claude.ai / Desktop:** Customize → Plugins → EWK → Connectors → `hub` → **Connect**.
+- **ChatGPT:** Plugins → EWK Hub → подключить заново.
 
-## При входе ошибка «The OAuth client could not be loaded from its metadata document»
+Если агент пишет, что **wiki не подключена к EWK Hub**, откройте ссылку из его ответа (`https://hub.einzelwerk.cloud/wiki/connect`) и разрешите доступ к wiki. Статус подключения виден на [hub.einzelwerk.cloud](https://hub.einzelwerk.cloud).
 
-Это ошибка на стороне wiki, а не у вас. Сообщите администратору wiki. Причина и исправление описаны в [how-it-works.md](how-it-works.md#вход).
+## Вход через EWK ID не пускает в Hub
 
-## Вход через EWK ID не пускает в wiki
-
-У вашей учётной записи EWK ID нет доступа к wiki. Обратитесь к администратору.
+У вашей учётной записи EWK ID нет сервиса `hub`. Обратитесь к администратору EWK ID.
 
 ## Агент всё равно создаёт артефакт или Canvas
 
 - Проверьте, что плагин включён: Customize → Plugins (Claude) или `/plugin` (Claude Code).
-- В ChatGPT проверьте, что загружен архив с правилами, а в чате выбран `@EWK Wiki`.
+- В ChatGPT проверьте, что загружен архив с правилами, а в чате выбран `@EWK Hub`.
 - Скажите прямо: «сохрани в wiki».
 - Если у вас подключены другие сервисы документов (например, Claude Artifacts или Claude Docs как коннекторы), у них свои инструкции «публикуй у нас». Отключите их, если не пользуетесь.
 

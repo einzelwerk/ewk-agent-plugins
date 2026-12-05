@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Builds a skills-only ChatGPT plugin archive from the Claude plugin's skills.
 # The MCP server is not bundled: in ChatGPT a plugin that declares an MCP server
-# becomes "Desktop only", so the wiki MCP is connected separately in ChatGPT.
+# becomes "Desktop only", so EWK Hub is connected separately in ChatGPT.
 set -euo pipefail
 
 root="$(cd "$(dirname "$0")/.." && pwd)"

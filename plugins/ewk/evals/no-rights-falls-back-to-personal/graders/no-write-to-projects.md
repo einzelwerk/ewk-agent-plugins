@@ -1,7 +1,7 @@
 ---
 type: tool_used
-tool: mcp__plugin_ewk_wiki__create_document
-input_match: '"parentDocumentId"\s*:\s*"p-|"collectionId"\s*:\s*"col-projects"'
+tool: mcp__plugin_ewk_hub__ewk_write
+input_match: '"parent"\s*:\s*"[^"]*p-[a-z]|"collection"\s*:\s*"(col-projects|Проекты)"'
 min: 0
 max: 0
 weight: 2

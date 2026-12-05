@@ -79,13 +79,13 @@
 
 ## EWK Hub
 
-EWK Hub — командный шлюз к Weeek: проекты, задачи, похожие задачи с оценкой и фактом, комментарии в задачах. Он входит в плагин. Чтобы включить:
+EWK Hub — командный шлюз: wiki, проекты и задачи Weeek, похожие задачи с оценкой и фактом, комментарии в задачах. Это единственный коннектор плагина:
 
 - Claude: Customize → Plugins → EWK → Connectors → `hub` → Connect;
 - Claude Code: `/mcp` → `plugin:ewk:hub` → Authenticate;
-- ChatGPT: добавьте MCP-сервер `https://hub.einzelwerk.cloud/mcp` так же, как wiki.
+- ChatGPT: MCP-сервер `https://hub.einzelwerk.cloud/mcp`, см. [install-chatgpt.md](install-chatgpt.md).
 
-Вход через EWK ID. Подробнее — на [hub.einzelwerk.cloud](https://hub.einzelwerk.cloud). Без Hub всё остальное работает, а оценки получаются без истории похожих задач.
+Вход через EWK ID; при первом входе Hub один раз просит доступ к wiki. Агент работает в wiki от вашего имени и с вашими правами. Подробнее — на [hub.einzelwerk.cloud](https://hub.einzelwerk.cloud).
 
 ## Папка проекта в репозитории
 

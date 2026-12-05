@@ -11,17 +11,17 @@ claude plugin marketplace add einzelwerk/ewk-agent-plugins
 claude plugin install ewk@einzelwerk
 ```
 
-## 2. Войдите в wiki
+## 2. Войдите в EWK Hub
 
-В сессии Claude Code:
+Плагин подключает один сервер — EWK Hub. Через него агент работает и с wiki, и с задачами Weeek.
+
+В сессии Claude Code (если она была открыта до установки, перезапустите её или выполните `/reload-plugins`):
 
 1. Выполните `/mcp`.
-2. Выберите сервер `wiki` (может отображаться как `plugin:ewk:wiki`) → **Authenticate**.
-3. В браузере войдите через **EWK ID** и разрешите доступ.
+2. Выберите `plugin:ewk:hub` → **Authenticate**.
+3. В браузере войдите через **EWK ID**. При первом входе Hub один раз попросит разрешить доступ к wiki — разрешите.
 
-Так же войдите в `hub` (`plugin:ewk:hub`) — это доступ к задачам Weeek через EWK Hub. Он не обязателен.
-
-<!-- screenshot: images/claude-code-mcp.png (список /mcp с сервером wiki) -->
+<!-- screenshot: images/claude-code-mcp.png (список /mcp с сервером plugin:ewk:hub) -->
 
 ## 3. Укажите папку проекта (необязательно)
 
