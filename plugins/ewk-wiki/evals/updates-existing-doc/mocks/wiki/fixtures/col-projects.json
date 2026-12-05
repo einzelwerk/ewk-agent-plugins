@@ -1,4 +1,1 @@
-[{"id":"p-volna","title":"ВОЛНА","children":[{"id":"p-volna-rep","title":"Отчёты","children":[]},{"id":"p-volna-pm","title":"Ведение проекта","children":[]}]},
- {"id":"p-marm","title":"Пряник","children":[{"id":"p-marm-merch","title":"Мерчендайзинг","children":[]},{"id":"p-marm-box","title":"Боксы","children":[]},{"id":"p-marm-id","title":"ID","children":[]}]},
- {"id":"p-ticketo","title":"Ticketo","children":[{"id":"p-ticketo-pm","title":"Ведение проекта","children":[]},{"id":"p-ticketo-rep","title":"Отчеты","children":[]}]},
- {"id":"p-stroyspan","title":"СтройСпан","children":[]}]
+[{"id": "p-volna", "title": "ВОЛНА", "children": [{"id": "p-volna-rep", "title": "Отчёты", "children": []}]}, {"id": "p-ticketo", "title": "Ticketo", "children": [{"id": "p-ticketo-rep", "title": "Отчеты", "children": [{"id": "d-report", "title": "Отчёт: Backend — август 2026", "children": []}]}, {"id": "d-spec", "title": "ТЗ: перенос и отмена заказа", "children": []}]}, {"id": "p-stroyspan", "title": "СтройСпан", "children": []}]

@@ -3,6 +3,10 @@
     "wiki": {
       "type": "http",
       "url": "https://wiki.einzelwerk.cloud/mcp"
+    },
+    "ewk-hub": {
+      "type": "http",
+      "url": "https://hub.einzelwerk.cloud/mcp"
     }
   }
 }

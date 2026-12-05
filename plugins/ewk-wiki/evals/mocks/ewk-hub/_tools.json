@@ -1,0 +1,69 @@
+{
+ "tools": [
+  {
+   "name": "bash",
+   "title": "EWK Hub: чтение",
+   "description": "Выполняет bash-скрипт в песочнице EWK Hub (только чтение). Доступна команда `ewk` и обычные утилиты: grep, sed, awk, jq, sort, head, wc. Сети, python и диска нет; файлы живут в памяти до конца вызова.\n\nСначала команды, потом фильтры: `ewk tasks similar СДЭК --json | jq '.[] | {title, estimateMin, loggedMin}'`.\nЗапись (комментарии в Weeek) — только инструментом ewk_write.\n\nEWK Hub — команды. Подробнее: ewk <команда> --help. Любая команда: --json для данных.\n\nЧтение:\n  ewk doc types                  типы документов wiki и куда их класть\n  ewk my tasks                   мои открытые задачи во всех проектах\n  ewk project <project…>         карточка проекта: клиент, связи, команда, задачи\n  ewk project block <project…>   текст блока EWK Hub для описания проекта в Weeek\n  ewk projects                   проекты Weeek\n  ewk sync status                когда Hub последний раз синхронизировал Weeek\n  ewk task <id>                  задача: описание, оценка, факт, комментарии\n  ewk tasks <project…>           задачи проекта\n  ewk tasks similar <text…>      похожие задачи из всех проектов: оценка и фактическое время\n  ewk whoami                     кто я в Hub: роль, сервисы, права\n\nЗапись (через MCP — только инструментом ewk_write):\n  ewk task comment <id> <text…>  оставить комментарий в задаче Weeek",
+   "inputSchema": {
+    "type": "object",
+    "properties": {
+     "script": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 20000,
+      "description": "bash-скрипт, например: ewk tasks similar интеграция сдэк --with-time"
+     }
+    },
+    "required": [
+     "script"
+    ],
+    "$schema": "http://json-schema.org/draft-07/schema#"
+   },
+   "annotations": {
+    "readOnlyHint": true,
+    "openWorldHint": false
+   },
+   "execution": {
+    "taskSupport": "forbidden"
+   }
+  },
+  {
+   "name": "ewk_write",
+   "title": "EWK Hub: запись",
+   "description": "Записывает данные через EWK Hub. Каждое действие попадает в журнал с вашим именем. Команды:\n- task comment: оставить комментарий в задаче Weeek. Аргументы: id, text\nПеред записью покажите пользователю, что именно будет записано, если он об этом не просил явно.",
+   "inputSchema": {
+    "type": "object",
+    "properties": {
+     "command": {
+      "type": "string",
+      "enum": [
+       "task comment"
+      ],
+      "description": "команда записи"
+     },
+     "args": {
+      "type": "object",
+      "propertyNames": {
+       "type": "string"
+      },
+      "additionalProperties": {},
+      "description": "аргументы, например {\"id\": 10002, \"text\": \"…\"}"
+     }
+    },
+    "required": [
+     "command",
+     "args"
+    ],
+    "$schema": "http://json-schema.org/draft-07/schema#"
+   },
+   "annotations": {
+    "readOnlyHint": false,
+    "destructiveHint": false,
+    "openWorldHint": true
+   },
+   "execution": {
+    "taskSupport": "forbidden"
+   }
+  }
+ ]
+}
