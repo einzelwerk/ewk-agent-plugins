@@ -2,6 +2,9 @@
 import { useMemo, useState, type KeyboardEvent, type ReactNode } from "react";
 import { Markdown, useBbNavigate } from "@get-bb/plugin-sdk/app";
 import { Icon } from "@/components/ui/icon";
+import { Skeleton } from "@/components/ui/skeleton";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { Tabs as TabsRoot, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { cn } from "@/lib/utils";
 import { initials, usePeople, type Level } from "./data";
 
@@ -32,11 +35,21 @@ export function Muted({ children, className }: { children: ReactNode; className?
 }
 
 export function Loading({ what }: { what: string }) {
-  return <Muted>Загружаю {what}…</Muted>;
+  return (
+    <div role="status" aria-label={`Загружаю ${what}`} className="space-y-3 p-4">
+      <Skeleton className="h-5 w-1/3" />
+      <Skeleton className="h-4 w-2/3" />
+      <Skeleton className="h-4 w-1/2" />
+    </div>
+  );
 }
 
 export function ErrorBox({ text }: { text: string }) {
-  return <p className="whitespace-pre-wrap p-4 text-sm text-destructive">{text}</p>;
+  return (
+    <p role="alert" className="whitespace-pre-wrap p-4 text-sm text-destructive">
+      {text}
+    </p>
+  );
 }
 
 export function Pill({ children, className }: { children: ReactNode; className?: string }) {
@@ -139,7 +152,7 @@ export function PersonChip({ name, className }: { name: string; className?: stri
 /** Строка свойства в боковой панели: подпись слева, значение справа. */
 export function Prop({ label, icon, children }: { label: string; icon?: string; children: ReactNode }) {
   return (
-    <div className="grid grid-cols-[7.5rem_1fr] items-start gap-2 py-1.5 text-sm">
+    <div className="grid grid-cols-[6.5rem_minmax(0,1fr)] items-start gap-2 py-1.5 text-sm">
       <span className="flex items-center gap-1.5 text-muted-foreground">
         {icon ? <Icon name={icon} className="size-3.5" /> : null}
         {label}
@@ -174,6 +187,9 @@ export function SearchField({
         onChange={(e) => onChange(e.target.value)}
         onKeyDown={onKeyDown}
         placeholder={placeholder}
+        aria-label={placeholder?.replace(/…$/, "")}
+        autoComplete="off"
+        spellCheck={false}
         className="h-8 w-full rounded-md border border-input bg-transparent pl-8 pr-8 text-sm outline-none placeholder:text-muted-foreground focus-visible:ring-1 focus-visible:ring-ring"
       />
       {value ? (
@@ -262,31 +278,62 @@ export function RichText({ text }: { text: string }) {
   );
 }
 
-/** Вкладки-переключатель. */
+/** Вкладки-переключатель (bb Tabs: стрелки, роли, фокус — из коробки). */
 export function Tabs<T extends string>({
   value,
   items,
   onChange,
+  label,
 }: {
   value: T;
   items: Array<{ id: T; label: ReactNode }>;
   onChange: (v: T) => void;
+  label?: string;
 }) {
   return (
-    <div className="inline-flex rounded-lg border border-border bg-card p-0.5">
-      {items.map((i) => (
-        <button
-          key={i.id}
-          type="button"
-          onClick={() => onChange(i.id)}
-          className={cn(
-            "rounded-md px-3 py-1 text-sm transition-colors",
-            value === i.id ? "bg-state-active text-foreground" : "text-muted-foreground hover:text-foreground",
-          )}
-        >
-          {i.label}
-        </button>
-      ))}
-    </div>
+    <TabsRoot value={value} onValueChange={(v) => onChange(v as T)}>
+      <TabsList aria-label={label} className="h-8">
+        {items.map((i) => (
+          <TabsTrigger key={i.id} value={i.id} className="h-6 px-2.5 text-[13px]">
+            {i.label}
+          </TabsTrigger>
+        ))}
+      </TabsList>
+    </TabsRoot>
+  );
+}
+
+const NONE = "__none__";
+
+/** Выпадающий список bb (вместо нативного select). Пустое значение — пункт placeholder. */
+export function Picker({
+  value,
+  onChange,
+  options,
+  placeholder,
+  label,
+  className,
+}: {
+  value: string | null;
+  onChange: (v: string | null) => void;
+  options: Array<{ value: string; label: string }>;
+  placeholder: string;
+  label: string;
+  className?: string;
+}) {
+  return (
+    <Select value={value || NONE} onValueChange={(v) => onChange(v === NONE ? null : v)}>
+      <SelectTrigger aria-label={label} className={cn("h-8 w-auto min-w-40 max-w-72 gap-2", className)}>
+        <SelectValue placeholder={placeholder} />
+      </SelectTrigger>
+      <SelectContent>
+        <SelectItem value={NONE}>{placeholder}</SelectItem>
+        {options.map((o) => (
+          <SelectItem key={o.value} value={o.value}>
+            {o.label}
+          </SelectItem>
+        ))}
+      </SelectContent>
+    </Select>
   );
 }

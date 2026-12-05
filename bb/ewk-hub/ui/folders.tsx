@@ -2,7 +2,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { experimental_useRpcQuery as useRpcQuery, useBbNavigate, useRpc, useSdk } from "@get-bb/plugin-sdk/app";
 import { toast } from "sonner";
-import { cn } from "@/lib/utils";
+import { Picker } from "./common";
 import { rpcContract, type ThreadKind } from "../contract";
 import { errText } from "./data";
 
@@ -94,19 +94,14 @@ export function FolderSelect({
   className?: string;
 }) {
   return (
-    <select
-      className={cn("h-8 max-w-72 rounded-md border border-input bg-transparent px-2 text-sm", className)}
-      value={value ?? ""}
-      onChange={(e) => onChange(e.target.value || null)}
-      title="Проект bb (папка репозитория), где запускать агента"
-    >
-      <option value="">Папка для агента…</option>
-      {(projects ?? []).map((p) => (
-        <option key={p.id} value={p.id}>
-          {p.name}
-        </option>
-      ))}
-    </select>
+    <Picker
+      label="Папка для агента"
+      className={className}
+      value={value ?? null}
+      onChange={onChange}
+      placeholder="Папка для агента…"
+      options={(projects ?? []).map((p) => ({ value: p.id, label: p.name }))}
+    />
   );
 }
 

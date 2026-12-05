@@ -1,8 +1,8 @@
 // Канбан задач: колонки и карточки как в Weeek. Клик по карточке открывает задачу.
-import type { ReactNode } from "react";
+import { useState, type ReactNode } from "react";
 import { cn } from "@/lib/utils";
-import { Avatar, Pill } from "./common";
-import { BUDGET, budgetTone, fmtMin, PRIORITY, type Task } from "./data";
+import { Avatar } from "./common";
+import { BUDGET, budgetTone, fmtDate, fmtMin, PRIORITY, type Task } from "./data";
 
 export interface KanbanColumn {
   id: string;
@@ -23,43 +23,77 @@ export function TaskTile({
 }) {
   const overdue = task.dueDate && !task.done && new Date(task.dueDate) < new Date(new Date().toDateString());
   const tone = budgetTone(task.loggedMin, task.estimateMin, task.done);
+  const prio = task.priority != null && task.priority >= 2 ? PRIORITY[task.priority] : undefined;
 
   return (
     <button
       type="button"
       onClick={() => onOpen(task.id)}
       className={cn(
-        "w-full space-y-1.5 rounded-lg border border-border bg-card p-2.5 text-left transition-colors hover:bg-state-hover",
+        "w-full space-y-2 rounded-lg border border-border bg-card px-3 py-2.5 text-left transition-[background-color,transform] duration-150 [content-visibility:auto] hover:bg-state-hover focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring active:scale-[0.99]",
         task.done && "opacity-60",
       )}
     >
-      <div className="flex flex-wrap items-center gap-1">
-        <Pill className="font-mono">#{task.id}</Pill>
-        {overdue ? <Pill className="border-destructive/50 text-destructive">срок {task.dueDate}</Pill> : null}
-        {task.priority != null && task.priority >= 2 && PRIORITY[task.priority] ? (
-          <Pill className={PRIORITY[task.priority]!.className}>{PRIORITY[task.priority]!.label}</Pill>
+      <div className="flex min-w-0 items-center gap-1.5 text-xs text-muted-foreground">
+        <span className="shrink-0 font-mono">#{task.id}</span>
+        {showProject && task.projectName ? (
+          <span className="truncate">
+            · {task.projectName}
+            {task.board ? ` › ${task.board}` : ""}
+          </span>
         ) : null}
       </div>
-      {showProject && task.projectName ? (
-        <div className="truncate text-xs text-muted-foreground">
-          {task.projectName}
-          {task.board ? ` › ${task.board}` : ""}
-        </div>
-      ) : null}
-      <div className={cn("text-sm leading-snug text-foreground", task.done && "line-through")}>{task.title}</div>
-      <div className="flex items-center justify-between gap-2">
+      <div className={cn("line-clamp-3 break-words text-sm font-medium leading-snug text-foreground", task.done && "line-through")}>
+        {task.title}
+      </div>
+      <div className="flex items-center gap-2 text-xs">
         <div className="flex -space-x-1">
           {task.assignees.slice(0, 3).map((a) => (
             <Avatar key={a} name={a} />
           ))}
         </div>
+        {overdue ? <span className="text-destructive">просрочено {fmtDate(task.dueDate)}</span> : null}
+        {prio ? <span className={prio.className}>{prio.label}</span> : null}
         {task.estimateMin || task.loggedMin ? (
-          <span className={cn("text-xs tabular-nums text-muted-foreground", BUDGET[tone].text)} title={BUDGET[tone].label || undefined}>
-            {fmtMin(task.loggedMin)} / {fmtMin(task.estimateMin)}
+          <span className={cn("ml-auto tabular-nums text-muted-foreground", BUDGET[tone].text)} title={BUDGET[tone].label || undefined}>
+            {fmtMin(task.loggedMin)}
+            {task.estimateMin ? <span className="text-muted-foreground"> из {fmtMin(task.estimateMin)}</span> : null}
           </span>
         ) : null}
       </div>
     </button>
+  );
+}
+
+const PAGE = 20;
+
+function Column({ c, onOpen, showProject }: { c: KanbanColumn; onOpen: (id: number) => void; showProject?: boolean }) {
+  const [all, setAll] = useState(false);
+  const shown = all ? c.tasks : c.tasks.slice(0, PAGE);
+
+  return (
+    <div className="flex min-w-64 max-w-96 flex-1 flex-col gap-2">
+      <div className="flex items-baseline justify-between px-1">
+        <span className="text-sm font-medium text-foreground">{c.title}</span>
+        <span className="text-xs tabular-nums text-muted-foreground">{c.note ?? c.tasks.length}</span>
+      </div>
+      <div className="flex max-h-[70vh] min-h-24 flex-col gap-2 overflow-y-auto rounded-lg bg-muted/40 p-1.5">
+        {c.tasks.length ? (
+          shown.map((t) => <TaskTile key={t.id} task={t} onOpen={onOpen} showProject={showProject} />)
+        ) : (
+          <div className="min-h-20 flex-1 rounded-md border border-dashed border-border" aria-label="Нет задач" />
+        )}
+        {c.tasks.length > shown.length ? (
+          <button
+            type="button"
+            onClick={() => setAll(true)}
+            className="rounded-md py-1.5 text-xs text-muted-foreground hover:bg-state-hover hover:text-foreground focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
+          >
+            Ещё {c.tasks.length - shown.length}
+          </button>
+        ) : null}
+      </div>
+    </div>
   );
 }
 
@@ -79,19 +113,7 @@ export function Kanban({
   return (
     <div className="flex gap-3 overflow-x-auto pb-2">
       {columns.map((c) => (
-        <div key={c.id} className="flex w-72 shrink-0 flex-col gap-2">
-          <div className="flex items-baseline justify-between px-1">
-            <span className="text-sm font-medium text-foreground">{c.title}</span>
-            <span className="text-xs text-muted-foreground">{c.note ?? c.tasks.length}</span>
-          </div>
-          <div className="flex max-h-[70vh] flex-col gap-2 overflow-y-auto rounded-lg bg-muted/40 p-1.5">
-            {c.tasks.length ? (
-              c.tasks.map((t) => <TaskTile key={t.id} task={t} onOpen={onOpen} showProject={showProject} />)
-            ) : (
-              <div className="p-3 text-center text-xs text-muted-foreground">пусто</div>
-            )}
-          </div>
-        </div>
+        <Column key={c.id} c={c} onOpen={onOpen} showProject={showProject} />
       ))}
     </div>
   );

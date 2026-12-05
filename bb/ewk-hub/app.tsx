@@ -17,7 +17,7 @@ import { Button } from "@/components/ui/button";
 import { Icon } from "@/components/ui/icon";
 import { cn } from "@/lib/utils";
 import { rpcContract, type ProjectRow } from "./contract";
-import { Avatar, ErrorBox, Ext, Loading, Muted, Pill, SearchField, Section, Tabs } from "./ui/common";
+import { Avatar, ErrorBox, Ext, Loading, Muted, Picker, Pill, SearchField, Section, Tabs } from "./ui/common";
 import {
   errText,
   fmtAgo,
@@ -130,18 +130,13 @@ function MyBoard({ onOpen }: { onOpen: Open }) {
       right={
         <div className="flex flex-wrap items-center gap-2">
           <SearchField className="w-60" value={q} onChange={setQ} placeholder="Название или номер" />
-          <select
-            className="h-8 max-w-64 rounded-md border border-input bg-transparent px-2 text-sm"
-            value={project}
-            onChange={(e) => setProject(e.target.value)}
-          >
-            <option value="">Все проекты · {projects.length}</option>
-            {projects.map((p) => (
-              <option key={p} value={p}>
-                {p}
-              </option>
-            ))}
-          </select>
+          <Picker
+            label="Проект"
+            value={project || null}
+            onChange={(v) => setProject(v ?? "")}
+            placeholder={`Все проекты · ${projects.length}`}
+            options={projects.map((p) => ({ value: p, label: p }))}
+          />
           <Button size="sm" variant="ghost" aria-label="Обновить" onClick={() => (open.reload(), done.reload())}>
             <Icon name="ArrowReloadHorizontal" />
           </Button>
@@ -307,20 +302,20 @@ function ProjectBoard({ id, onOpen }: { id: number; onOpen: Open }) {
     <div className="space-y-3">
       <div className="flex flex-wrap items-center gap-2">
         {list.length > 1 ? (
-          <div className="flex min-w-0 flex-1 gap-1 overflow-x-auto">
-            {list.map((b) => (
-              <button
-                key={b.id}
-                type="button"
-                onClick={() => setBoardId(b.id)}
-                className={cn(
-                  "shrink-0 rounded-md px-2.5 py-1 text-sm transition-colors",
-                  b.id === current?.id ? "bg-state-active text-foreground" : "text-muted-foreground hover:bg-state-hover hover:text-foreground",
-                )}
-              >
-                {b.name} <span className="text-xs text-muted-foreground">{openCount(b)}</span>
-              </button>
-            ))}
+          <div className="min-w-0 flex-1 overflow-x-auto">
+            <Tabs
+              label="Доска"
+              value={String(current?.id ?? "")}
+              onChange={(v) => setBoardId(Number(v))}
+              items={list.map((b) => ({
+                id: String(b.id),
+                label: (
+                  <>
+                    {b.name} <span className="ml-1 text-xs tabular-nums text-muted-foreground">{openCount(b)}</span>
+                  </>
+                ),
+              }))}
+            />
           </div>
         ) : (
           <span className="flex-1 text-sm text-muted-foreground">{current ? `Доска ${current.name}` : ""}</span>
@@ -445,7 +440,7 @@ function ProjectPage({ id, onOpen }: { id: number; onOpen: Open }) {
         items={[
           { id: "board", label: "Доска" },
           { id: "repos", label: `Репозитории ${p.repos.length}` },
-          { id: "doctor", label: `Doctor${doctor.data ? ` ${issues}` : ""}` },
+          { id: "doctor", label: `Проверки${doctor.data ? ` ${issues}` : ""}` },
         ]}
       />
 
@@ -477,7 +472,7 @@ function ProjectPage({ id, onOpen }: { id: number; onOpen: Open }) {
         ) : (
           <Muted className="rounded-lg border border-border">
             Репозитории не связаны. Это не ошибка, если у проекта нет кода. Похожие репозитории doctor предложит связать
-            одной кнопкой (вкладка Doctor).
+            одной кнопкой (вкладка «Проверки»).
           </Muted>
         )
       ) : null}
@@ -502,7 +497,7 @@ function DoctorPage() {
   const doctor = useEwk<DoctorData>(["doctor", "--top", "500"]);
 
   return (
-    <Section title={doctor.data ? `Doctor: активных проектов ${doctor.data.projects}` : "Doctor"} bare>
+    <Section title={doctor.data ? `Проверки · ${doctor.data.projects} активных проектов` : "Проверки"} bare>
       <DoctorList
         data={doctor.data}
         loading={doctor.loading}
@@ -540,7 +535,7 @@ function EwkPage({ subPath }: PluginNavPanelProps) {
   }, []);
 
   return (
-    <div className="h-full min-h-0 flex-1 overflow-y-auto">
+    <div className="h-full min-h-0 flex-1 overflow-y-auto [&_a:focus-visible]:outline-none [&_a:focus-visible]:ring-1 [&_a:focus-visible]:ring-ring [&_button:focus-visible]:outline-none [&_button:focus-visible]:ring-1 [&_button:focus-visible]:ring-ring">
       <div className="mx-auto w-full max-w-[100rem] space-y-5 p-4 md:p-6">
         <Gate>
           <div className="flex flex-wrap items-center gap-3">
@@ -550,7 +545,7 @@ function EwkPage({ subPath }: PluginNavPanelProps) {
               items={[
                 { id: "my", label: "Мои задачи" },
                 { id: "projects", label: "Проекты" },
-                { id: "doctor", label: "Doctor" },
+                { id: "doctor", label: "Проверки" },
               ]}
             />
             <button

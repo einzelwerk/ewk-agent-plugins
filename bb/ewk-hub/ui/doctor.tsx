@@ -6,6 +6,7 @@ import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
 import { Icon } from "@/components/ui/icon";
+import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { cn } from "@/lib/utils";
 import { rpcContract } from "../contract";
 import { ErrorBox, LEVEL, Loading, Muted } from "./common";
@@ -62,7 +63,7 @@ function ManualFix({ action }: { action: Extract<FixAction, { kind: "manual" }> 
     <div className="space-y-5">
       <div className="space-y-1">
         <DialogTitle>{action.title}</DialogTitle>
-        <DialogDescription>Hub не может поменять это сам — нужно пару действий вручную.</DialogDescription>
+        <DialogDescription>Это делается вручную — пара шагов.</DialogDescription>
       </div>
       <Steps steps={action.steps} />
       {action.input ? (
@@ -180,6 +181,7 @@ function FixBody({ action, item, onDone }: { action: FixAction; item: DoctorItem
             репозитории он покажет план, как обычно.
           </DialogDescription>
           <textarea
+            aria-label="Задание агенту"
             value={prompt}
             onChange={(e) => setPrompt(e.target.value)}
             rows={8}
@@ -360,23 +362,22 @@ export function DoctorList({
   return (
     <div className="space-y-3">
       <div className="flex flex-wrap items-center gap-2">
-        <div className="inline-flex rounded-lg border border-border bg-card p-0.5">
+        <ToggleGroup
+          type="single"
+          size="sm"
+          value={level}
+          onValueChange={(v) => v && setLevel(v as typeof level)}
+          aria-label="Важность"
+          className="rounded-lg border border-border p-0.5"
+        >
           {filters.map((f) => (
-            <button
-              key={f.id}
-              type="button"
-              onClick={() => setLevel(f.id)}
-              className={cn(
-                "inline-flex items-center gap-1.5 rounded-md px-3 py-1 text-sm transition-colors",
-                level === f.id ? "bg-state-active text-foreground" : "text-muted-foreground hover:text-foreground",
-              )}
-            >
-              {f.icon ? <Icon name={f.icon} className={cn("size-3.5", f.iconClass)} /> : null}
+            <ToggleGroupItem key={f.id} value={f.id} className="h-7 gap-1.5 px-2.5 text-[13px]">
+              {f.icon ? <Icon name={f.icon} className={cn("size-3.5", f.iconClass)} aria-hidden /> : null}
               {f.label}
-              <span className="tabular-nums text-xs text-muted-foreground">{f.n}</span>
-            </button>
+              <span className="text-xs tabular-nums text-muted-foreground">{f.n}</span>
+            </ToggleGroupItem>
           ))}
-        </div>
+        </ToggleGroup>
         <div className="flex-1" />
         <Button size="sm" variant="ghost" onClick={reload} disabled={loading} aria-label="Обновить">
           <Icon name="ArrowReloadHorizontal" />

@@ -365,10 +365,10 @@ function Sidebar({ t, onProject, onMove }: { t: TaskCard; onProject: (id: number
       <div className="pb-2">
         <Prop label="Статус">
           {t.done ? (
-            <span className="inline-flex items-center gap-1.5">
+            <span className="inline-flex items-center gap-1.5 whitespace-nowrap">
               <Icon name="CircleCheck" className="size-4 text-emerald-600 dark:text-emerald-400" aria-hidden />
               Выполнена
-              {t.completedAt ? <span className="text-muted-foreground">{fmtDate(t.completedAt)}</span> : null}
+              {t.completedAt ? <span className="text-muted-foreground">· {fmtDate(t.completedAt)}</span> : null}
             </span>
           ) : (
             <span>Открыта</span>
@@ -603,7 +603,7 @@ function TaskBody({ id, onOpen }: { id: number; onOpen: (id: number | null) => v
         </TooltipProvider>
       </header>
 
-      <div className="grid min-h-0 flex-1 md:grid-cols-[minmax(0,1fr)_18rem]">
+      <div className="grid min-h-0 flex-1 md:grid-cols-[minmax(0,1fr)_20rem]">
         <div className="min-h-0 overflow-y-auto">
           <div className="mx-auto max-w-3xl space-y-8 px-8 py-6">
             <div className="space-y-4">
@@ -707,7 +707,7 @@ function TaskBody({ id, onOpen }: { id: number; onOpen: (id: number | null) => v
 export function TaskDialog({ id, onOpen }: { id: number | null; onOpen: (id: number | null) => void }) {
   return (
     <Dialog open={id !== null} onOpenChange={(o) => !o && onOpen(null)}>
-      <DialogContent className="flex h-[90vh] w-[min(84rem,96vw)] max-w-none flex-col gap-0 overflow-hidden p-0">
+      <DialogContent className="flex h-[90vh] w-[min(84rem,96vw)] max-w-none flex-col gap-0 overflow-hidden p-0 [&_a:focus-visible]:outline-none [&_a:focus-visible]:ring-1 [&_a:focus-visible]:ring-ring [&_button:focus-visible]:outline-none [&_button:focus-visible]:ring-1 [&_button:focus-visible]:ring-ring">
         {id !== null ? <TaskBody key={id} id={id} onOpen={onOpen} /> : null}
       </DialogContent>
     </Dialog>
