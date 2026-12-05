@@ -6,14 +6,14 @@ set -euo pipefail
 
 root="$(cd "$(dirname "$0")/.." && pwd)"
 out="${1:-$root/dist}"
-name="ewk-wiki-chatgpt"
+name="ewk-chatgpt"
 stage="$(mktemp -d)"
 trap 'rm -rf "$stage"' EXIT
 
 mkdir -p "$stage/$name" "$out"
 out="$(cd "$out" && pwd)"
 cp "$root/chatgpt/plugin.json" "$stage/$name/plugin.json"
-cp -r "$root/plugins/ewk-wiki/skills" "$stage/$name/skills"
+cp -r "$root/plugins/ewk/skills" "$stage/$name/skills"
 
 rm -f "$out/$name.zip"
 if command -v zip >/dev/null; then

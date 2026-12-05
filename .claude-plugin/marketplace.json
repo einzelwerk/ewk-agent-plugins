@@ -7,9 +7,9 @@
   },
   "plugins": [
     {
-      "name": "ewk-wiki",
-      "source": "./plugins/ewk-wiki",
-      "description": "Документация по проектам в командную wiki (Outline) вместо артефактов и документов чат-сервисов"
+      "name": "ewk",
+      "source": "./plugins/ewk",
+      "description": "Документы по проектам в командной wiki и задачи Weeek через EWK Hub: ТЗ, оценки, отчёты"
     }
   ]
 }

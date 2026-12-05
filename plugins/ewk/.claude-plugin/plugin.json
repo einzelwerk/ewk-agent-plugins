@@ -1,0 +1,19 @@
+{
+  "name": "ewk",
+  "displayName": "EWK",
+  "description": "Плагин Einzelwerk: документы по проектам в командной wiki (Outline) и работа с проектами через EWK Hub — задачи Weeek, оценки по похожим задачам",
+  "author": {
+    "name": "Einzelwerk",
+    "url": "https://github.com/einzelwerk"
+  },
+  "homepage": "https://github.com/einzelwerk/ewk-agent-plugins",
+  "repository": "https://github.com/einzelwerk/ewk-agent-plugins",
+  "keywords": [
+    "outline",
+    "wiki",
+    "docs",
+    "mcp",
+    "weeek",
+    "estimates"
+  ]
+}

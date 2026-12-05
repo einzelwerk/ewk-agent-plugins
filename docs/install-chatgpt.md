@@ -17,9 +17,15 @@
 <!-- screenshot: images/chatgpt-add-mcp.png (меню «Добавить» с пунктом «Добавить пользовательский сервер MCP») -->
 <!-- screenshot: images/chatgpt-mcp-form.png (заполненная форма) -->
 
+Так же подключите **EWK Hub** — доступ к задачам Weeek и оценкам по истории. Это не обязательно:
+
+- название: `EWK Hub`;
+- адрес: `https://hub.einzelwerk.cloud/mcp`;
+- авторизация: **OAuth**, вход через EWK ID.
+
 ## 2. Загрузите правила для агента
 
-1. Скачайте архив: [ewk-wiki-chatgpt.zip](https://github.com/einzelwerk/ewk-agent-plugins/releases/download/chatgpt/ewk-wiki-chatgpt.zip).
+1. Скачайте архив: [ewk-chatgpt.zip](https://github.com/einzelwerk/ewk-agent-plugins/releases/download/chatgpt/ewk-chatgpt.zip).
 2. **Plugins** → **Добавить** → **Загрузить архив плагина** → выберите скачанный файл → установите.
 
 <!-- screenshot: images/chatgpt-upload-archive.png -->

@@ -2,13 +2,13 @@
 
 ## Если плагин уже стоит в claude.ai
 
-Плагины из аккаунта claude.ai сами появляются в Claude Code, если вы вошли в Claude Code тем же аккаунтом (`/login`; нужна версия 2.1.273 или новее). Проверьте командой `/plugin`: в списке должен быть **ewk-wiki**. Если он есть, переходите к шагу 2.
+Плагины из аккаунта claude.ai сами появляются в Claude Code, если вы вошли в Claude Code тем же аккаунтом (`/login`; нужна версия 2.1.273 или новее). Проверьте командой `/plugin`: в списке должен быть **ewk**. Если он есть, переходите к шагу 2.
 
 ## 1. Установите плагин
 
 ```bash
 claude plugin marketplace add einzelwerk/ewk-agent-plugins
-claude plugin install ewk-wiki@einzelwerk
+claude plugin install ewk@einzelwerk
 ```
 
 ## 2. Войдите в wiki
@@ -16,10 +16,10 @@ claude plugin install ewk-wiki@einzelwerk
 В сессии Claude Code:
 
 1. Выполните `/mcp`.
-2. Выберите сервер `wiki` (может отображаться как `plugin:ewk-wiki:wiki`) → **Authenticate**.
+2. Выберите сервер `wiki` (может отображаться как `plugin:ewk:wiki`) → **Authenticate**.
 3. В браузере войдите через **EWK ID** и разрешите доступ.
 
-Так же войдите в `ewk-hub` (`plugin:ewk-wiki:ewk-hub`) — это доступ к задачам Weeek через EWK Hub. Он не обязателен.
+Так же войдите в `hub` (`plugin:ewk:hub`) — это доступ к задачам Weeek через EWK Hub. Он не обязателен.
 
 <!-- screenshot: images/claude-code-mcp.png (список /mcp с сервером wiki) -->
 
