@@ -8,7 +8,7 @@
 2. Проверьте манифесты:
    ```bash
    claude plugin validate .
-   claude plugin validate plugins/ewk-wiki
+   claude plugin validate plugins/ewk
    ```
 3. Прогоните тесты поведения (ниже).
 4. Откройте pull request. В описании напишите, что изменилось в поведении агента, и приложите таблицу результатов тестов.
@@ -19,15 +19,15 @@
 
 ## Тесты
 
-Тесты лежат в `plugins/ewk-wiki/evals/`. Каждая папка — один сценарий:
+Тесты лежат в `plugins/ewk/evals/`. Каждая папка — один сценарий:
 - `prompt.md` — запрос пользователя;
 - `graders/` — проверки: какой инструмент вызван, с какими параметрами, что в ответе;
 - `mocks/` — ответы wiki и EWK Hub для этого сценария.
 
-Настоящие wiki и Hub в тестах не трогаются: на месте инструментов MCP стоят заглушки из `evals/mocks/wiki/` и `evals/mocks/ewk-hub/`. Общая заглушка Hub отвечает «данных нет», сценарий может положить свою в `<сценарий>/mocks/ewk-hub/`.
+Настоящие wiki и Hub в тестах не трогаются: на месте инструментов MCP стоят заглушки из `evals/mocks/wiki/` и `evals/mocks/hub/`. Общая заглушка Hub отвечает «данных нет», сценарий может положить свою в `<сценарий>/mocks/hub/`.
 
 ```bash
-cd plugins/ewk-wiki
+cd plugins/ewk
 # полный прогон: 3 запуска на сценарий, с плагином и без
 claude plugin eval . --trust-plugin --no-publish --scaffold --allow-tools Edit Bash
 # быстро, по одному запуску, только с плагином
@@ -72,7 +72,7 @@ claude plugin eval . --case spec-into-existing-folder --runs 3 --ablation none -
 
 ## Новый скилл
 
-1. Создайте `plugins/ewk-wiki/skills/<имя>/SKILL.md`. Имя — латиницей через дефис, совпадает с названием папки.
+1. Создайте `plugins/ewk/skills/<имя>/SKILL.md`. Имя — латиницей через дефис, совпадает с названием папки.
 2. Добавьте сценарии в `evals/`: когда скилл должен сработать, когда не должен, и сложный случай.
 3. Архив для ChatGPT подхватит новый скилл автоматически.
 
@@ -82,4 +82,4 @@ claude plugin eval . --case spec-into-existing-folder --runs 3 --ablation none -
 
 ## Заглушки wiki и Hub
 
-`evals/mocks/wiki/_tools.json` и `evals/mocks/ewk-hub/_tools.json` — описания инструментов настоящих MCP-серверов, снятые запросом `tools/list`. Если Outline или Hub обновились и инструменты изменились, обновите файлы и прогоните тесты.
+`evals/mocks/wiki/_tools.json` и `evals/mocks/hub/_tools.json` — описания инструментов настоящих MCP-серверов, снятые запросом `tools/list`. Если Outline или Hub обновились и инструменты изменились, обновите файлы и прогоните тесты.

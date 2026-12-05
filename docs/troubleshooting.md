@@ -5,7 +5,7 @@
 Вы не вошли в wiki, или вход истёк.
 
 - **Claude Code:** `/mcp` → `wiki` → **Authenticate**.
-- **claude.ai / Desktop:** Customize → Plugins → EWK Wiki → Connectors → **Connect**.
+- **claude.ai / Desktop:** Customize → Plugins → EWK → Connectors → **Connect**.
 - **ChatGPT:** Plugins → EWK Wiki → подключить заново.
 
 ## При входе ошибка «The OAuth client could not be loaded from its metadata document»

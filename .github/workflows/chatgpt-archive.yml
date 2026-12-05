@@ -4,7 +4,7 @@ on:
   push:
     branches: [main]
     paths:
-      - "plugins/ewk-wiki/skills/**"
+      - "plugins/ewk/skills/**"
       - "chatgpt/**"
       - "scripts/build-chatgpt.sh"
       - ".github/workflows/chatgpt-archive.yml"
@@ -31,4 +31,4 @@ jobs:
               --notes "Архив плагина со скиллами для ChatGPT. Обновляется автоматически при изменении скиллов." \
               --latest=false
           fi
-          gh release upload chatgpt dist/ewk-wiki-chatgpt.zip --clobber
+          gh release upload chatgpt dist/ewk-chatgpt.zip --clobber
