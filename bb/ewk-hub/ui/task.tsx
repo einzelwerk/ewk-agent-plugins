@@ -263,7 +263,8 @@ function TimeSection({
     else merged.set(k, { ...e, count: 1 });
   }
 
-  for (const e of [...merged.values()].sort((a, b) => b.date.localeCompare(a.date) || b.minutes - a.minutes)) {
+  // Внутри дня — в порядке Weeek (как записи созданы), чтобы списки совпадали.
+  for (const e of [...merged.values()].sort((a, b) => b.date.localeCompare(a.date))) {
     days.set(e.date, [...(days.get(e.date) ?? []), e]);
   }
   const dayList = [...days];
