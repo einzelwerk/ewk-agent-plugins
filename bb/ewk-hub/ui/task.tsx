@@ -612,7 +612,7 @@ function TaskBody({ id, onOpen }: { id: number; onOpen: (id: number | null) => v
             label="Скопировать ссылку на задачу"
           />
         </nav>
-        <TimerButton taskId={t.id} title={t.title} done={t.done} onStop={(minutes) => setLog({ minutes, fromTimer: true })} onLog={() => setLog({})} />
+        <TimerButton taskId={t.id} title={t.title} done={t.done} weeek={t.timer} onStop={(minutes) => setLog({ minutes, fromTimer: true })} onLog={() => setLog({})} />
         <AgentMenu onPick={setAgent} />
         <Button size="sm" variant={t.done ? "ghost" : "default"} disabled={!t.projectId} onClick={() => setMove("close")}>
           <Icon name={t.done ? "ArrowReloadHorizontal" : "Check"} /> {t.done ? "Открыть снова" : "Завершить"}

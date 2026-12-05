@@ -82,22 +82,26 @@ export function TimerButton({
   taskId,
   title,
   done,
+  weeek,
   onStop,
   onLog,
 }: {
   taskId: number;
   title: string;
   done: boolean;
+  /** Таймер, запущенный в самом Weeek (из карточки задачи). */
+  weeek?: { person: string | null; startedAt: string } | null;
   onStop: (minutes: number) => void;
   onLog: () => void;
 }) {
   const rpc = useRpc<typeof rpcContract>();
   const timer = useTimer();
+  const weeekStart = weeek?.startedAt ? Date.parse(weeek.startedAt) : NaN;
   const [starting, setStarting] = useState<number | null>(null);
   const mine = timer?.taskId === taskId || starting !== null;
   const startedAt = timer?.taskId === taskId ? timer.startedAt : starting;
 
-  useTick(mine);
+  useTick(mine || !Number.isNaN(weeekStart));
   useEffect(() => {
     if (timer?.taskId === taskId) setStarting(null);
   }, [timer, taskId]);
@@ -109,6 +113,24 @@ export function TimerButton({
   );
 
   if (done) return log;
+
+  // Таймер идёт в Weeek: остановить его отсюда нельзя (API Weeek запускает и останавливает таймер только
+  // от владельца токена), поэтому показываем и не даём запустить второй — иначе время посчитается дважды.
+  if (!mine && !Number.isNaN(weeekStart)) {
+    return (
+      <div className="inline-flex" role="group" aria-label="Время">
+        <span
+          className="inline-flex h-8 items-center gap-2 rounded-l-md border border-sky-500/50 px-3 font-mono text-xs tabular-nums text-sky-600 dark:text-sky-400"
+          title="Таймер запущен в Weeek — остановите его там, время спишется в Weeek само"
+        >
+          <span className="size-2 rounded-full bg-sky-500 motion-safe:animate-pulse" aria-hidden />
+          {clock(Date.now() - weeekStart)}
+          <span className="font-sans">в Weeek{weeek?.person ? ` · ${weeek.person.split(" ")[0]}` : ""}</span>
+        </span>
+        {log}
+      </div>
+    );
+  }
 
   const other = timer && timer.taskId !== taskId ? timer : null;
 
