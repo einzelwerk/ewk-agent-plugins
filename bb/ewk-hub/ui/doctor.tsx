@@ -266,26 +266,31 @@ function CheckBlock({
 
   return (
     <div className="overflow-hidden rounded-lg border border-border bg-card">
-      <button type="button" className="flex w-full items-start gap-3 p-3 text-left hover:bg-state-hover" onClick={() => setOpen(!open)}>
-        <Icon name={lv.icon} className={cn("mt-0.5 size-4 shrink-0", lv.iconClass)} />
-        <div className="min-w-0 flex-1 space-y-0.5">
+      <button
+        type="button"
+        aria-expanded={open}
+        className="flex w-full items-center gap-3 p-3 text-left hover:bg-state-hover"
+        onClick={() => setOpen(!open)}
+      >
+        <Icon name={lv.icon} className={cn("size-4 shrink-0", lv.iconClass)} aria-hidden />
+        <div className="min-w-0 flex-1">
           <div className="flex flex-wrap items-baseline gap-x-2">
             <span className="text-sm font-medium">{check.title}</span>
             <span className="text-xs text-muted-foreground">
               {SERVICE[check.service]} · {check.count}
             </span>
           </div>
-          <p className="text-xs text-muted-foreground">{check.hint}</p>
         </div>
-        <Icon name={open ? "ChevronDown" : "ChevronRight"} className="mt-0.5 size-4 shrink-0 text-muted-foreground" />
+        <Icon name={open ? "ChevronDown" : "ChevronRight"} className="size-4 shrink-0 text-muted-foreground" aria-hidden />
       </button>
+      {open ? <p className="border-t border-border px-3 py-2 pl-10 text-xs text-muted-foreground">{check.hint}</p> : null}
       {open ? (
         <ul className="divide-y divide-border border-t border-border">
           {shown.map((i, n) => {
             const label = i.projectId && onOpenProject && i.project && !i.text.includes(i.project) ? `${i.project}: ${i.text}` : i.text;
 
             return (
-              <li key={n} className="flex min-h-10 items-center gap-3 px-3 py-1.5 pl-10 text-sm">
+              <li key={n} className="group flex min-h-10 items-center gap-3 px-3 py-1.5 pl-10 text-sm hover:bg-state-hover">
                 {i.projectId && onOpenProject ? (
                   <button
                     type="button"
@@ -300,7 +305,7 @@ function CheckBlock({
                     {label}
                   </span>
                 )}
-                <span className="flex shrink-0 flex-wrap justify-end gap-1">
+                <span className="flex shrink-0 flex-wrap justify-end gap-1 md:opacity-0 md:transition-opacity md:group-hover:opacity-100 md:group-focus-within:opacity-100">
                   {(i.actions ?? []).map((a, k) => (
                     <Button key={k} size="sm" variant={k === 0 ? "outline" : "ghost"} onClick={() => onFix(a, i)}>
                       <Icon name={KIND_ICON[a.kind]} /> {a.label}

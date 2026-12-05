@@ -17,6 +17,7 @@ import { Button } from "@/components/ui/button";
 import { Icon } from "@/components/ui/icon";
 import { cn } from "@/lib/utils";
 import { rpcContract, type ProjectRow } from "./contract";
+import { HoverCard, HoverCardContent, HoverCardTrigger } from "@/components/ui/hover-card";
 import { Avatar, ErrorBox, Ext, Loading, Muted, Picker, Pill, SearchField, Section, Tabs } from "./ui/common";
 import {
   errText,
@@ -200,7 +201,7 @@ function ProjectsList() {
                   </span>
                 ),
               },
-              { id: "all", label: "Все, включая неактивные" },
+              { id: "all", label: "Все" },
             ]}
           />
         </div>
@@ -215,40 +216,52 @@ function ProjectsList() {
           {q ? `По «${q}» проектов нет.` : "Проектов нет."}
         </Muted>
       ) : (
-        <div className="grid grid-cols-1 gap-2 md:grid-cols-2 xl:grid-cols-3">
-          {rows.map((p) => (
-            <button
-              key={p.id}
-              type="button"
-              onClick={() => nav.toPluginPanel(PANEL, { subPath: `projects/${p.id}` })}
-              className="space-y-2 rounded-lg border border-border bg-card p-3 text-left transition-colors hover:bg-state-hover"
-            >
-              <div className="flex items-start justify-between gap-2">
-                <div className="min-w-0">
-                  <div className="truncate text-sm font-medium">{p.name}</div>
-                  <div className="truncate text-xs text-muted-foreground">{p.client ?? "клиент не указан"}</div>
-                </div>
-                {p.issues ? (
-                  <Pill className="shrink-0 border-amber-500/50 text-amber-600 dark:text-amber-400">
-                    <Icon name="AlertTriangle" className="size-3" /> {p.issues}
-                  </Pill>
-                ) : null}
-              </div>
-              <div className="flex flex-wrap items-center gap-1.5 text-xs text-muted-foreground">
-                <Pill>
-                  <Icon name="ListTodo" className="size-3" /> {p.openTasks} открыто
-                </Pill>
-                {p.repos.slice(0, 3).map((r) => (
-                  <Pill key={r}>
-                    <Icon name="GitBranch" className="size-3" /> {r}
-                  </Pill>
-                ))}
-                {p.repos.length > 3 ? <Pill>+{p.repos.length - 3}</Pill> : null}
-                {p.inactive ? <Pill>неактивен</Pill> : null}
-                {p.access === "no-ai" ? <Pill>без AI</Pill> : null}
-              </div>
-            </button>
-          ))}
+        <div className="overflow-x-auto rounded-lg border border-border">
+          <table className="w-full text-sm">
+            <thead className="border-b border-border text-left text-xs text-muted-foreground">
+              <tr>
+                <th className="px-3 py-2 font-normal">Проект</th>
+                <th className="px-3 py-2 font-normal">Клиент</th>
+                <th className="px-3 py-2 text-right font-normal">Открыто</th>
+                <th className="px-3 py-2 font-normal">Репозитории</th>
+                <th className="px-3 py-2 text-right font-normal">Проблемы</th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-border">
+              {[...rows]
+                .sort((a, b) => b.openTasks - a.openTasks || a.name.localeCompare(b.name, "ru"))
+                .map((p) => {
+                  const open = () => nav.toPluginPanel(PANEL, { subPath: `projects/${p.id}` });
+
+                  return (
+                    <tr key={p.id} onClick={open} className={cn("cursor-pointer transition-colors hover:bg-state-hover", !p.openTasks && "text-muted-foreground")}>
+                      <td className="max-w-80 px-3 py-2">
+                        <button
+                          type="button"
+                          onClick={(e) => (e.stopPropagation(), open())}
+                          className="truncate text-left font-medium text-foreground hover:underline"
+                        >
+                          {p.name}
+                        </button>
+                        {p.inactive || p.access === "no-ai" ? (
+                          <span className="ml-2 text-xs text-muted-foreground">
+                            {[p.inactive ? "неактивен" : null, p.access === "no-ai" ? "без AI" : null].filter(Boolean).join(" · ")}
+                          </span>
+                        ) : null}
+                      </td>
+                      <td className="max-w-56 truncate px-3 py-2 text-muted-foreground">{p.client ?? "—"}</td>
+                      <td className="px-3 py-2 text-right tabular-nums">{p.openTasks || "—"}</td>
+                      <td className="max-w-64 truncate px-3 py-2 text-muted-foreground" translate="no">
+                        {p.repos.length ? `${p.repos[0]}${p.repos.length > 1 ? ` +${p.repos.length - 1}` : ""}` : "—"}
+                      </td>
+                      <td className="px-3 py-2 text-right tabular-nums">
+                        {p.issues ? <span className="text-amber-600 dark:text-amber-400">{p.issues}</span> : <span className="text-muted-foreground">—</span>}
+                      </td>
+                    </tr>
+                  );
+                })}
+            </tbody>
+          </table>
         </div>
       )}
       {overview.data?.notes.length ? (
@@ -262,11 +275,10 @@ function ProjectsList() {
 
 const openCount = (b: Board) => b.columns.reduce((s, c) => s + c.open, 0);
 
-function ProjectBoard({ id, onOpen }: { id: number; onOpen: Open }) {
+function ProjectBoard({ id, onOpen, boardId, setBoardId }: { id: number; onOpen: Open; boardId: number | null; setBoardId: (b: number) => void }) {
   const boards = useEwk<Board[]>(["weeek", "boards", String(id)]);
   const open = useEwk<Task[]>(["weeek", "tasks", String(id), "--limit", "all"]);
   const done = useEwk<Task[]>(["weeek", "tasks", String(id), "--done", "--since", "14d", "--limit", "200"]);
-  const [boardId, setBoardId] = useState<number | null>(null);
   const [q, setQ] = useState("");
 
   const all = useMemo(() => {
@@ -343,14 +355,19 @@ function Fact({ label, value, sub, warn }: { label: string; value: ReactNode; su
   );
 }
 
-function ProjectPage({ id, onOpen }: { id: number; onOpen: Open }) {
+function ProjectPage({ id, onOpen, view, board }: { id: number; onOpen: Open; view?: string; board?: string }) {
+  const navTo = useBbNavigate();
+  // Вкладка и доска — в адресе: projects/<id>/<вкладка>/<доска>.
+  const tab = view === "repos" || view === "doctor" ? view : "board";
+  const setTab = (v: "board" | "repos" | "doctor") => navTo.toPluginPanel(PANEL, { subPath: `projects/${id}${v === "board" ? "" : `/${v}`}` });
+  const boardId = board && /^\d+$/.test(board) ? Number(board) : null;
+  const setBoardId = (b: number) => navTo.toPluginPanel(PANEL, { subPath: `projects/${id}/board/${b}` });
   const nav = useBbNavigate();
   const card = useEwk<ProjectCard>(["project", String(id)]);
   const doctor = useEwk<DoctorData>(["doctor", String(id)]);
   const p = card.data;
   const repoNames = useMemo(() => (p?.repos ?? []).map((r) => r.name), [p]);
   const { projects, folder, set } = useFolder(id, repoNames, p?.name ?? "");
-  const [tab, setTab] = useState<"board" | "repos" | "doctor">("board");
 
   if (card.loading && !p) return <Loading what="проект" />;
   if (card.error) return <ErrorBox text={card.error} />;
@@ -404,20 +421,33 @@ function ProjectPage({ id, onOpen }: { id: number; onOpen: Open }) {
         <div className="flex flex-wrap items-center gap-x-6 gap-y-2 rounded-lg border border-border bg-card px-4 py-2.5 text-sm">
           <Fact label="Открыто" value={t?.open ?? 0} sub={`закрыто ${t?.done ?? 0}`} />
           <Fact
-            label="Время"
+            label="Потрачено"
             value={fmtMin(t?.logged ?? 0)}
-            sub={ratio ? `оценка ${fmtMin(t!.estimate)}, ×${ratio.toFixed(1)}` : "без оценок"}
-            warn={Boolean(ratio && ratio > 1.2)}
+            sub={ratio ? `из оценки ${fmtMin(t!.estimate)}` : "оценок нет"}
+            warn={Boolean(ratio && ratio > 1.1)}
           />
           <Fact label="Последнее закрытие" value={t?.lastDone ? fmtAgo(t.lastDone) : "—"} />
           <div className="flex items-center gap-2">
-            <span className="text-xs text-muted-foreground">Команда, 90 дней</span>
+            <span className="text-xs text-muted-foreground">Команда за 90 дней</span>
             {p.worked90d.length ? (
-              <span className="flex -space-x-1.5" title={top.map((w) => `${w.person}: ${fmtMin(w.minutes)}`).join("\n")}>
-                {p.worked90d.slice(0, 6).map((w) => (
-                  <Avatar key={w.person} name={w.person} />
-                ))}
-              </span>
+              <HoverCard openDelay={200}>
+                <HoverCardTrigger asChild>
+                  <button type="button" className="flex -space-x-1.5 rounded-full" aria-label={`Команда: ${top.map((w) => w.person).join(", ")}`}>
+                    {p.worked90d.slice(0, 6).map((w) => (
+                      <Avatar key={w.person} name={w.person} />
+                    ))}
+                  </button>
+                </HoverCardTrigger>
+                <HoverCardContent align="start" className="w-64 space-y-1.5 p-3">
+                  {p.worked90d.slice(0, 15).map((w) => (
+                    <div key={w.person} className="flex items-center gap-2 text-sm">
+                      <Avatar name={w.person} size="xs" />
+                      <span className="min-w-0 flex-1 truncate">{w.person}</span>
+                      <span className="tabular-nums text-muted-foreground">{fmtMin(w.minutes)}</span>
+                    </div>
+                  ))}
+                </HoverCardContent>
+              </HoverCard>
             ) : (
               <span>никто</span>
             )}
@@ -444,7 +474,7 @@ function ProjectPage({ id, onOpen }: { id: number; onOpen: Open }) {
         ]}
       />
 
-      {tab === "board" ? <ProjectBoard id={id} onOpen={onOpen} /> : null}
+      {tab === "board" ? <ProjectBoard id={id} onOpen={onOpen} boardId={boardId} setBoardId={setBoardId} /> : null}
 
       {tab === "repos" ? (
         p.repos.length ? (
@@ -513,12 +543,15 @@ function DoctorPage() {
 
 function EwkPage({ subPath }: PluginNavPanelProps) {
   const nav = useBbNavigate();
-  const [section, arg] = subPath.split("/").map(decodeURIComponent);
+  // Адрес: <страница>[/task/<id>] — открытая задача живёт в адресе: ссылкой можно поделиться, «назад» её закрывает.
+  const parts = subPath.split("/").filter(Boolean).map(decodeURIComponent);
+  const ti = parts.indexOf("task");
+  const task = ti >= 0 && /^\d+$/.test(parts[ti + 1] ?? "") ? Number(parts[ti + 1]) : null;
+  const base = ti >= 0 ? parts.slice(0, ti) : parts;
+  const [section, arg] = base;
   const [search, setSearch] = useState(false);
-  const [task, setTask] = useState<number | null>(
-    section === "tasks" && arg && /^\d+$/.test(arg) ? Number(arg) : null,
-  );
   const go = (sub: string) => nav.toPluginPanel(PANEL, { subPath: sub });
+  const setTask = (id: number | null) => go([...base, ...(id === null ? [] : ["task", String(id)])].join("/"));
   const tab = section === "projects" ? "projects" : section === "doctor" ? "doctor" : "my";
 
   useEffect(() => {
@@ -561,7 +594,7 @@ function EwkPage({ subPath }: PluginNavPanelProps) {
           </div>
 
           {tab === "my" ? <MyBoard onOpen={setTask} /> : null}
-          {tab === "projects" && arg && /^\d+$/.test(arg) ? <ProjectPage id={Number(arg)} onOpen={setTask} /> : null}
+          {tab === "projects" && arg && /^\d+$/.test(arg) ? <ProjectPage id={Number(arg)} onOpen={setTask} view={base[2]} board={base[3]} /> : null}
           {tab === "projects" && !arg ? <ProjectsList /> : null}
           {tab === "doctor" ? <DoctorPage /> : null}
 
@@ -604,7 +637,7 @@ function HomeTasks() {
           <button
             type="button"
             className="flex w-full items-center gap-3 px-3 py-1.5 text-left hover:bg-state-hover"
-            onClick={() => nav.toPluginPanel(PANEL, { subPath: `tasks/${t.id}` })}
+            onClick={() => nav.toPluginPanel(PANEL, { subPath: `task/${t.id}` })}
           >
             <span className="font-mono text-xs text-muted-foreground">#{t.id}</span>
             <span className="min-w-0 flex-1 truncate">{t.title}</span>
@@ -636,7 +669,7 @@ function ThreadTask({ threadId }: ExperimentalThreadInfoProps) {
           <button
             type="button"
             className={cn("text-left hover:underline", !t && "text-muted-foreground")}
-            onClick={() => nav.toPluginPanel(PANEL, { subPath: `tasks/${id}` })}
+            onClick={() => nav.toPluginPanel(PANEL, { subPath: `task/${id}` })}
           >
             #{id} {t?.title ?? ""}
           </button>

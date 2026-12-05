@@ -6,7 +6,7 @@ import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/compone
 import { Icon } from "@/components/ui/icon";
 import { cn } from "@/lib/utils";
 import { Command, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList } from "@/components/ui/command";
-import { PANEL, STATUS_DOT, statusOf, useEwk, type SearchData, type WikiHit } from "./data";
+import { PANEL, STATUS_DOT, STATUS_TITLE, statusOf, useEwk, type SearchData, type WikiHit } from "./data";
 
 interface Hit {
   key: string;
@@ -71,7 +71,7 @@ export function SearchPalette({
         group: "Задачи",
         icon: "ListTodo",
         title: `#${t.id} ${t.title}`,
-        sub: t.projectName ?? "без проекта",
+        sub: `${t.done ? "выполнена" : (t.column ?? STATUS_TITLE[statusOf(t.column, false)] ?? "").toLowerCase()} · ${t.projectName ?? "без проекта"}`,
         dot: STATUS_DOT[t.done ? "готово" : t.status] ?? STATUS_DOT[statusOf(t.column, t.done)],
         run: () => (close(), onOpenTask(t.id)),
       });

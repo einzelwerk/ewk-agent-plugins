@@ -461,28 +461,48 @@ function Sidebar({ t, onProject, onMove }: { t: TaskCard; onProject: (id: number
 
 function Comments({ t, reload }: { t: TaskCard; reload: () => void }) {
   const rpc = useRpc<typeof rpcContract>();
-  const [text, setText] = useState("");
-  const [sending, setSending] = useState(false);
-
-  const send = async () => {
-    if (!text.trim() || sending) return;
-    setSending(true);
-
+  // Черновик переживает закрытие окна: по ключу задачи в localStorage.
+  const draftKey = `ewk-hub:draft:${t.id}`;
+  const [text, setTextRaw] = useState(() => {
     try {
-      const r = await rpc.call("ewk.write", {
-        argv: ["weeek", "task", "comment", String(t.id), text.trim()],
-      });
+      return localStorage.getItem(draftKey) ?? "";
+    } catch {
+      return "";
+    }
+  });
+  const [pending, setPending] = useState<string | null>(null);
 
-      if (r.exitCode !== 0) throw new Error(r.stderr || r.stdout);
-      setText("");
-      toast.success("Комментарий добавлен в Weeek");
-      reload();
-    } catch (e) {
-      toast.error(errText(e));
-    } finally {
-      setSending(false);
+  const setText = (v: string) => {
+    setTextRaw(v);
+    try {
+      if (v) localStorage.setItem(draftKey, v);
+      else localStorage.removeItem(draftKey);
+    } catch {
+      /* без черновика */
     }
   };
+
+  // Комментарий появляется в ленте сразу; при ошибке возвращается в поле.
+  const send = async () => {
+    const body = text.trim();
+
+    if (!body || pending) return;
+    setPending(body);
+    setText("");
+
+    try {
+      const r = await rpc.call("ewk.write", { argv: ["weeek", "task", "comment", String(t.id), body] });
+
+      if (r.exitCode !== 0) throw new Error(r.stderr || r.stdout);
+      reload();
+    } catch (e) {
+      setText(body);
+      toast.error(`Комментарий не отправлен: ${errText(e)}`);
+    } finally {
+      setPending(null);
+    }
+  };
+  const sending = pending !== null;
 
   return (
     <Section title="Комментарии" count={t.commentsCount || undefined}>
@@ -501,6 +521,16 @@ function Comments({ t, reload }: { t: TaskCard; reload: () => void }) {
           </div>
         ))}
 
+        {pending ? (
+          <div className="flex gap-3 opacity-60" aria-live="polite">
+            <Avatar name="Вы" size="md" />
+            <div className="min-w-0 flex-1 space-y-1">
+              <div className="text-xs text-muted-foreground">отправляется…</div>
+              <RichText text={pending} />
+            </div>
+          </div>
+        ) : null}
+
         <div className="rounded-lg border border-border bg-card focus-within:ring-1 focus-within:ring-ring">
           <textarea
             value={text}
@@ -518,7 +548,7 @@ function Comments({ t, reload }: { t: TaskCard; reload: () => void }) {
               Ctrl+Enter — отправить
             </span>
             <Button size="sm" disabled={sending || !text.trim()} onClick={() => void send()}>
-              <Icon name="Sent" /> {sending ? "Отправляю…" : "Отправить"}
+              <Icon name="Sent" aria-hidden /> Отправить
             </Button>
           </div>
         </div>
