@@ -2,7 +2,7 @@
 import type { ReactNode } from "react";
 import { cn } from "@/lib/utils";
 import { Avatar, Pill } from "./common";
-import { fmtMin, PRIORITY, type Task } from "./data";
+import { BUDGET, budgetTone, fmtMin, PRIORITY, type Task } from "./data";
 
 export interface KanbanColumn {
   id: string;
@@ -22,7 +22,7 @@ export function TaskTile({
   showProject?: boolean;
 }) {
   const overdue = task.dueDate && !task.done && new Date(task.dueDate) < new Date(new Date().toDateString());
-  const over = task.estimateMin && task.loggedMin > task.estimateMin;
+  const tone = budgetTone(task.loggedMin, task.estimateMin, task.done);
 
   return (
     <button
@@ -54,7 +54,7 @@ export function TaskTile({
           ))}
         </div>
         {task.estimateMin || task.loggedMin ? (
-          <span className={cn("text-xs tabular-nums text-muted-foreground", over && "text-destructive")}>
+          <span className={cn("text-xs tabular-nums text-muted-foreground", BUDGET[tone].text)} title={BUDGET[tone].label || undefined}>
             {fmtMin(task.loggedMin)} / {fmtMin(task.estimateMin)}
           </span>
         ) : null}

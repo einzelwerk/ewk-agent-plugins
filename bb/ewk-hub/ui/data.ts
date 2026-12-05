@@ -338,3 +338,30 @@ export function statusOf(column: string | null, done: boolean): string {
 
   return "к работе";
 }
+
+/**
+ * Факт против оценки, одна шкала на весь плагин (пороги как у RAG-статусов в разработке:
+ * ±10% — в рамках, до +25% — внимание, дальше — красная зона). Цель команды — вписываться
+ * в оценку и оставлять запас, поэтому «≤ 90%» выделен отдельно.
+ * Открытая задача ниже оценки — нейтрально: работа идёт, хвалить рано.
+ */
+export type BudgetTone = "under" | "on" | "warn" | "over" | "neutral";
+
+export function budgetTone(logged: number, estimate: number | null | undefined, done: boolean): BudgetTone {
+  if (!estimate || !logged) return "neutral";
+  const r = logged / estimate;
+
+  if (r > 1.25) return "over";
+  if (r > 1.1) return "warn";
+  if (!done) return r > 1 ? "on" : "neutral";
+
+  return r <= 0.9 ? "under" : "on";
+}
+
+export const BUDGET: Record<BudgetTone, { text: string; label: string }> = {
+  under: { text: "text-emerald-600 dark:text-emerald-400 font-semibold", label: "с запасом" },
+  on: { text: "text-green-600 dark:text-green-400", label: "в оценке" },
+  warn: { text: "text-amber-600 dark:text-amber-400", label: "выше оценки" },
+  over: { text: "text-red-600 dark:text-red-400", label: "сильно выше оценки" },
+  neutral: { text: "", label: "" },
+};

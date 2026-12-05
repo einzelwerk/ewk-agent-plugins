@@ -7,6 +7,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { CopyIconButton, useCopiedFeedback } from "@/components/ui/copy-button";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
+import { Collapsible as FoldRoot, CollapsibleContent as FoldContent, CollapsibleTrigger as FoldTrigger } from "@/components/ui/collapsible";
 import { EmptyState } from "@/components/ui/empty-state";
 import { Icon } from "@/components/ui/icon";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
@@ -17,6 +18,8 @@ import { LogDialog, MoveDialog, TimerButton } from "./actions";
 import { AgentComposer, AgentMenu, type Kind } from "./agent";
 import { Avatar, ErrorBox, Ext, Loading, PersonChip, Pill, Prop, RichText } from "./common";
 import {
+  BUDGET,
+  budgetTone,
   errText,
   fmtAgo,
   fmtDate,
@@ -41,22 +44,86 @@ function StatusDot({ status, className }: { status: string; className?: string }
   return <span className={cn("inline-block size-2 shrink-0 rounded-full", STATUS_DOT[status] ?? "bg-muted-foreground/50", className)} />;
 }
 
-/** Раздел карточки: заголовок обычным регистром, счётчик приглушён, действия справа. */
-function Section({ title, count, right, children }: { title: string; count?: ReactNode; right?: ReactNode; children: ReactNode }) {
+function useStoredFlag(key: string, initial: boolean) {
+  const [v, setV] = useState(() => {
+    try {
+      const x = localStorage.getItem(key);
+
+      return x == null ? initial : x === "1";
+    } catch {
+      return initial;
+    }
+  });
+
+  return [
+    v,
+    (next: boolean) => {
+      setV(next);
+      try {
+        localStorage.setItem(key, next ? "1" : "0");
+      } catch {
+        /* хранилище недоступно — просто не запоминаем */
+      }
+    },
+  ] as const;
+}
+
+/**
+ * Раздел карточки: заголовок обычным регистром, счётчик приглушён, действия справа.
+ * fold — раздел сворачивается (аккордеон), состояние запоминается; свёрнутый показывает summary.
+ */
+function Section({
+  title,
+  count,
+  right,
+  fold,
+  summary,
+  children,
+}: {
+  title: string;
+  count?: ReactNode;
+  right?: ReactNode;
+  fold?: string;
+  summary?: ReactNode;
+  children: ReactNode;
+}) {
+  const [open, setOpen] = useStoredFlag(`ewk-hub:fold:${fold ?? title}`, false);
+
+  if (!fold) {
+    return (
+      <section className="space-y-3">
+        <div className="flex min-h-8 items-center gap-2">
+          <h3 className="text-sm font-semibold">{title}</h3>
+          {count != null ? <span className="text-sm tabular-nums text-muted-foreground">{count}</span> : null}
+          {right ? <div className="ml-auto flex items-center gap-1">{right}</div> : null}
+        </div>
+        {children}
+      </section>
+    );
+  }
+
   return (
-    <section className="space-y-3">
-      <div className="flex min-h-8 items-center gap-2">
-        <h3 className="text-sm font-semibold">{title}</h3>
-        {count != null ? <span className="text-sm tabular-nums text-muted-foreground">{count}</span> : null}
-        {right ? <div className="ml-auto flex items-center gap-1">{right}</div> : null}
-      </div>
-      {children}
-    </section>
+    <FoldRoot open={open} onOpenChange={setOpen} asChild>
+      <section className="space-y-3">
+        <div className="flex min-h-8 items-center gap-2">
+          <FoldTrigger className="-ml-2 flex items-center gap-2 rounded-md px-2 py-1 text-left transition-colors hover:bg-state-hover focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring">
+            <Icon
+              name="ChevronRight"
+              className={cn("size-4 text-muted-foreground transition-transform duration-150", open && "rotate-90")}
+            />
+            <h3 className="text-sm font-semibold">{title}</h3>
+            {count != null ? <span className="text-sm tabular-nums text-muted-foreground">{count}</span> : null}
+          </FoldTrigger>
+          <div className="ml-auto flex items-center gap-1 text-sm">{open ? right : summary}</div>
+        </div>
+        <FoldContent className="space-y-3">{children}</FoldContent>
+      </section>
+    </FoldRoot>
   );
 }
 
 /** Длинное описание свёрнуто, «Показать полностью». */
-function Collapsible({ children }: { children: ReactNode }) {
+function Clamp({ children }: { children: ReactNode }) {
   const ref = useRef<HTMLDivElement>(null);
   const [long, setLong] = useState(false);
   const [open, setOpen] = useState(false);
@@ -82,9 +149,12 @@ function Collapsible({ children }: { children: ReactNode }) {
   );
 }
 
-const timeOf = (logged?: number, est?: number | null) =>
+const timeOf = (logged?: number, est?: number | null, done = false) =>
   logged || est ? (
-    <span className={cn("tabular-nums", est && (logged ?? 0) > est ? "text-destructive" : "text-muted-foreground")}>
+    <span
+      className={cn("tabular-nums text-muted-foreground", BUDGET[budgetTone(logged ?? 0, est, done)].text)}
+      title={BUDGET[budgetTone(logged ?? 0, est, done)].label || undefined}
+    >
       {fmtMin(logged ?? 0)}
       {est ? <span className="text-muted-foreground"> / {fmtMin(est)}</span> : null}
     </span>
@@ -141,7 +211,14 @@ function TimeSection({ t, onOpen }: { t: TaskCard; onOpen: (id: number) => void 
   const overtime = sum(entries.filter((e) => e.overtime));
   const estimate = withSubs ? (t.estimateMin ?? sub.estimateMin) : t.estimateMin;
   const partial = withSubs && !t.estimateMin && (sub.estimated ?? sub.tasks) < sub.tasks;
-  const over = Boolean(estimate && !partial && total > estimate);
+  const tone = partial ? "neutral" : budgetTone(total, estimate, t.done);
+  const diff = estimate ? total - estimate : 0;
+  const verdict =
+    estimate && !partial && total
+      ? diff <= 0
+        ? `${t.done ? "уложились" : "осталось"} ${fmtMin(-diff) === "0" ? "ровно" : fmtMin(-diff)}`
+        : `выше оценки на ${fmtMin(diff)} (+${Math.round((diff / estimate) * 100)}%)`
+      : null;
 
   const days = new Map<string, Array<TimeEntry & { count: number }>>();
 
@@ -163,7 +240,7 @@ function TimeSection({ t, onOpen }: { t: TaskCard; onOpen: (id: number) => void 
   const shownDays = allDays ? dayList : dayList.slice(0, 4);
 
   const facts: Array<[string, ReactNode]> = [
-    ["Всего", <span className={cn(over && "text-destructive")}>{fmtMin(total)}</span>],
+    ["Всего", <span className={BUDGET[tone].text}>{fmtMin(total)}</span>],
     ["Обычное", fmtMin(total - overtime)],
     ["Сверхурочно", <span className={cn(overtime > 0 && "text-amber-600 dark:text-amber-400")}>{fmtMin(overtime)}</span>],
     [
@@ -183,6 +260,17 @@ function TimeSection({ t, onOpen }: { t: TaskCard; onOpen: (id: number) => void 
   return (
     <Section
       title="Время"
+      fold="time"
+      summary={
+        total ? (
+          <span className="tabular-nums">
+            <span className={cn(BUDGET[tone].text || "text-foreground")}>{fmtMin(total)}</span>
+            {estimate ? <span className="text-muted-foreground"> из {fmtMin(estimate)}</span> : null}
+          </span>
+        ) : (
+          <span className="text-muted-foreground">не списывали</span>
+        )
+      }
       right={
         sub ? (
           <ToggleGroup
@@ -210,7 +298,13 @@ function TimeSection({ t, onOpen }: { t: TaskCard; onOpen: (id: number) => void 
           </div>
         ))}
       </dl>
-      {over && estimate ? <p className="text-xs text-destructive">Факт больше оценки на {fmtMin(total - estimate)}.</p> : null}
+      {verdict ? (
+        <p className="text-xs text-muted-foreground">
+          {BUDGET[tone].label ? <span className={cn(BUDGET[tone].text, "font-medium")}>{BUDGET[tone].label}</span> : null}
+          {BUDGET[tone].label ? " · " : ""}
+          {verdict}
+        </p>
+      ) : null}
 
       {dayList.length ? (
         <div className="space-y-3 pt-1">
@@ -520,9 +614,9 @@ function TaskBody({ id, onOpen }: { id: number; onOpen: (id: number | null) => v
                 />
               ) : null}
               {t.description.trim() ? (
-                <Collapsible>
+                <Clamp>
                   <RichText text={t.description.replace(FILE_URL, "(вложение)")} />
-                </Collapsible>
+                </Clamp>
               ) : (
                 <p className="text-sm text-muted-foreground">Без описания.</p>
               )}
@@ -542,10 +636,12 @@ function TaskBody({ id, onOpen }: { id: number; onOpen: (id: number | null) => v
             {t.subTasks.length ? (
               <Section
                 title="Подзадачи"
+                fold="subtasks"
                 count={`${t.subTasks.filter((s) => s.done).length}/${t.subTasks.length}`}
-                right={subLogged ? <span className="text-xs tabular-nums text-muted-foreground">{fmtMin(subLogged)}</span> : null}
+                summary={subLogged ? <span className="tabular-nums text-muted-foreground">{fmtMin(subLogged)}</span> : null}
+                right={subLogged ? <span className="tabular-nums text-muted-foreground">{fmtMin(subLogged)}</span> : null}
               >
-                <TaskList items={t.subTasks} onOpen={onOpen} note={(s) => timeOf(s.loggedMin, s.estimateMin)} />
+                <TaskList items={t.subTasks} onOpen={onOpen} note={(s) => timeOf(s.loggedMin, s.estimateMin, s.done)} />
               </Section>
             ) : null}
 
