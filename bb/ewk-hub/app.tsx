@@ -303,24 +303,29 @@ function ProjectBoard({ id, onOpen }: { id: number; onOpen: Open }) {
   if (noBoard.length) columns.push({ id: "none", title: "Без доски", tasks: noBoard });
 
   return (
-    <Section
-      title="Задачи"
-      bare
-      right={
-        <div className="flex flex-wrap items-center gap-2">
-          {list.length > 1 ? (
-            <Tabs
-              value={String(current?.id ?? "")}
-              onChange={(v) => setBoardId(Number(v))}
-              items={list.map((b) => ({ id: String(b.id), label: `${b.name} ${openCount(b)}` }))}
-            />
-          ) : current ? (
-            <span className="text-xs text-muted-foreground">Доска: {current.name}</span>
-          ) : null}
-          <SearchField className="w-60" value={q} onChange={setQ} placeholder="Задача, номер или человек" />
-        </div>
-      }
-    >
+    <div className="space-y-3">
+      <div className="flex flex-wrap items-center gap-2">
+        {list.length > 1 ? (
+          <div className="flex min-w-0 flex-1 gap-1 overflow-x-auto">
+            {list.map((b) => (
+              <button
+                key={b.id}
+                type="button"
+                onClick={() => setBoardId(b.id)}
+                className={cn(
+                  "shrink-0 rounded-md px-2.5 py-1 text-sm transition-colors",
+                  b.id === current?.id ? "bg-state-active text-foreground" : "text-muted-foreground hover:bg-state-hover hover:text-foreground",
+                )}
+              >
+                {b.name} <span className="text-xs text-muted-foreground">{openCount(b)}</span>
+              </button>
+            ))}
+          </div>
+        ) : (
+          <span className="flex-1 text-sm text-muted-foreground">{current ? `Доска ${current.name}` : ""}</span>
+        )}
+        <SearchField className="w-64" value={q} onChange={setQ} placeholder="Задача, номер или человек" />
+      </div>
       {open.loading && !open.data ? (
         <Loading what="задачи" />
       ) : open.error ? (
@@ -328,7 +333,7 @@ function ProjectBoard({ id, onOpen }: { id: number; onOpen: Open }) {
       ) : (
         <Kanban columns={columns} onOpen={onOpen} empty={<Muted>Открытых задач нет.</Muted>} />
       )}
-    </Section>
+    </div>
   );
 }
 
