@@ -118,3 +118,5 @@ _Первый абзац: проект, компонент и период от�
 ```
 
 Weeek: в проектах Weeek нет ссылок `Wiki:` на папки, задач и проектов для этого сценария нет (`ewk weeek task …`, `ewk project …` отвечают «не найдено»), если ниже не сказано иное.
+
+GitHub: репозитории `ticketo-backend` и `ticketo-frontend` (проект Weeek «Ticketo», ветки `main`, `dev`, `.ewk.yml` есть), `pryanik-merch-backend` (не связан с проектом, `.ewk.yml` нет). `ewk github repos` — таблица: репозиторий, проект, ветка, push, .ewk.yml, PR. `ewk doctor` — отклонения по группам (Weeek, Wiki, GitHub), ничего не меняет.

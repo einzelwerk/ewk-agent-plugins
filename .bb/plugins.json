@@ -1,0 +1,10 @@
+{
+  "schemaVersion": 1,
+  "name": "einzelwerk",
+  "plugins": [
+    {
+      "name": "ewk-hub",
+      "source": "./bb/ewk-hub"
+    }
+  ]
+}

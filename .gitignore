@@ -1,2 +1,4 @@
 dist/
 plugins/*/evals/results/
+# bb ставит плагин из git без сборки — dist/ коммитим
+!bb/*/dist/

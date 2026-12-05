@@ -1,8 +1,8 @@
 # EWK Agent Plugins
 
-Плагины Einzelwerk для AI-агентов: Claude (claude.ai, Desktop, Claude Code) и ChatGPT.
+Плагины Einzelwerk для AI-агентов: Claude (claude.ai, Desktop, Claude Code), ChatGPT и bb.
 
-Сейчас здесь один плагин, **EWK**. С ним агент сохраняет документы по проектам (ТЗ, оценки, планы, отчёты, аналитику) в командную wiki [wiki.einzelwerk.cloud](https://wiki.einzelwerk.cloud), а не в Claude Artifacts, ChatGPT Canvas и подобные сервисы. Всё идёт через один коннектор — EWK Hub: через него агент работает с wiki, видит задачи Weeek и оценивает работу по истории похожих задач.
+Главный плагин — **EWK**. С ним агент сохраняет документы по проектам (ТЗ, оценки, планы, отчёты, аналитику) в командную wiki [wiki.einzelwerk.cloud](https://wiki.einzelwerk.cloud), а не в Claude Artifacts, ChatGPT Canvas и подобные сервисы. Всё идёт через один коннектор — EWK Hub: через него агент работает с wiki, видит задачи Weeek и оценивает работу по истории похожих задач.
 
 ## Быстрый старт
 
@@ -12,6 +12,7 @@
 |---|---|---|
 | claude.ai, Claude Desktop | Customize → Plugins → Add marketplace → `einzelwerk/ewk-agent-plugins` → установить **EWK** → Connect | [docs/install-claude.md](docs/install-claude.md) |
 | Claude Code | `claude plugin marketplace add einzelwerk/ewk-agent-plugins` и `claude plugin install ewk@einzelwerk`, затем `/mcp` → `plugin:ewk:hub` → войти | [docs/install-claude-code.md](docs/install-claude-code.md) |
+| bb | `bb plugin install git:https://github.com/einzelwerk/ewk-agent-plugins.git@main --plugin ewk-hub`, затем раздел **EWK** → «Подключить» | [bb/ewk-hub/README.md](bb/ewk-hub/README.md) |
 | ChatGPT (веб) | Добавить MCP-сервер `https://hub.einzelwerk.cloud/mcp` и загрузить [архив плагина](https://github.com/einzelwerk/ewk-agent-plugins/releases/download/chatgpt/ewk-chatgpt.zip) | [docs/install-chatgpt.md](docs/install-chatgpt.md) |
 
 Проверка: попросите агента «Оформи ТЗ на …» и укажите проект. В ответе будет ссылка на документ в wiki. Что ещё умеет агент — в [docs/usage.md](docs/usage.md).
@@ -36,6 +37,8 @@ plugins/ewk/                 плагин EWK
   skills/estimating/SKILL.md      оценка в часах по похожим задачам
   skills/monthly-report/SKILL.md  отчёт за период по коммитам и PR
   evals/                          тесты поведения агента
+bb/ewk-hub/                       плагин для bb: проекты, задачи, doctor, запуск агента по задаче
+.bb/plugins.json                  список плагинов для bb plugin install
 chatgpt/plugin.json               манифест архива для ChatGPT
 scripts/build-chatgpt.sh          сборка архива для ChatGPT
 scripts/gen-eval-mocks.py         сборка заглушек Hub для тестов из scripts/eval-world/
