@@ -26,6 +26,7 @@ import {
   type Board,
   type ProjectCard,
   type TaskCard,
+  type TimeEntry,
 } from "./data";
 
 const FILE_URL = /https:\/\/api\.weeek\.net\/ws\/\d+\/files\/[^\s)]+/g;
@@ -163,14 +164,19 @@ function Sidebar({
   );
 }
 
-/** Время как в Weeek: итог, обычное и сверхурочное отдельно, записи по дням. */
-function TimeBlock({ t, onLog }: { t: TaskCard; onLog: () => void }) {
-  const entries = t.timeEntries ?? [];
-  const regular = entries.filter((e) => !e.overtime).reduce((s, e) => s + e.minutes, 0);
-  const overtime = entries.filter((e) => e.overtime).reduce((s, e) => s + e.minutes, 0);
+/** Время как в Weeek: итог, обычное и сверхурочное отдельно, записи по дням. Плюс подзадачи — Weeek их не суммирует. */
+function TimeBlock({ t, onLog, onOpen }: { t: TaskCard; onLog: () => void; onOpen: (id: number) => void }) {
+  const sub = t.subtaskTime ?? null;
+  const own = t.timeEntries ?? [];
+  const [scope, setScope] = useState<"all" | "own">("all");
+  const entries: TimeEntry[] = (scope === "all" && sub ? [...own, ...sub.entries] : own).sort((a, b) => b.date.localeCompare(a.date));
+  const sum = (xs: TimeEntry[]) => xs.reduce((s, e) => s + e.minutes, 0);
+  const regular = sum(entries.filter((e) => !e.overtime));
+  const overtime = sum(entries.filter((e) => e.overtime));
   const total = regular + overtime;
-  const over = t.estimateMin ? total > t.estimateMin : false;
-  const pct = t.estimateMin ? Math.min(100, Math.round((total / t.estimateMin) * 100)) : 0;
+  const estimate = scope === "all" && sub ? (t.estimateMin ?? sub.estimateMin) : t.estimateMin;
+  const over = estimate ? total > estimate : false;
+  const pct = estimate ? Math.min(100, Math.round((total / estimate) * 100)) : 0;
   const max = Math.max(1, ...entries.map((e) => e.minutes));
   const [all, setAll] = useState(false);
   const shown = all ? entries : entries.slice(0, 8);
@@ -179,16 +185,37 @@ function TimeBlock({ t, onLog }: { t: TaskCard; onLog: () => void }) {
     <Block
       title="Время"
       right={
-        <Button size="sm" variant="ghost" onClick={onLog}>
-          <Icon name="Clock" /> Списать время
-        </Button>
+        <div className="flex items-center gap-2">
+          {sub ? (
+            <div className="flex rounded-md border border-border p-0.5 text-xs">
+              {(
+                [
+                  ["all", `С подзадачами · ${sub.tasks}`],
+                  ["own", "Только эта"],
+                ] as const
+              ).map(([k, label]) => (
+                <button
+                  key={k}
+                  type="button"
+                  onClick={() => setScope(k)}
+                  className={cn("rounded px-2 py-0.5", scope === k ? "bg-state-active text-foreground" : "text-muted-foreground hover:text-foreground")}
+                >
+                  {label}
+                </button>
+              ))}
+            </div>
+          ) : null}
+          <Button size="sm" variant="ghost" onClick={onLog}>
+            <Icon name="Clock" /> Списать время
+          </Button>
+        </div>
       }
     >
       <div className="space-y-3 rounded-lg border border-border p-3">
         <div className="flex flex-wrap items-baseline gap-x-5 gap-y-1 text-sm">
           <span>
             <span className={cn("text-lg font-semibold tabular-nums", over && "text-destructive")}>{fmtMin(total)}</span>
-            <span className="text-muted-foreground"> из {fmtMin(t.estimateMin)}</span>
+            <span className="text-muted-foreground"> из {fmtMin(estimate)}</span>
           </span>
           <span className="text-muted-foreground">
             обычное <span className="tabular-nums text-foreground">{fmtMin(regular)}</span>
@@ -196,9 +223,16 @@ function TimeBlock({ t, onLog }: { t: TaskCard; onLog: () => void }) {
           <span className="text-muted-foreground">
             сверхурочно <span className={cn("tabular-nums", overtime ? "text-amber-600 dark:text-amber-400" : "text-foreground")}>{fmtMin(overtime)}</span>
           </span>
-          {over && t.estimateMin ? <span className="text-xs text-destructive">в {(total / t.estimateMin).toFixed(1)} раза больше оценки</span> : null}
+          {over && estimate ? <span className="text-xs text-destructive">в {(total / estimate).toFixed(1)} раза больше оценки</span> : null}
         </div>
-        {t.estimateMin ? (
+        {sub && scope === "all" ? (
+          <p className="text-xs text-muted-foreground">
+            в задаче {fmtMin(sum(own))} · в подзадачах {fmtMin(sub.loggedMin)}
+            {sub.estimateMin ? ` (оценка подзадач ${fmtMin(sub.estimateMin)})` : ""}
+            {t.estimateMin && sub.estimateMin ? " · за оценку взята оценка самой задачи" : ""}
+          </p>
+        ) : null}
+        {estimate ? (
           <div className="h-1.5 overflow-hidden rounded-full bg-muted">
             <div className={cn("h-full rounded-full", over ? "bg-destructive" : "bg-sky-500")} style={{ width: `${pct}%` }} />
           </div>
@@ -206,11 +240,23 @@ function TimeBlock({ t, onLog }: { t: TaskCard; onLog: () => void }) {
         {entries.length ? (
           <ul className="space-y-1.5">
             {shown.map((e, i) => (
-              <li key={i} className="grid grid-cols-[5.5rem_minmax(0,12rem)_1fr_4.5rem] items-center gap-3 text-sm">
+              <li key={i} className="grid grid-cols-[5.5rem_minmax(0,16rem)_1fr_4.5rem] items-center gap-3 text-sm">
                 <span className="text-xs text-muted-foreground">{fmtDate(e.date)}</span>
-                <span className="flex min-w-0 items-center gap-1.5">
-                  <Avatar name={e.person} size="xs" />
-                  <span className="truncate">{e.person}</span>
+                <span className="min-w-0">
+                  <span className="flex min-w-0 items-center gap-1.5">
+                    <Avatar name={e.person} size="xs" />
+                    <span className="truncate">{e.person}</span>
+                  </span>
+                  {e.taskId ? (
+                    <button
+                      type="button"
+                      onClick={() => onOpen(e.taskId!)}
+                      className="block max-w-full truncate text-left text-xs text-muted-foreground hover:text-foreground hover:underline"
+                      title={e.taskTitle}
+                    >
+                      #{e.taskId} {e.taskTitle}
+                    </button>
+                  ) : null}
                 </span>
                 <span className="h-2 overflow-hidden rounded-full bg-muted">
                   <span
@@ -321,7 +367,10 @@ function TaskBody({ id, onOpen }: { id: number; onOpen: (id: number | null) => v
 
   const links = [
     ...(t.parent ? [{ ...t.parent, rel: "Родитель" }] : []),
-    ...t.subTasks.map((s) => ({ ...s, rel: "Подзадача" })),
+    ...t.subTasks.map((s) => ({
+      ...s,
+      rel: s.loggedMin || s.estimateMin ? `Подзадача · ${fmtMin(s.loggedMin ?? 0)} / ${fmtMin(s.estimateMin ?? null)}` : "Подзадача",
+    })),
     ...t.mentions.map((s) => ({ ...s, rel: "Ссылается на" })),
     ...t.mentionedBy.map((s) => ({ ...s, rel: "Упомянута в" })),
   ];
@@ -407,7 +456,7 @@ function TaskBody({ id, onOpen }: { id: number; onOpen: (id: number | null) => v
             </Block>
           ) : null}
 
-          <TimeBlock t={t} onLog={() => setLog({})} />
+          <TimeBlock t={t} onLog={() => setLog({})} onOpen={onOpen} />
 
           <Comments t={t} reload={card.reload} />
         </div>

@@ -51,17 +51,33 @@ export interface TaskCard {
   updatedAt: string | null;
   completedAt: string | null;
   parent: { id: number; title?: string; status?: string } | null;
-  subTasks: Array<{ id: number; title?: string; status?: string; done?: boolean }>;
+  subTasks: Array<{ id: number; title?: string; status?: string; done?: boolean; loggedMin?: number; estimateMin?: number | null }>;
   mentions: Array<{ id: number; title: string; status: string }>;
   mentionedBy: Array<{ id: number; title: string; status: string }>;
   files: Array<{ ref: string; name: string; size: number | null; where: string; service: string | null }>;
   description: string;
   commentsCount: number;
   comments: Array<{ id: number; author: string; at: string; replyToAuthor: string | null; text: string }>;
-  timeEntries: Array<{ date: string; person: string; minutes: number; overtime: boolean }>;
+  timeEntries: TimeEntry[];
   timer: { person: string | null; startedAt: string } | null;
+  /** Время всего дерева подзадач — Weeek его в родителя не суммирует. */
+  subtaskTime?: {
+    tasks: number;
+    estimateMin: number | null;
+    loggedMin: number;
+    entries: Array<TimeEntry & { taskId: number; taskTitle: string }>;
+  } | null;
   boardId: number | null;
   columnId: number | null;
+}
+
+export interface TimeEntry {
+  date: string;
+  person: string;
+  minutes: number;
+  overtime: boolean;
+  taskId?: number;
+  taskTitle?: string;
 }
 
 export interface Board {
