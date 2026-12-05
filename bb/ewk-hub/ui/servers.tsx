@@ -128,57 +128,43 @@ function Stat({
   );
 }
 
-/** Скрыть для всех: два шага, без модалки. */
-function HideButton({ refName, label }: { refName: string; label: string }) {
+/**
+ * Глазик: скрыть сервер или приложение для всей команды сразу, без подтверждения —
+ * в тосте «Отменить». Вернуть — в списке «Скрытые».
+ */
+export function HideEye({
+  refName,
+  name,
+  className,
+}: {
+  refName: string;
+  name: string;
+  className?: string;
+}) {
   const { write, busy } = useWrite();
-  const [ask, setAsk] = useState(false);
-  const [reason, setReason] = useState("");
-
-  if (!ask) {
-    return (
-      <button
-        type="button"
-        className="mt-2 text-xs text-muted-foreground hover:text-foreground"
-        onClick={() => setAsk(true)}
-      >
-        {label}…
-      </button>
-    );
-  }
 
   return (
-    <div className="mt-2 flex flex-wrap items-center gap-2 text-xs">
-      <span className="text-muted-foreground">
-        Скрыть для всей команды: не будет в списках, проверок и уведомлений.
-      </span>
-      <Input
-        value={reason}
-        onChange={(e) => setReason(e.target.value)}
-        placeholder="почему (необязательно)"
-        className="h-7 w-56 text-xs"
-      />
-      <Button
-        size="sm"
-        variant="outline"
-        disabled={busy}
-        onClick={() =>
-          void write(
-            [
-              "coolify",
-              "hide",
-              refName,
-              ...(reason.trim() ? ["--reason", reason.trim()] : []),
-            ],
-            "Скрыто",
-          )
-        }
-      >
-        Скрыть
-      </Button>
-      <Button size="sm" variant="ghost" onClick={() => setAsk(false)}>
-        Отмена
-      </Button>
-    </div>
+    <button
+      type="button"
+      disabled={busy}
+      title={`Скрыть ${name} для всех: не будет в списках, проверок и уведомлений`}
+      aria-label={`Скрыть ${name}`}
+      onClick={(e) => {
+        e.stopPropagation();
+        void write(
+          ["coolify", "hide", refName],
+          `Скрыто: ${name}`,
+          () =>
+            void write(["coolify", "unhide", refName], `Снова видно: ${name}`),
+        );
+      }}
+      className={cn(
+        "flex size-7 shrink-0 items-center justify-center rounded-md text-muted-foreground opacity-60 transition hover:bg-state-hover hover:text-foreground hover:opacity-100 focus-visible:opacity-100",
+        className,
+      )}
+    >
+      <Icon name="EyeOff" className="size-4" />
+    </button>
   );
 }
 
@@ -226,7 +212,7 @@ function HiddenList({ items }: { items: Hidden[] }) {
                   )
                 }
               >
-                Вернуть
+                <Icon name="Eye" /> Показать
               </Button>
             </div>
           ))}
@@ -384,39 +370,42 @@ function ServerRow({ s }: { s: Server }) {
         bad && "bg-destructive/5",
       )}
     >
-      <button
-        type="button"
-        onClick={() => setOpen((v) => !v)}
-        className="flex w-full items-start gap-3 px-4 py-3 text-left transition-colors hover:bg-state-hover"
-        aria-expanded={open}
-      >
-        <Dot tone={bad ? "bad" : "ok"} className="mt-1.5" />
-        <div className="min-w-0 flex-1 space-y-0.5">
-          <div className="flex flex-wrap items-center gap-2">
-            <span className="text-sm font-medium">{s.name}</span>
-            <Pill>{s.team}</Pill>
-            {s.buildServer ? <Pill>сборка</Pill> : null}
-          </div>
-          <div className="text-xs text-muted-foreground">{facts || "—"}</div>
-          {s.problems.map((p) => (
-            <div key={p} className="text-xs text-destructive">
-              {p}
+      <div className="flex items-start transition-colors hover:bg-state-hover">
+        <button
+          type="button"
+          onClick={() => setOpen((v) => !v)}
+          className="flex min-w-0 flex-1 items-start gap-3 py-3 pl-4 text-left"
+          aria-expanded={open}
+        >
+          <Dot tone={bad ? "bad" : "ok"} className="mt-1.5" />
+          <div className="min-w-0 flex-1 space-y-0.5">
+            <div className="flex flex-wrap items-center gap-2">
+              <span className="text-sm font-medium">{s.name}</span>
+              <Pill>{s.team}</Pill>
+              {s.buildServer ? <Pill>сборка</Pill> : null}
             </div>
-          ))}
-        </div>
-        <div className="shrink-0 text-right text-xs text-muted-foreground">
-          <div className="tabular-nums">
-            работает {s.running} из {s.resources}
+            <div className="text-xs text-muted-foreground">{facts || "—"}</div>
+            {s.problems.map((p) => (
+              <div key={p} className="text-xs text-destructive">
+                {p}
+              </div>
+            ))}
           </div>
-          {s.ssh?.ok ? (
-            <div className="tabular-nums">SSH {s.ssh.ms} мс</div>
-          ) : null}
-        </div>
-        <Icon
-          name={open ? "ChevronDown" : "ChevronRight"}
-          className="mt-0.5 size-4 shrink-0 text-muted-foreground"
-        />
-      </button>
+          <div className="shrink-0 text-right text-xs text-muted-foreground">
+            <div className="tabular-nums">
+              работает {s.running} из {s.resources}
+            </div>
+            {s.ssh?.ok ? (
+              <div className="tabular-nums">SSH {s.ssh.ms} мс</div>
+            ) : null}
+          </div>
+          <Icon
+            name={open ? "ChevronDown" : "ChevronRight"}
+            className="mt-0.5 size-4 shrink-0 text-muted-foreground"
+          />
+        </button>
+        <HideEye refName={s.uuid} name={s.name} className="mx-2 mt-2" />
+      </div>
       {open ? (
         <div className="px-4 pb-3 pl-9">
           {detail.loading && !detail.data ? <Loading what="ресурсы" /> : null}
@@ -424,7 +413,6 @@ function ServerRow({ s }: { s: Server }) {
           {detail.data ? (
             <ResourceList items={detail.data.resources} showServer={false} />
           ) : null}
-          <HideButton refName={s.uuid} label="Скрыть сервер" />
         </div>
       ) : null}
     </div>
@@ -444,7 +432,7 @@ export function ResourceList({
   return (
     <div className="divide-y divide-border">
       {items.map((r) => (
-        <div key={r.uuid} className="flex items-start gap-3 py-2">
+        <div key={r.uuid} className="group flex items-start gap-3 py-2">
           <Dot tone={resourceTone(r)} className="mt-1.5" />
           <div className="min-w-0 flex-1 space-y-0.5">
             <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-sm">
@@ -492,6 +480,11 @@ export function ResourceList({
               </div>
             ))}
           </div>
+          <HideEye
+            refName={r.uuid}
+            name={r.name}
+            className="opacity-0 group-hover:opacity-60"
+          />
         </div>
       ))}
     </div>
