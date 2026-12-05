@@ -2,7 +2,7 @@
 
 Плагины Einzelwerk для AI-агентов: Claude (claude.ai, Desktop, Claude Code) и ChatGPT.
 
-Сейчас здесь один плагин, **EWK Wiki**. С ним агент сохраняет документы по проектам (ТЗ, планы, отчёты, аналитику) в командную wiki [wiki.einzelwerk.cloud](https://wiki.einzelwerk.cloud), а не в Claude Artifacts, ChatGPT Canvas и подобные сервисы.
+Сейчас здесь один плагин, **EWK Wiki**. С ним агент сохраняет документы по проектам (ТЗ, оценки, планы, отчёты, аналитику) в командную wiki [wiki.einzelwerk.cloud](https://wiki.einzelwerk.cloud), а не в Claude Artifacts, ChatGPT Canvas и подобные сервисы. Через EWK Hub агент видит задачи Weeek и оценивает работу по истории похожих задач.
 
 ## Быстрый старт
 
@@ -21,7 +21,7 @@
 - [Как пользоваться](docs/usage.md): примеры запросов и куда попадают документы.
 - [Если что-то не работает](docs/troubleshooting.md).
 - [Как это устроено](docs/how-it-works.md): вход, доступы, что видит агент.
-- Правила для агента: [документы в wiki](plugins/ewk-wiki/skills/project-docs/SKILL.md), [ТЗ](plugins/ewk-wiki/skills/writing-spec/SKILL.md), [отчёт за период](plugins/ewk-wiki/skills/monthly-report/SKILL.md).
+- Правила для агента: [документы в wiki](plugins/ewk-wiki/skills/project-docs/SKILL.md), [ТЗ](plugins/ewk-wiki/skills/writing-spec/SKILL.md), [оценка](plugins/ewk-wiki/skills/estimating/SKILL.md), [отчёт за период](plugins/ewk-wiki/skills/monthly-report/SKILL.md).
 - [Как менять плагин](CONTRIBUTING.md): для тех, кто правит скиллы.
 
 ## Состав репозитория
@@ -30,9 +30,10 @@
 .claude-plugin/marketplace.json   маркетплейс einzelwerk для Claude
 plugins/ewk-wiki/                 плагин EWK Wiki
   .claude-plugin/plugin.json      манифест
-  .mcp.json                       подключение к wiki (MCP)
+  .mcp.json                       подключение к wiki и EWK Hub (MCP)
   skills/project-docs/SKILL.md    куда и как сохранять документы
   skills/writing-spec/SKILL.md    как писать ТЗ
+  skills/estimating/SKILL.md      оценка в часах по похожим задачам
   skills/monthly-report/SKILL.md  отчёт за период по коммитам и PR
   evals/                          тесты поведения агента
 chatgpt/plugin.json               манифест архива для ChatGPT

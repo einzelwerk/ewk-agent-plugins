@@ -19,6 +19,8 @@ claude plugin install ewk-wiki@einzelwerk
 2. Выберите сервер `wiki` (может отображаться как `plugin:ewk-wiki:wiki`) → **Authenticate**.
 3. В браузере войдите через **EWK ID** и разрешите доступ.
 
+Так же войдите в `ewk-hub` (`plugin:ewk-wiki:ewk-hub`) — это доступ к задачам Weeek через EWK Hub. Он не обязателен.
+
 <!-- screenshot: images/claude-code-mcp.png (список /mcp с сервером wiki) -->
 
 ## 3. Укажите папку проекта (необязательно)
