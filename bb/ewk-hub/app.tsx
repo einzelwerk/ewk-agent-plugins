@@ -315,7 +315,7 @@ function ProjectsList() {
 // ── страница проекта ──
 
 /** Проект bb (папка репозитория), где запускать агента. Подсказываем по имени репозитория. */
-function BbProjectPicker({ weeekId, repos }: { weeekId: number; repos: string[] }) {
+function BbProjectPicker({ weeekId, projectName, repos }: { weeekId: number; projectName: string; repos: string[] }) {
   const sdk = useSdk();
   const rpc = useRpc<typeof rpcContract>();
   const link = useRpcQuery({ contract: rpcContract, method: "links.get", input: { weeekProjectId: weeekId } });
@@ -338,11 +338,16 @@ function BbProjectPicker({ weeekId, repos }: { weeekId: number; repos: string[] 
   const guess = useMemo(() => {
     if (!projects) return null;
     const names = repos.map((r) => r.toLowerCase());
+    const base = (path: string) => path.split(/[\\/]/).pop()!.toLowerCase();
+    const byRepo = projects.find((p) => p.paths.some((path) => names.includes(base(path))));
 
-    return (
-      projects.find((p) => p.paths.some((path) => names.includes(path.split(/[\\/]/).pop()!.toLowerCase())))?.id ?? null
-    );
-  }, [projects, repos]);
+    if (byRepo) return byRepo.id;
+    // Репозитории ещё не связаны: папка, чьё имя начинается с первого латинского слова проекта (Ticketo → ticketo-backend).
+    const word = /[a-z0-9]{3,}/.exec(projectName.toLowerCase())?.[0];
+    const byName = word ? projects.filter((p) => p.paths.some((path) => base(path).split(/[-_.]/)[0] === word)) : [];
+
+    return byName.length === 1 ? byName[0]!.id : null;
+  }, [projects, repos, projectName]);
 
   const current = link.data?.bbProjectId ?? null;
 
@@ -484,7 +489,7 @@ function ProjectPage({ id }: { id: number }) {
             {p.worked90d.length ? `За 90 дней: ${p.worked90d.map((w) => `${w.person} ${fmtMin(w.minutes)}`).join(", ")}` : ""}
           </p>
         </div>
-        <BbProjectPicker weeekId={id} repos={p.repos.map((r) => r.name)} />
+        <BbProjectPicker weeekId={id} projectName={p.name} repos={p.repos.map((r) => r.name)} />
       </div>
 
       <Section title={`Репозитории — ${p.repos.length}`}>
