@@ -68,7 +68,7 @@ import {
   useThreadTaskInfo,
   type ThreadActionData,
 } from "./ui/threads";
-import { DEPLOY_TAB, DeployBanner, DeployCardRow, DeployTab } from "./ui/deploy";
+import { DEPLOY_TAB, DeployBanner, DeployCardRow, DeployTab, ThreadDeploySection } from "./ui/deploy";
 
 type Open = (id: number | null) => void;
 
@@ -1079,6 +1079,12 @@ export default definePluginApp((app) => {
     group: SECTION_GROUPS.related,
     order: 0,
     component: ThreadTask,
+  });
+  app.slots.experimental_threadInfoSection({
+    id: "ewk-deploy",
+    group: SECTION_GROUPS.related,
+    order: 1,
+    component: ThreadDeploySection,
   });
   // Задача треда: строка в карточке справа сверху, а где карточки нет — плашка над полем ввода.
   app.slots.experimental_threadContextItem({

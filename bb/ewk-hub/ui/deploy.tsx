@@ -3,11 +3,15 @@
 // отдельности. Данные — «weeek task deploys» из Hub (нужен доступ к Coolify).
 import { useEffect, useState, type ReactNode } from "react";
 import {
+  experimental_InfoList as InfoList,
+  experimental_InfoListRow as InfoListRow,
+  experimental_InfoSection as InfoSection,
   experimental_ThreadContextCardRow as CardRow,
   experimental_useAppPanel as useAppPanel,
   experimental_useRpcQuery as useRpcQuery,
   type ExperimentalThreadContextCardProps,
   type ExperimentalThreadContextSegmentProps,
+  type ExperimentalThreadInfoProps,
   type ExperimentalThreadTabProps,
   type JsonValue,
 } from "@get-bb/plugin-sdk/app";
@@ -624,5 +628,106 @@ export function DeployTab({ threadId, params }: ExperimentalThreadTabProps & { p
         </Muted>
       ))}
     </div>
+  );
+}
+
+// ── вкладка Info: раздел «Деплой» рядом с «Задачей Weeek», как «Commits» ──
+
+const DOT: Record<State, string> = {
+  deployed: "bg-emerald-500",
+  failed: "bg-destructive",
+  queued: "bg-amber-500",
+  building: "bg-sky-500 motion-safe:animate-pulse",
+  cold: "bg-sky-500 motion-safe:animate-pulse",
+  none: "bg-muted-foreground/40",
+  cancelled: "bg-muted-foreground/40",
+};
+
+/** «14:51 · 1 мин», «≈ 14:59», «упал 14:51». */
+function rowTrailing(d: Item, t: Target, now: number) {
+  const st = stateOf(d);
+
+  if (BUSY.includes(st) && d.uuid === t.current?.uuid) {
+    const eta = etaOf(t, now);
+
+    return eta && eta.left > 0 && !t.stalled ? `≈ ${hm(t.eta)}` : `идёт ${dur(now - Date.parse(d.createdAt))}`;
+  }
+
+  if (st === "deployed" && d.finishedAt) return `${dayHm(d.createdAt)} · ${dur(Date.parse(d.finishedAt) - Date.parse(d.createdAt))}`;
+
+  return dayHm(d.createdAt);
+}
+
+export function ThreadDeploySection({ threadId }: ExperimentalThreadInfoProps) {
+  const { id, data } = useThreadDeploys(threadId);
+  const open = useOpenTab(id);
+  const busy = Boolean(data?.targets.some((t) => BUSY.includes(t.state)));
+
+  useTick(busy);
+
+  if (!id || !data?.targets.length) return null;
+  const now = Date.now();
+  const { t } = headline(data.targets);
+
+  // Деплои всех приложений задачи после влития, новые сверху, без повторов (несколько PR — один деплой).
+  const seen = new Set<string>();
+  const rows: Array<{ d: Item; t: Target }> = [];
+
+  for (const x of data.targets) {
+    for (const d of x.history) {
+      if (seen.has(d.uuid) || /cancel/.test(d.status) || d.cold === "retried") continue;
+      seen.add(d.uuid);
+      rows.push({ d, t: x });
+    }
+  }
+
+  rows.sort((a, b) => Date.parse(b.d.createdAt) - Date.parse(a.d.createdAt));
+  const apps = new Set(data.targets.map((x) => x.app.uuid)).size;
+
+  return (
+    <InfoSection
+      label="Деплой"
+      count={rows.length || undefined}
+      trailing={
+        <span className={cn("inline-flex items-center gap-1 text-xs tabular-nums", STATE[t.state].tone)}>
+          <StateIcon state={t.state} />
+          <Short t={t} />
+        </span>
+      }
+    >
+      <button
+        type="button"
+        onClick={open}
+        className="mb-1 block w-full truncate rounded-md text-left text-sm hover:underline focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
+      >
+        {headlineText(t, now)}
+        <span className="text-muted-foreground"> · {env(t)}</span>
+      </button>
+      {rows.length ? (
+        <InfoList
+          items={rows}
+          getKey={(r) => r.d.uuid}
+          renderItem={({ d, t: x }) => {
+            const st = stateOf(d);
+
+            return (
+              <InfoListRow
+                leading={<span className={cn("block size-2 rounded-full", DOT[st])} />}
+                leadingLabel={STATE[st].text}
+                name={commitText(d) ?? (d.cold ? COLD[d.cold] : "деплой")}
+                title={`${x.app.name} · ${env(x)}: ${STATE[st].text}`}
+                context={apps > 1 ? env(x) : undefined}
+                trailing={
+                  <span className={cn("tabular-nums", BUSY.includes(st) ? STATE[st].tone : "text-muted-foreground")}>
+                    {rowTrailing(d, x, now)}
+                  </span>
+                }
+                onSelect={open}
+              />
+            );
+          }}
+        />
+      ) : null}
+    </InfoSection>
   );
 }
