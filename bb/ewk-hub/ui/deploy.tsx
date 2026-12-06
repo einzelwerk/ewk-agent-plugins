@@ -1,7 +1,7 @@
 // Деплой задачи треда: строка в карточке треда («Деплой stage ≈ 13:37»), плашка над полем ввода и вкладка «Деплой»
 // в боковой панели. Человеку важно одно — когда задеплоится: одно время и одна полоса, без очереди и сборки по
 // отдельности. Данные — «weeek task deploys» из Hub (нужен доступ к Coolify).
-import { useEffect, useState } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import {
   experimental_ThreadContextCardRow as CardRow,
   experimental_useAppPanel as useAppPanel,
@@ -255,25 +255,240 @@ export function DeployBanner({ threadId }: ExperimentalThreadContextSegmentProps
   );
 }
 
-// ── вкладка ──
+// ── вкладка: ответ одной строкой и лента событий ──
 
 /** «Merge pull request #112 from org/fix/x» → «#112 · fix/x». */
 const commitText = (d: Item) => {
-  if (d.commit === "HEAD") return "код не получен";
+  if (d.commit === "HEAD") return null;
   const m = /^Merge pull request #(\d+) from [^/\s]+\/(\S+)/.exec(d.message ?? "");
 
-  return m ? `#${m[1]} · ${m[2]}` : (d.message ?? d.commit?.slice(0, 7) ?? "");
+  return m ? `#${m[1]} · ${m[2]}` : (d.message ?? d.commit?.slice(0, 7) ?? null);
 };
 
-const DOT: Record<State, string> = {
-  deployed: "bg-emerald-500",
-  failed: "bg-destructive",
-  queued: "bg-amber-500",
-  building: "bg-sky-500",
-  cold: "bg-sky-500",
-  none: "bg-muted-foreground/40",
-  cancelled: "bg-muted-foreground/40",
-};
+type Node = "merge" | "start" | "done" | "failed" | "sleep" | "cancelled" | "now" | "eta" | "stalled";
+
+interface Ev {
+  key: string;
+  at: string | null;
+  /** Время подписью слева: «≈ 13:37» у прогноза. */
+  time?: string;
+  node: Node;
+  title: ReactNode;
+  detail?: ReactNode;
+  url?: string | null;
+}
+
+function Dot({ node }: { node: Node }) {
+  switch (node) {
+    case "done":
+      return <Icon name="CircleCheck" className="size-4 text-emerald-500" />;
+    case "failed":
+      return <Icon name="CircleX" className="size-4 text-destructive" />;
+    case "merge":
+      return <Icon name="GitPullRequest" className="size-3.5 text-violet-500 dark:text-violet-400" />;
+    case "now":
+      return (
+        <span className="relative flex size-2.5">
+          <span className="absolute inline-flex size-full rounded-full bg-sky-500 opacity-60 motion-safe:animate-ping" />
+          <span className="relative inline-flex size-2.5 rounded-full bg-sky-500" />
+        </span>
+      );
+    case "stalled":
+      return <span className="size-2.5 rounded-full bg-amber-500" />;
+    case "eta":
+      return <span className="size-2.5 rounded-full border border-dashed border-muted-foreground" />;
+    case "start":
+      return <span className="size-2.5 rounded-full border-2 border-muted-foreground/70 bg-background" />;
+    default:
+      return <span className="size-2 rounded-full bg-muted-foreground/40" />;
+  }
+}
+
+/** Лента: время слева, линия с точками, событие справа. Будущее (прогноз) — пунктиром. */
+function Timeline({ events }: { events: Ev[] }) {
+  return (
+    <ol className="text-xs">
+      {events.map((e, i) => {
+        const last = i === events.length - 1;
+        const nextFuture = events[i + 1]?.node === "eta";
+
+        const body = (
+          <>
+            <span
+              className={cn(
+                "pt-0.5 text-right tabular-nums text-muted-foreground",
+                e.node === "eta" && "text-foreground",
+              )}
+            >
+              {e.time ?? (e.at ? hm(e.at) : "")}
+            </span>
+            <span className="flex flex-col items-center">
+              <span className="flex h-5 items-center">
+                <Dot node={e.node} />
+              </span>
+              {!last ? (
+                <span
+                  className={cn("w-px flex-1", nextFuture ? "border-l border-dashed border-border" : "bg-border")}
+                  aria-hidden
+                />
+              ) : null}
+            </span>
+            <span className={cn("min-w-0 pb-3", last && "pb-0")}>
+              <span
+                className={cn(
+                  "block pt-0.5",
+                  e.node === "done" || e.node === "failed" || e.node === "eta" || e.node === "now" || e.node === "stalled"
+                    ? "font-medium text-foreground"
+                    : "text-foreground/90",
+                  (e.node === "cancelled" || e.node === "sleep") && "font-normal text-muted-foreground",
+                  e.node === "failed" && "text-destructive",
+                  e.node === "stalled" && "text-amber-600 dark:text-amber-400",
+                )}
+              >
+                {e.title}
+              </span>
+              {e.detail ? <span className="block truncate text-muted-foreground">{e.detail}</span> : null}
+            </span>
+          </>
+        );
+
+        const row = "grid grid-cols-[3rem_1rem_minmax(0,1fr)] gap-x-2.5 rounded-md";
+
+        return (
+          <li key={e.key}>
+            {e.url ? (
+              <Ext
+                href={e.url}
+                className={cn(row, "-mx-1.5 px-1.5 text-foreground transition-colors hover:bg-state-hover hover:no-underline")}
+              >
+                {body}
+              </Ext>
+            ) : (
+              <div className={row}>{body}</div>
+            )}
+          </li>
+        );
+      })}
+    </ol>
+  );
+}
+
+/** События деплоя по порядку: влития PR, попытки деплоя, сейчас и прогноз. */
+function eventsOf(t: Target, prs: Target[], now: number): Ev[] {
+  const out: Ev[] = [];
+  const [owner, repo] = t.pr.repo.split("/");
+
+  for (const p of prs) {
+    if (!p.pr.mergedAt) continue;
+    out.push({
+      key: `m${p.pr.number}`,
+      at: p.pr.mergedAt,
+      node: "merge",
+      title: `PR #${p.pr.number} влит в ${p.pr.base}`,
+      detail: p.pr.title ?? undefined,
+      url: `https://github.com/${owner}/${repo}/pull/${p.pr.number}`,
+    });
+  }
+
+  // Отмены подряд (их сменили новые push) — одним событием.
+  let cancelled = 0;
+
+  for (const d of [...t.history].reverse()) {
+    if (/cancel/.test(d.status)) {
+      cancelled++;
+      continue;
+    }
+
+    if (cancelled) {
+      out.push({
+        key: `c${d.uuid}`,
+        at: null,
+        node: "cancelled",
+        title: cancelled > 1 ? `${cancelled} деплоя отменены — пришли новые push` : "Деплой отменён — пришёл новый push",
+      });
+      cancelled = 0;
+    }
+
+    const what = commitText(d);
+    const how = d.trigger && d.trigger !== "push" ? TRIGGER[d.trigger] : null;
+    const took = d.finishedAt ? Date.parse(d.finishedAt) - Date.parse(d.createdAt) : null;
+
+    // Сервер сборки спал, а повтор пришёл — это не провал, а одна строка.
+    if (d.status === "failed" && d.cold === "retried") {
+      out.push({ key: d.uuid, at: d.createdAt, node: "sleep", title: "Сервер сборки спал — Coolify повторил деплой", url: d.url });
+      continue;
+    }
+
+    out.push({
+      key: `s${d.uuid}`,
+      at: d.createdAt,
+      node: "start",
+      title: "Деплой запущен",
+      detail: [what, how].filter(Boolean).join(" · ") || undefined,
+      url: d.url,
+    });
+
+    if (d.status === "finished") {
+      out.push({
+        key: `f${d.uuid}`,
+        at: d.finishedAt,
+        node: "done",
+        title: `Задеплоен на ${env(t)}`,
+        detail: took !== null ? `за ${dur(took)}` : undefined,
+        url: d.url,
+      });
+    } else if (d.status === "failed") {
+      const cold = d.cold === "waiting";
+
+      out.push({
+        key: `f${d.uuid}`,
+        at: d.finishedAt ?? d.createdAt,
+        node: cold ? "now" : "failed",
+        title: cold ? "Сервер сборки просыпается" : "Деплой упал",
+        detail: cold
+          ? "Coolify сам повторит деплой, обычно через минуту"
+          : d.cold
+            ? COLD[d.cold]
+            : d.commit && d.commit !== "HEAD"
+              ? `коммит ${d.commit.slice(0, 7)} — подробности в Coolify`
+              : "подробности в Coolify",
+        url: d.url,
+      });
+    } else if (BUSY.includes(stateOf(d))) {
+      const eta = etaOf(t, now);
+      const running = now - Date.parse(d.createdAt);
+
+      out.push({
+        key: `n${d.uuid}`,
+        at: new Date(now).toISOString(),
+        time: "сейчас",
+        node: t.stalled ? "stalled" : "now",
+        title: t.stalled ? `Идёт ${dur(running)} — дольше обычного` : `Идёт ${dur(running)}`,
+        detail: t.stalled ? "похоже, завис — проверьте в Coolify" : undefined,
+        url: d.url,
+      });
+
+      if (eta && !t.stalled) {
+        out.push({
+          key: "eta",
+          at: t.eta,
+          time: eta.left > 0 ? `≈ ${hm(t.eta)}` : "вот-вот",
+          node: "eta",
+          title: `Задеплоится на ${env(t)}`,
+          detail: t.stats.recent ? `обычно деплой занимает ${dur(t.stats.recent.totalMs)}` : undefined,
+        });
+      }
+    }
+  }
+
+  if (cancelled)
+    out.push({ key: "c-last", at: null, node: "cancelled", title: "Деплой отменён — ждём новый" });
+
+  if (t.state === "none")
+    out.push({ key: "wait", at: null, node: "eta", title: "Ждём запуск деплоя", detail: "Hub увидит его в течение минуты" });
+
+  return out;
+}
 
 const stateOf = (d: Item): State =>
   d.status === "finished"
@@ -288,185 +503,46 @@ const stateOf = (d: Item): State =>
           ? "building"
           : "cancelled";
 
-function HistoryRow({ d }: { d: Item }) {
-  const state = stateOf(d);
-  const took = d.finishedAt ? Date.parse(d.finishedAt) - Date.parse(d.createdAt) : null;
-
-  const facts = [
-    took !== null && state === "deployed" ? dur(took) : null,
-    d.cold ? COLD[d.cold] : state === "failed" ? "упал" : null,
-    d.trigger && d.trigger !== "push" ? (TRIGGER[d.trigger] ?? d.trigger) : null,
-  ].filter(Boolean);
-
-  const body = (
-    <>
-      <span className={cn("mt-1.5 size-1.5 shrink-0 rounded-full", DOT[state])} aria-hidden />
-      <span className="w-[5.5rem] shrink-0 tabular-nums text-muted-foreground">
-        {dayHm(d.createdAt)}
-        {d.finishedAt && state !== "failed" ? `–${hm(d.finishedAt)}` : ""}
-      </span>
-      <span className="min-w-0 flex-1 truncate">{commitText(d)}</span>
-      {facts.length ? <span className="shrink-0 text-muted-foreground">{facts.join(" · ")}</span> : null}
-    </>
-  );
-
-  const row = "flex items-start gap-2 rounded-md px-2 py-1 text-xs";
-
-  return d.url ? (
-    <Ext
-      href={d.url}
-      className={cn(row, "text-foreground transition-colors hover:bg-state-hover hover:no-underline", !d.withPr && "opacity-60")}
-    >
-      {body}
-    </Ext>
-  ) : (
-    <div className={cn(row, !d.withPr && "opacity-60")}>{body}</div>
-  );
-}
-
-/** Главное: когда задеплоится или что случилось. Одно время, одна полоса. */
-function Status({ t }: { t: Target }) {
-  useTick(BUSY.includes(t.state));
-  const now = Date.now();
+/** Ответ одной строкой: когда задеплоится или что случилось. */
+function headlineText(t: Target, now: number): string {
   const eta = etaOf(t, now);
-  const usual = t.stats.recent ? `обычно ${dur(t.stats.recent.totalMs)}` : null;
-  const last = t.history[0];
-
-  let title: string;
-  let meta: string | null = null;
-  let link: { href: string; text: string } | null = null;
 
   switch (t.state) {
-    case "deployed": {
-      const d = t.delivered!;
-      const took = d.finishedAt ? Date.parse(d.finishedAt) - Date.parse(d.createdAt) : null;
-
-      title = `Задеплоен в ${hm(d.finishedAt)}`;
-      meta = [
-        took !== null ? `за ${dur(took)}` : null,
-        t.attempt && t.attempt > 1 ? `${t.attempt === 2 ? "со" : "с"} ${t.attempt}-й попытки` : null,
-      ]
-        .filter(Boolean)
-        .join(", ");
-      break;
-    }
-
+    case "deployed":
+      return `Задеплоен в ${hm(t.delivered!.finishedAt)}${t.attempt && t.attempt > 1 ? `, ${t.attempt === 2 ? "со" : "с"} ${t.attempt}-й попытки` : ""}`;
     case "queued":
     case "building":
-      if (t.stalled) {
-        title = "Идёт дольше обычного";
-        meta = `запущен в ${hm(t.current!.createdAt)}${usual ? `, ${usual}` : ""} — похоже, завис`;
-      } else if (eta && eta.left > 0) {
-        title = `Задеплоится примерно в ${hm(t.eta)}`;
-        meta = `через ${dur(eta.left)}`;
-      } else {
-        title = eta ? "Вот-вот задеплоится" : "Деплой идёт";
-        meta = `запущен в ${hm(t.current!.createdAt)}${usual ? `, ${usual}` : ""}`;
-      }
+      if (t.stalled) return "Идёт дольше обычного";
 
-      break;
+      return eta && eta.left > 0 ? `Задеплоится примерно в ${hm(t.eta)}` : "Вот-вот задеплоится";
     case "cold":
-      title = "Сервер сборки просыпается";
-      meta = "Coolify сам повторит деплой, обычно через минуту";
-      break;
+      return "Сервер сборки просыпается";
     case "failed":
-      title = `Упал в ${hm(last?.finishedAt ?? last?.createdAt)}`;
-      meta = [
-        last?.commit && last.commit !== "HEAD" ? `коммит ${last.commit.slice(0, 7)}` : null,
-        last?.cold ? COLD[last.cold] : null,
-      ]
-        .filter(Boolean)
-        .join(" · ");
-      link = last?.url ? { href: last.url, text: "Открыть деплой в Coolify" } : null;
-      break;
+      return `Упал в ${hm(t.history[0]?.finishedAt ?? t.history[0]?.createdAt)}`;
     case "cancelled":
-      title = "Деплой отменён";
-      meta = "ждём новый — обычно его запускает следующий push";
-      break;
+      return "Деплой отменён";
     default:
-      title = "Ждём деплой";
-      meta = "PR влит — Hub увидит деплой в течение минуты";
+      return "Ждём деплой";
   }
-
-  const bar = (t.state === "queued" || t.state === "building") && eta;
-
-  return (
-    <div className="space-y-1.5">
-      <div className="flex items-center gap-2">
-        <StateIcon state={t.state} className="size-4" />
-        <span className="text-sm font-medium tabular-nums">{title}</span>
-      </div>
-      {meta ? <div className="pl-6 text-xs tabular-nums text-muted-foreground">{meta}</div> : null}
-      {bar ? (
-        <div
-          className="ml-6 h-1 overflow-hidden rounded-full bg-muted"
-          role="progressbar"
-          aria-label="Деплой относительно обычного времени"
-          aria-valuemin={0}
-          aria-valuemax={100}
-          aria-valuenow={Math.round(eta.part * 100)}
-        >
-          <div
-            className={cn(
-              "h-full rounded-full transition-[width] duration-700 ease-out",
-              t.stalled || eta.left <= 0 ? "bg-amber-500" : "bg-sky-500",
-            )}
-            style={{ width: `${eta.part * 100}%` }}
-          />
-        </div>
-      ) : null}
-      {link ? (
-        <div className="pl-6 text-xs">
-          <Ext href={link.href}>
-            {link.text} <Icon name="ExternalLink" className="inline size-3" />
-          </Ext>
-        </div>
-      ) : null}
-    </div>
-  );
 }
 
 const publicDomain = (domains: string[]) => domains.find((d) => !/:\d+$/.test(d.replace(/^https?:\/\//, "")));
 
-function TargetBlock({ t, prs }: { t: Target; prs: number[] }) {
+function TargetBlock({ t, prs }: { t: Target; prs: Target[] }) {
+  useTick(BUSY.includes(t.state));
   const [all, setAll] = useState(false);
-  const [owner, repo] = t.pr.repo.split("/");
   const site = publicDomain(t.app.domains);
-
-  // Отмены подряд (их сменили новые push) — одной строкой.
-  const rows: Array<Item | number> = [];
-
-  for (const d of t.history) {
-    const last = rows[rows.length - 1];
-
-    if (!/cancel/.test(d.status)) rows.push(d);
-    else if (typeof last === "number") rows[rows.length - 1] = last + 1;
-    else rows.push(1);
-  }
-
-  const shown = all ? rows : rows.slice(0, 5);
+  const now = Date.now();
+  const events = eventsOf(t, prs, now);
+  const hidden = all ? 0 : Math.max(0, events.length - 8);
   const s = t.stats.recent;
   const a = t.stats.all;
 
   return (
-    <section className="space-y-4 py-4 first:pt-0">
+    <section className="space-y-4 py-5 first:pt-0">
       <div className="flex items-baseline justify-between gap-3">
-        <div className="min-w-0">
-          <div className="truncate text-sm font-medium">
-            {t.app.name} <span className="font-normal text-muted-foreground">· {env(t)}</span>
-          </div>
-          <div className="truncate text-xs text-muted-foreground">
-            PR{" "}
-            {prs.map((n, i) => (
-              <span key={n}>
-                {i ? " " : ""}
-                <Ext href={`https://github.com/${owner}/${repo}/pull/${n}`} className="text-muted-foreground">
-                  #{n}
-                </Ext>
-              </span>
-            ))}{" "}
-            → {t.pr.base}
-          </div>
+        <div className="min-w-0 truncate text-xs text-muted-foreground">
+          <span className="font-medium text-foreground">{t.app.name}</span> · {env(t)}
         </div>
         <div className="flex shrink-0 items-center gap-3 text-xs">
           {site ? (
@@ -482,41 +558,30 @@ function TargetBlock({ t, prs }: { t: Target; prs: number[] }) {
         </div>
       </div>
 
-      <Status t={t} />
+      <div className="flex items-center gap-2">
+        <StateIcon state={t.state} className="size-[18px]" />
+        <span className="text-base font-medium tabular-nums">{headlineText(t, now)}</span>
+      </div>
 
-      {rows.length ? (
-        <div className="space-y-1">
-          <div className="text-xs font-medium text-muted-foreground">После влития</div>
-          <div className="-mx-2">
-            {shown.map((r, i) =>
-              typeof r === "number" ? (
-                <div key={`c${i}`} className="flex gap-2 px-2 py-1 text-xs text-muted-foreground">
-                  <span className="mt-1.5 size-1.5 shrink-0 rounded-full bg-muted-foreground/40" aria-hidden />
-                  отменено подряд: {r} — пришли новые push
-                </div>
-              ) : (
-                <HistoryRow key={r.uuid} d={r} />
-              ),
-            )}
-          </div>
-          {rows.length > shown.length ? (
-            <button
-              type="button"
-              onClick={() => setAll(true)}
-              className="rounded-md px-0 text-xs text-muted-foreground hover:text-foreground focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
-            >
-              Показать все ({rows.length})
-            </button>
-          ) : null}
-        </div>
-      ) : null}
+      <div>
+        {hidden ? (
+          <button
+            type="button"
+            onClick={() => setAll(true)}
+            className="mb-2 ml-[3.625rem] text-xs text-muted-foreground hover:text-foreground focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
+          >
+            Ещё {hidden} событий раньше
+          </button>
+        ) : null}
+        <Timeline events={events.slice(hidden)} />
+      </div>
 
       {s ? (
         <div
           className="text-xs text-muted-foreground"
           title={`Медиана ${s.count} последних успешных деплоев${a && a.count > s.count ? `; за 90 дней — ${dur(a.totalMs)} (${a.count})` : ""}`}
         >
-          Обычно деплой занимает {dur(s.totalMs)}
+          Обычно деплой {env(t)} занимает {dur(s.totalMs)}
         </div>
       ) : null}
     </section>
@@ -537,20 +602,20 @@ export function DeployTab({ threadId, params }: ExperimentalThreadTabProps & { p
   if (!q.data) return <Loading what="деплой" />;
 
   // Один деплой одного приложения — одним блоком, даже если в нём несколько PR задачи.
-  const blocks = new Map<string, { t: Target; prs: number[] }>();
+  const blocks = new Map<string, { t: Target; prs: Target[] }>();
 
   for (const t of [...q.data.targets].sort((x, y) => RANK[x.state] - RANK[y.state])) {
     const key = [t.app.uuid, t.state, t.delivered?.uuid, t.current?.uuid, t.history[0]?.uuid].join("|");
     const b = blocks.get(key);
 
-    if (b) b.prs.push(t.pr.number);
-    else blocks.set(key, { t, prs: [t.pr.number] });
+    if (b) b.prs.push(t);
+    else blocks.set(key, { t, prs: [t] });
   }
 
   return (
     <div className="divide-y p-4">
       {[...blocks.values()].map((b) => (
-        <TargetBlock key={`${b.t.app.uuid}-${b.prs.join(",")}`} t={b.t} prs={b.prs} />
+        <TargetBlock key={`${b.t.app.uuid}-${b.prs.map((p) => p.pr.number).join(",")}`} t={b.t} prs={b.prs} />
       ))}
       {!q.data.targets.length ? <Muted>Влитых PR с деплоем в Coolify пока нет.</Muted> : null}
       {q.data.missing.map((m) => (
