@@ -315,11 +315,12 @@ function TaskMenu({
 
   const check = async () => {
     try {
-      // --dry-run: и «можно», и «рано» — в stdout с кодом 0; ошибка — в stderr.
+      // --dry-run: и «можно», и «рано» — в stdout с кодом 0, ответ — в data.ready; ошибка — в stderr.
       const r = await rpc.call("ewk.write", { argv: ["task", "review", String(t.id), "--dry-run"] });
       const text = (r.stdout || r.stderr).trim();
+      const ready = (r.data as { ready?: boolean } | null)?.ready === true;
 
-      if (r.exitCode === 0 && !/рано переносить/.test(text)) toast.success(text, { duration: 10000 });
+      if (r.exitCode === 0 && ready) toast.success(text, { duration: 10000 });
       else toast.warning(text || "Проверка не прошла", { duration: 15000 });
     } catch (e) {
       toast.error(errText(e));

@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Репозиторий ticketo-backend с origin: работа идёт в dev, релизы мержатся в main.
 set -euo pipefail
-export GIT_AUTHOR_NAME=dev GIT_AUTHOR_EMAIL=dev@example.com GIT_COMMITTER_NAME=dev GIT_COMMITTER_EMAIL=dev@example.com
+export GIT_AUTHOR_NAME="Илья Соколов" GIT_AUTHOR_EMAIL=i.sokolov@einzelwerk.cloud GIT_COMMITTER_NAME="Илья Соколов" GIT_COMMITTER_EMAIL=i.sokolov@einzelwerk.cloud
 c() { GIT_AUTHOR_DATE="$1" GIT_COMMITTER_DATE="$1" git commit -q --allow-empty -m "$2"; }
 git init -q -b main
 printf '# ticketo-backend\n\nAPI продажи билетов Ticketo.\n' > README.md

@@ -27,7 +27,8 @@ export function useWeeekKey() {
   return { connected, at: q.data?.weeekToken?.connectedAt ?? null, reload: q.reload };
 }
 
-const NEED_KEY = /личный ключ Weeek/;
+// Hub без личного ключа: «Нет личного ключа Weeek: …» и команда «ewk me weeek-token set» (NEED_TOKEN в Hub).
+const NEED_KEY = /Нет личного ключа Weeek|ewk me weeek-token set/;
 
 /**
  * Запись в Weeek через Hub. Успех — тост (с «Отменить», если есть undo) и onOk.

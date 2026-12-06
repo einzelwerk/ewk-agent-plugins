@@ -32,6 +32,11 @@ interface AsMetadata {
 
 export class HubError extends Error {}
 
+/** Предел ответа Hub на один вызов. */
+const TIMEOUT_MS = 120_000;
+/** Вызов с --wait: Hub ждёт деплой до 4 минут (WAIT.maxMs в Hub), CLI ждёт ответа 300 с. */
+const WAIT_TIMEOUT_MS = 300_000;
+
 /** Инструменты агента по данным Hub. */
 export interface AgentTools {
   /** ewk_read, ewk_write, ewk_file → описание. */
@@ -246,13 +251,25 @@ export class Hub {
     };
   }
 
-  private async post<T>(path: string, body: unknown, caller: Caller, write: boolean, signal?: AbortSignal): Promise<T> {
+  private async post<T>(
+    path: string,
+    body: unknown,
+    caller: Caller,
+    write: boolean,
+    signal: AbortSignal | undefined,
+    timeoutMs: number,
+  ): Promise<T> {
     const c = await this.fresh();
+    // Свой предел есть всегда: сигнал инструмента bb отменяет вызов, но сам по себе не истекает.
+    const limit = AbortSignal.timeout(timeoutMs);
     const res = await fetch(new URL(path, c.url), {
       method: "POST",
       headers: this.headers(c, caller, write),
       body: JSON.stringify(body),
-      signal: signal ?? AbortSignal.timeout(60_000),
+      signal: signal ? AbortSignal.any([signal, limit]) : limit,
+    }).catch((e: unknown) => {
+      if (limit.aborted) throw new HubError(`Hub не ответил за ${Math.round(timeoutMs / 1000)} с.`);
+      throw e;
     });
 
     if (res.status === 401) {
@@ -273,7 +290,8 @@ export class Hub {
    * Выполнить команду ewk (POST /api/run). По умолчанию без записи (X-Ewk-Access: read). write: кнопки человека
    * (список WRITE_COMMANDS) или инструмент агента ewk_write — X-Ewk-Access: write; агенту (X-Ewk-Agent: bb) Hub
    * пишет по правилам MCP: лимиты, пометка агента, «только человек» и --confirm prod / not-mine запрещены.
-   * stdin — ввод команды, например ключ для `me weeek-token set`.
+   * stdin — ввод команды, например ключ для `me weeek-token set`. С --wait (`task review`, `resource deploy`) Hub
+   * ждёт деплой до 4 минут внутри вызова — ждём ответа, как CLI, до 5 минут.
    */
   async run(argv: string[], caller: Caller, signal?: AbortSignal, write = false, stdin?: string): Promise<RunResult> {
     const out = await this.post<{ stdout?: string; stderr?: string; exitCode?: number; data?: unknown }>(
@@ -282,6 +300,7 @@ export class Hub {
       caller,
       write,
       signal,
+      argv.includes("--wait") ? WAIT_TIMEOUT_MS : TIMEOUT_MS,
     );
 
     return { stdout: out.stdout ?? "", stderr: out.stderr ?? "", exitCode: out.exitCode ?? 1, data: out.data ?? null };
@@ -295,6 +314,7 @@ export class Hub {
       "agent",
       false,
       signal,
+      TIMEOUT_MS,
     );
 
     return { stdout: out.stdout ?? "", stderr: out.stderr ?? "", exitCode: out.exitCode ?? 1, data: null };

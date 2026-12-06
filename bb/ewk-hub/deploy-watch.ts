@@ -24,7 +24,7 @@ interface Stats {
 }
 
 export interface DeployTarget {
-  pr: { repo: string; number: number; base: string };
+  pr: { repo: string; number: number; base: string; mergedAt?: string | null };
   app: { uuid: string; name: string; environment?: string | null };
   state: "none" | "queued" | "building" | "cold" | "deployed" | "failed" | "cancelled";
   label: string;
@@ -55,8 +55,13 @@ interface DeployLogJson {
 const KEY = "deploy-watches";
 const EVERY_MS = 30_000;
 const MAX_MS = 60 * 60_000;
-/** Ещё не конец: ждём. Отменённый — обычно его сменит новый деплой после следующего push. */
-const PENDING = new Set(["none", "queued", "building", "cold", "cancelled"]);
+/** Ещё не конец: ждём. */
+const PENDING = new Set(["none", "queued", "building", "cold"]);
+/**
+ * Деплой по push после влития: Hub видит его обычно за минуту и ждёт до 3 минут (PUSH_DEPLOY_MS в Hub,
+ * src/commands/task-review.ts). Дольше — автодеплой не сработал, ждать нечего: `task review` скажет, что делать.
+ */
+const PUSH_DEPLOY_MS = 3 * 60_000;
 
 const FAILED_NEXT =
   "Прочитай лог и найди причину. Не перезапускай вслепую: тот же деплой без исправления упадёт снова; прод — только по указанию человека.";
@@ -88,7 +93,7 @@ export function singleVerdict(d: DeployLogJson, since: number, now = Date.now())
 }
 
 export const WATCH_NOTE =
-  "Слежу за деплоем: напишу в этот тред, когда он закончится. Не опрашивай — заверши ход.";
+  "Слежу за деплоем: напишу в этот тред, когда он закончится. Не опрашивай и не жди с --wait — заверши ход.";
 
 const COLD: Record<string, string> = {
   stuck: "build-сервер не поднялся — повтора не было",
@@ -105,14 +110,18 @@ const where = (t: DeployTarget) => `${t.app.name}${t.app.environment ? ` (${t.ap
 
 /** Один деплой одного приложения — одной фразой, даже если в нём несколько PR задачи. */
 function groups(targets: DeployTarget[]) {
-  const out = new Map<string, { t: DeployTarget; prs: number[] }>();
+  /** merged — последнее влитие среди PR группы, мс; 0 — неизвестно. */
+  const out = new Map<string, { t: DeployTarget; prs: number[]; merged: number }>();
 
   for (const t of targets) {
     const key = [t.app.uuid, t.state, t.delivered?.uuid, t.current?.uuid, t.history?.[0]?.uuid].join("|");
+    const merged = t.pr.mergedAt ? Date.parse(t.pr.mergedAt) || 0 : 0;
     const g = out.get(key);
 
-    if (g) g.prs.push(t.pr.number);
-    else out.set(key, { t, prs: [t.pr.number] });
+    if (g) {
+      g.prs.push(t.pr.number);
+      g.merged = Math.max(g.merged, merged);
+    } else out.set(key, { t, prs: [t.pr.number], merged });
   }
 
   return [...out.values()];
@@ -138,19 +147,35 @@ function failed({ t, prs }: { t: DeployTarget; prs: number[] }) {
   return `Деплой ${where(t)} ${withPrs(prs)} упал в ${hm(d.finishedAt ?? d.createdAt)}${d.commit && d.commit !== "HEAD" ? ` (коммит ${d.commit.slice(0, 7)})` : ""}${cold}.${d.cold ? "" : ` Лог — ewk deployment logs ${d.uuid} --errors.`}`;
 }
 
+/** Деплоя по push так и нет, хотя Hub ждёт его не дольше PUSH_DEPLOY_MS после влития. */
+const late = (g: { t: DeployTarget; merged: number }, now: number) =>
+  g.t.state === "none" && g.merged > 0 && now - g.merged > PUSH_DEPLOY_MS;
+
 /** Что сказать треду сейчас; null — ждём дальше. */
-export function verdict(targets: DeployTarget[], since: number, now = Date.now()): string | null {
+export function verdict(targets: DeployTarget[], since: number, taskId: number, now = Date.now()): string | null {
   if (!targets.length) return "";
   const g = groups(targets);
   const bad = g.filter((x) => x.t.state === "failed");
+  const ok = () => g.filter((x) => x.t.state === "deployed").map(done);
 
-  if (bad.length) {
-    const ok = g.filter((x) => x.t.state === "deployed").map(done);
-
-    return [...bad.map(failed), ...ok, FAILED_NEXT].join("\n");
-  }
+  if (bad.length) return [...bad.map(failed), ...ok(), FAILED_NEXT].join("\n");
 
   if (g.every((x) => x.t.state === "deployed")) return [...g.map(done), "Продолжай по задаче."].join("\n");
+
+  // Ждать нечего: деплой отменён и нового нет, или деплой по push не пришёл. Сначала дождёмся идущих.
+  const stuck = g.filter((x) => x.t.state === "cancelled" || late(x, now));
+
+  if (stuck.length && !g.some((x) => PENDING.has(x.t.state) && !late(x, now))) {
+    return [
+      ...stuck.map(({ t, prs }) =>
+        t.state === "cancelled"
+          ? `Деплой ${where(t)} ${withPrs(prs)}: ${t.label}.`
+          : `Деплой ${where(t)} ${withPrs(prs)} по push не пришёл за ${PUSH_DEPLOY_MS / 60_000} мин после влития.`,
+      ),
+      ...ok(),
+      `Выполни ewk task review ${taskId}: Hub скажет, что делать дальше.`,
+    ].join("\n");
+  }
 
   const stalled = g.filter((x) => x.t.stalled);
 
@@ -211,7 +236,7 @@ export function deployWatcher(bb: BbPluginApi, hub: Hub) {
         try {
           say = w.deployment
             ? singleVerdict(await one(w.deployment), w.since)
-            : verdict(await deploys(w.taskId!), w.since);
+            : verdict(await deploys(w.taskId!), w.since, w.taskId!);
         } catch {
           // Hub недоступен — подождём, но не дольше часа.
           say = Date.now() - w.since > MAX_MS ? "" : null;
@@ -239,7 +264,7 @@ export function deployWatcher(bb: BbPluginApi, hub: Hub) {
   void load().then((l) => l.length && start());
 
   return {
-    /** Начать следить, если деплой задачи ещё не закончился. true — следим (и агенту можно завершить ход). */
+    /** Начать следить (Hub ответил «ждать»), если деплой задачи ещё не закончился. true — следим, агент завершает ход. */
     async watch(threadId: string, taskId: number): Promise<boolean> {
       const targets = await deploys(taskId).catch(() => []);
 

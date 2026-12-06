@@ -400,9 +400,12 @@ export default async function plugin(bb: BbPluginApi) {
       return uuid && (await watcher.watchDeployment(threadId, uuid).catch(() => false)) ? `\n\n${WATCH_NOTE}` : "";
     }
 
-    // Рано переносить (деплой не закончен и т. п.): exit 1, в stderr «#N рано переносить в «На проверке»: …».
+    // Рано переносить: exit 1, в stderr «#N рано переносить в «На проверке»: …». Следим, только если Hub сам
+    // сказал ждать — последняя строка «ewk task review N --wait» (все причины пройдут сами; с --wait — не дождался
+    // за 4 минуты). Упал деплой, PR не влит, деплой по push не пришёл — ждать нечего, агент делает шаг из ответа.
     if (!threadId || r.exitCode !== 1 || argv[0] !== "task" || argv[1] !== "review") return "";
-    if (!/рано переносить/.test(r.stderr) || !/^\d{1,7}$/.test(argv[2] ?? "")) return "";
+    if (!/^\d{1,7}$/.test(argv[2] ?? "") || !/рано переносить/.test(r.stderr)) return "";
+    if (!new RegExp(`ewk task review ${argv[2]} --wait$`).test(r.stderr.trimEnd())) return "";
 
     return (await watcher.watch(threadId, Number(argv[2])).catch(() => false)) ? `\n\n${WATCH_NOTE}` : "";
   };
@@ -702,7 +705,8 @@ export default async function plugin(bb: BbPluginApi) {
 
       if (!hub.connected() || q.length < 2) return [];
       const r = await hub.run(
-        ["search", q, "--limit", "1", "--json"],
+        // --limit — отдельно для проектов, задач и репозиториев: нужны до 6 проектов.
+        ["search", q, "--limit", "6", "--json"],
         "agent",
         experimental_signal,
       );

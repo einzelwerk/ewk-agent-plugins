@@ -49,6 +49,8 @@ interface DeployLog {
   deployment: { uuid: string; status: string; url: string | null };
   app: { uuid: string };
   running: boolean;
+  /** Упавший деплой: причина. С --errors Hub отдаёт только её — в cause.lines, а lines пустые. */
+  cause?: { visible: boolean; lines: string[]; step?: string | null; code?: number | null } | null;
   total: number;
   lines: LogLine[];
 }
@@ -353,7 +355,15 @@ function DeployBody({
 
   usePoll(log.reload, log.data?.running ? 5_000 : null);
   const d = log.data;
-  const lines = byText(d?.lines ?? [], q);
+  // «Ошибки» у упавшего деплоя — причина из Hub (cause.lines), а не все строки со словом error.
+  const cause = only === "errors" && d?.cause ? d.cause : null;
+
+  const lines = byText(
+    cause && !d?.lines.length
+      ? cause.lines.map((text): LogLine => ({ at: null, level: "error", text }))
+      : (d?.lines ?? []),
+    q,
+  );
 
   const hiddenCause =
     d &&
@@ -422,9 +432,11 @@ function DeployBody({
         empty={
           q
             ? "Ничего не нашлось."
-            : only === "errors"
-              ? "Ошибок нет."
-              : "Лог пуст."
+            : cause
+              ? `Причина в логе не видна${cause.step ? `: упал шаг ${cause.step}, код ${cause.code ?? "?"}` : ""}. Посмотрите Debug.`
+              : only === "errors"
+                ? "Ошибок нет."
+                : "Лог пуст."
         }
       />
       <footer className="flex min-h-5 items-center gap-2 text-xs text-muted-foreground tabular-nums">

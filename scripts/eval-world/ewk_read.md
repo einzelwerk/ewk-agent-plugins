@@ -24,14 +24,14 @@ type: agent
 - `ewk template show <название>` — текст шаблона. Нет такого — `Шаблона «<название>» нет. Есть: ТЗ, Отчёт, Бэкэнд / Анализ задач.` и строка `  ewk template list`, exit code 1.
 - `ewk task show <id> [--comments N|all]`, `ewk task similar <запрос> [--fact any] [--state done|all] [--project …]`, `ewk task list …`, `ewk comment list …`, `ewk file list --task <id>`, `ewk file show <ref>`, `ewk time list …`, `ewk report summary …`, `ewk project show <имя>`, `ewk project list`, `ewk person list`, `ewk me show`, `ewk repo list …`, `ewk repo show <имя>`, `ewk doctor …`, `ewk search <запрос>` — по миру ниже. Задачи нет — `Задача #<id> не найдена или недоступна.` и строка `  ewk task list --search <текст>`, exit code 1; проекта нет — `Проект «<имя>» не найден. Список: ewk project list --search …`, exit code 1; похожих задач нет — `Похожих задач нет: «<запрос>».` `ewk me show`:
   ```
-  Иван П, ivan@example.com, backend_developer
+  Иван П, i.petrov@einzelwerk.cloud, backend_developer
   Права Hub: read, github.read
   Weeek: связан, личный ключ подключён 01.11
   GitHub: ivan-p
   Запись ассистентов в Weeek: включена
   ```
 - `ewk doc create`, `ewk doc update`, `ewk comment create` и другие команды записи в песочнице запрещены: `«<команда>» записывает данные, а здесь только чтение. Запись — инструментом ewk_write:`, на следующей строке с отступом два пробела та же команда, exit code 126.
-- Неизвестная команда `ewk …` (в том числе прежние имена команд: `ewk wiki …`, `ewk weeek …`, `ewk github …`) — `Нет команды «ewk <слова>».`, затем `Похожие:` и строки с новыми командами, например `  ewk doc show <ref>`, exit code 127. Команды вне песочницы (git, curl, python) — `bash: <команда>: command not found`, exit code 127.
+- Неизвестная команда `ewk …` (любая, которой нет в этом списке и в `ewk help`, в том числе имена из прежней версии CLI) — `Нет команды «ewk <слова>».`, затем `Похожие:` и строки с новыми командами, например `  ewk doc show <ref>`, exit code 127. Команды вне песочницы (git, curl, python) — `bash: <команда>: command not found`, exit code 127.
 - `--json` у любой команды — те же данные в JSON одной строкой: пустые поля не выводятся, списки — `{"items": [...], "total": N}`, карточка одной задачи — объект.
 
 Документы, созданные через ewk_write в этом же прогоне, ты не видишь — показывай мир как есть.
