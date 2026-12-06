@@ -152,6 +152,9 @@ function headline(targets: Target[]) {
   return { t: sorted[0]!, apps: new Set(targets.map((t) => t.app.uuid)).size };
 }
 
+/** Последний прошедший деплой (перезапуск после доставки PR — тоже): человеку важно, что сейчас на сервере. */
+const lastOk = (t: Target) => t.history.find((d) => d.status === "finished") ?? t.delivered!;
+
 /** Через сколько закончится по прогнозу Hub; null — прогноза нет (мало истории). */
 function etaOf(t: Target, now: number) {
   if (!t.eta || !t.current) return null;
@@ -173,7 +176,7 @@ function Short({ t }: { t: Target }) {
 
       return eta && eta.left > 0 ? <>≈ {hm(t.eta)}</> : <>вот-вот</>;
     case "deployed":
-      return <>{hm(t.delivered!.finishedAt)}</>;
+      return <>{hm(lastOk(t).finishedAt)}</>;
     case "failed":
       return <>упал {hm(t.history[0]?.finishedAt ?? t.history[0]?.createdAt)}</>;
     case "cold":
@@ -513,7 +516,7 @@ function headlineText(t: Target, now: number): string {
 
   switch (t.state) {
     case "deployed":
-      return `Задеплоен в ${hm(t.delivered!.finishedAt)}${t.attempt && t.attempt > 1 ? `, ${t.attempt === 2 ? "со" : "с"} ${t.attempt}-й попытки` : ""}`;
+      return `Задеплоен в ${hm(lastOk(t).finishedAt)}${t.attempt && t.attempt > 1 ? `, ${t.attempt === 2 ? "со" : "с"} ${t.attempt}-й попытки` : ""}`;
     case "queued":
     case "building":
       if (t.stalled) return "Идёт дольше обычного";
@@ -695,14 +698,6 @@ export function ThreadDeploySection({ threadId }: ExperimentalThreadInfoProps) {
         </span>
       }
     >
-      <button
-        type="button"
-        onClick={open}
-        className="mb-1 block w-full truncate rounded-md text-left text-sm hover:underline focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
-      >
-        {headlineText(t, now)}
-        <span className="text-muted-foreground"> · {env(t)}</span>
-      </button>
       {rows.length ? (
         <InfoList
           items={rows}
@@ -716,9 +711,15 @@ export function ThreadDeploySection({ threadId }: ExperimentalThreadInfoProps) {
                 leadingLabel={STATE[st].text}
                 name={commitText(d) ?? (d.cold ? COLD[d.cold] : "деплой")}
                 title={`${x.app.name} · ${env(x)}: ${STATE[st].text}`}
-                context={apps > 1 ? env(x) : undefined}
+                context={
+                  [apps > 1 ? env(x) : null, d.trigger && d.trigger !== "push" ? TRIGGER[d.trigger] : null]
+                    .filter(Boolean)
+                    .join(" · ") || undefined
+                }
                 trailing={
-                  <span className={cn("tabular-nums", BUSY.includes(st) ? STATE[st].tone : "text-muted-foreground")}>
+                  <span
+                    className={cn("text-xs tabular-nums", BUSY.includes(st) ? STATE[st].tone : "text-muted-foreground")}
+                  >
                     {rowTrailing(d, x, now)}
                   </span>
                 }
