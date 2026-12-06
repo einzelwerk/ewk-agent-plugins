@@ -1,0 +1,9 @@
+{
+  "input": {
+    "script": "ewk weeek task 7311,7315,9734,8120 | head -150; echo ---; ewk wiki folder Ticketo"
+  },
+  "output": "ewk weeek: задача 7311,7315,9734,8120 не найдено\n---\nПроекты / Ticketo  [p-ticketo]\n  https://wiki.einzelwerk.cloud/doc/p-ticketo\n  - Ведение проекта  [p-ticketo-pm]\n  - Отчеты  [p-ticketo-rep]\n\nКоллекция «Проекты»: можно писать.",
+  "verdict": "ok",
+  "recordedAt": "2026-12-05T17:04:12.181Z",
+  "model": null
+}

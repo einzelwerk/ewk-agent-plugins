@@ -1,0 +1,204 @@
+// Слежка за деплоем задачи после «weeek task review» агента: пока деплой в очереди или идёт, агенту не нужно
+// опрашивать Hub — плагин сам напишет в тред, когда деплой закончится (или упадёт, или зависнет).
+// Сообщения — только факты и следующий шаг: «продолжай по задаче» или «реши с человеком».
+import type { BbPluginApi } from "@get-bb/plugin-sdk";
+import type { Hub } from "./hub";
+
+/** То, что нужно из «weeek task deploys --json» (полная схема — в Hub, src/commands/task-deploys.ts). */
+interface Item {
+  uuid: string;
+  status: string;
+  commit: string | null;
+  createdAt: string;
+  finishedAt: string | null;
+  cold: string | null;
+}
+
+interface Stats {
+  totalMs: number;
+}
+
+export interface DeployTarget {
+  pr: { repo: string; number: number; base: string };
+  app: { uuid: string; name: string; environment: string | null };
+  state: "none" | "queued" | "building" | "cold" | "deployed" | "failed" | "cancelled";
+  label: string;
+  current: Item | null;
+  delivered: Item | null;
+  attempt: number | null;
+  history: Item[];
+  stats: { recent: Stats | null; all: Stats | null };
+  eta: string | null;
+  stalled: boolean;
+}
+
+interface Watch {
+  threadId: string;
+  taskId: number;
+  since: number;
+}
+
+const KEY = "deploy-watches";
+const EVERY_MS = 30_000;
+const MAX_MS = 60 * 60_000;
+/** Ещё не конец: ждём. Отменённый — обычно его сменит новый деплой после следующего push. */
+const PENDING = new Set(["none", "queued", "building", "cold", "cancelled"]);
+
+export const WATCH_NOTE =
+  "Слежу за деплоем: напишу в этот тред, когда он закончится. Не опрашивай — заверши ход.";
+
+const COLD: Record<string, string> = {
+  stuck: "build-сервер не поднялся — повтора не было",
+  "no-waker": "нет доступного build-сервера",
+};
+
+const hm = (iso: string | null | undefined) =>
+  iso
+    ? new Date(iso).toLocaleTimeString("ru-RU", { timeZone: "Europe/Moscow", hour: "2-digit", minute: "2-digit" })
+    : "—";
+
+const mins = (ms: number) => `${Math.max(1, Math.round(ms / 60_000))} мин`;
+const where = (t: DeployTarget) => `${t.app.name}${t.app.environment ? ` (${t.app.environment})` : ""}`;
+
+/** Один деплой одного приложения — одной фразой, даже если в нём несколько PR задачи. */
+function groups(targets: DeployTarget[]) {
+  const out = new Map<string, { t: DeployTarget; prs: number[] }>();
+
+  for (const t of targets) {
+    const key = [t.app.uuid, t.state, t.delivered?.uuid, t.current?.uuid, t.history[0]?.uuid].join("|");
+    const g = out.get(key);
+
+    if (g) g.prs.push(t.pr.number);
+    else out.set(key, { t, prs: [t.pr.number] });
+  }
+
+  return [...out.values()];
+}
+
+const withPrs = (prs: number[]) => `с PR #${prs.join(", #")}`;
+
+function done({ t, prs }: { t: DeployTarget; prs: number[] }) {
+  const d = t.delivered!;
+  const took = d.finishedAt ? Date.parse(d.finishedAt) - Date.parse(d.createdAt) : null;
+  const usual = t.stats.recent ? ` (обычно ${mins(t.stats.recent.totalMs).replace(" мин", "")})` : "";
+  const attempt = t.attempt && t.attempt > 1 ? `, ${t.attempt === 2 ? "со" : "с"} ${t.attempt}-й попытки` : "";
+
+  return `Деплой ${where(t)} ${withPrs(prs)} прошёл в ${hm(d.finishedAt)}${took ? `: ${mins(took)}${usual}` : ""}${attempt}.`;
+}
+
+function failed({ t, prs }: { t: DeployTarget; prs: number[] }) {
+  const d = t.history[0]!;
+  const cold = d.cold && COLD[d.cold] ? ` — ${COLD[d.cold]}` : "";
+
+  return `Деплой ${where(t)} ${withPrs(prs)} упал в ${hm(d.finishedAt ?? d.createdAt)}${d.commit && d.commit !== "HEAD" ? ` (коммит ${d.commit.slice(0, 7)})` : ""}${cold}. Подробности — coolify app ${t.app.uuid}.`;
+}
+
+/** Что сказать треду сейчас; null — ждём дальше. */
+export function verdict(targets: DeployTarget[], since: number, now = Date.now()): string | null {
+  if (!targets.length) return "";
+  const g = groups(targets);
+  const bad = g.filter((x) => x.t.state === "failed");
+
+  if (bad.length) {
+    const ok = g.filter((x) => x.t.state === "deployed").map(done);
+
+    return [...bad.map(failed), ...ok, "Ничего не перезапускай; что делать — реши с человеком."].join("\n");
+  }
+
+  if (g.every((x) => x.t.state === "deployed")) return [...g.map(done), "Продолжай по задаче."].join("\n");
+
+  const stalled = g.filter((x) => x.t.stalled);
+
+  if (stalled.length)
+    return [...stalled.map(({ t, prs }) => `Деплой ${where(t)} ${withPrs(prs)}: ${t.label}.`), "Сообщи человеку."].join(
+      "\n",
+    );
+
+  if (now - since > MAX_MS) {
+    return [
+      ...g
+        .filter((x) => PENDING.has(x.t.state))
+        .map(({ t, prs }) => `Деплой ${where(t)} ${withPrs(prs)} за час так и не закончился: ${t.label}.`),
+      "Сообщи человеку.",
+    ].join("\n");
+  }
+
+  return null;
+}
+
+export function deployWatcher(bb: BbPluginApi, hub: Hub) {
+  let watches: Watch[] | null = null;
+  let timer: ReturnType<typeof setInterval> | null = null;
+  let busy = false;
+
+  const load = async () => (watches ??= (await bb.storage.kv.get<Watch[]>(KEY).catch(() => null)) ?? []);
+  const save = () => bb.storage.kv.set(KEY, watches ?? []).catch(() => undefined);
+
+  const deploys = async (taskId: number): Promise<DeployTarget[]> => {
+    const r = await hub.run(["weeek", "task", "deploys", String(taskId), "--json"], "agent");
+
+    if (r.exitCode !== 0) throw new Error((r.stderr || r.stdout).trim());
+
+    return (JSON.parse(r.stdout) as { targets: DeployTarget[] }).targets;
+  };
+
+  const send = (threadId: string, text: string) =>
+    bb.sdk.threads.send({ threadId, mode: "queue-if-active", input: [{ type: "text", text: `EWK Hub: ${text}`, mentions: [] }] });
+
+  const tick = async () => {
+    if (busy) return;
+    busy = true;
+
+    try {
+      const list = await load();
+
+      for (const w of [...list]) {
+        let say: string | null;
+
+        try {
+          say = verdict(await deploys(w.taskId), w.since);
+        } catch {
+          // Hub недоступен — подождём, но не дольше часа.
+          say = Date.now() - w.since > MAX_MS ? "" : null;
+        }
+
+        if (say === null) continue;
+        if (say) await send(w.threadId, say).catch(() => undefined);
+        watches = (watches ?? []).filter((x) => x !== w);
+        await save();
+      }
+    } finally {
+      busy = false;
+      if (!watches?.length && timer) {
+        clearInterval(timer);
+        timer = null;
+      }
+    }
+  };
+
+  const start = () => {
+    timer ??= setInterval(() => void tick(), EVERY_MS);
+  };
+
+  // Слежка переживает перезапуск плагина.
+  void load().then((l) => l.length && start());
+
+  return {
+    /** Начать следить, если деплой задачи ещё не закончился. true — следим (и агенту можно завершить ход). */
+    async watch(threadId: string, taskId: number): Promise<boolean> {
+      const targets = await deploys(taskId).catch(() => []);
+
+      if (!targets.some((t) => PENDING.has(t.state))) return false;
+      const list = await load();
+
+      if (!list.some((w) => w.threadId === threadId && w.taskId === taskId)) {
+        list.push({ threadId, taskId, since: Date.now() });
+        await save();
+      }
+
+      start();
+
+      return true;
+    },
+  };
+}

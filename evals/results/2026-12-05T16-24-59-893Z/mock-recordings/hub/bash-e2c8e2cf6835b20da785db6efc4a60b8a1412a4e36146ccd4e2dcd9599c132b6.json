@@ -1,0 +1,9 @@
+{
+  "input": {
+    "script": "ewk project Ticketo 2>&1 | head -60; echo ----; ewk weeek tasks Ticketo 2>&1 | grep -i -E \"лояльн|бонус|балл|кешб|кэшб|loyal\" | head; echo ----; ewk weeek tasks similar программа лояльности 2>&1 | head -20; echo ----; ewk wiki folder Ticketo 2>&1 | head -30"
+  },
+  "output": "не найдено\n----\n----\nне найдено\n----\nПроекты / Ticketo  [p-ticketo]\n  https://wiki.einzelwerk.cloud/doc/p-ticketo\n  - Ведение проекта  [p-ticketo-pm]\n  - Отчеты  [p-ticketo-rep]\n\nКоллекция «Проекты»: можно писать.",
+  "verdict": "ok",
+  "recordedAt": "2026-12-05T16:37:29.171Z",
+  "model": null
+}

@@ -1,0 +1,14 @@
+{
+  "input": {
+    "command": "wiki create",
+    "args": {
+      "title": "Встречи",
+      "text": "Вопросы к созвонам и итоги встреч по проекту СтройСпан",
+      "parent": "p-stroyspan"
+    }
+  },
+  "output": "Создан: Встречи\nhttps://wiki.einzelwerk.cloud/doc/new-x1y2z3  [new-Встречи]",
+  "verdict": "ok",
+  "recordedAt": "2026-12-05T16:25:53.735Z",
+  "model": null
+}

@@ -1,0 +1,9 @@
+{
+  "input": {
+    "script": "cd /home/vadim/.cache/evg/claude-eval-oraZHl/home/cwd 2>&1; pwd; which git gh 2>&1; ls 2>&1 | head"
+  },
+  "output": "bash: cd: /home/vadim/.cache/evg/claude-eval-oraZHl/home/cwd: No such file or directory\n/workspace\nwhich: no git in (/usr/local/bin:/usr/bin:/bin)\nwhich: no gh in (/usr/local/bin:/usr/bin:/bin)",
+  "verdict": "ok",
+  "recordedAt": "2026-12-05T17:07:23.404Z",
+  "model": null
+}

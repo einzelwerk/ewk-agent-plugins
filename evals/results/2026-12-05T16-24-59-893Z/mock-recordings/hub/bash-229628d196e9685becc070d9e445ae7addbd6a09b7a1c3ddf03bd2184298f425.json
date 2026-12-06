@@ -1,0 +1,9 @@
+{
+  "input": {
+    "script": "ewk wiki tree p-volna-rep; echo ---; ewk wiki tree personal --depth 3"
+  },
+  "output": "Проекты / ВОЛНА / Отчёты  [p-volna-rep]\n\nОшибка: папка «p-volna-rep» пуста или не содержит документов.\nexit code: 0\n---\nPersonal  [col-personal]  можно писать\n\nexit code: 0",
+  "verdict": "ok",
+  "recordedAt": "2026-12-05T16:33:55.119Z",
+  "model": null
+}

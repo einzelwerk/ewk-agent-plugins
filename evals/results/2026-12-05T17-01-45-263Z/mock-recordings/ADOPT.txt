@@ -1,0 +1,72 @@
+To replay one on later runs (no model call), copy the file into the .replay/ directory shown after it - the one beside the mock that produced it. Each line carries the sha256 of the file as written; check the copy you take against the hash printed to the terminal (this file sits where the workload could still write):
+
+/home/vadim/projects/ewk-agent-plugins/evals/results/2026-12-05T17-01-45-263Z/mock-recordings/hub/bash-cbbaeac3a5a133ed6284371546f237043def8be21d847a0da9b8745901d1e72c.json  sha256=9d1b17b3f5555494a5e0c9f20ed5ea8ff7a0e55444c518283df51cf8147e1413
+    -> /home/vadim/projects/ewk-agent-plugins/plugins/ewk/evals/mocks/.replay/hub/
+/home/vadim/projects/ewk-agent-plugins/evals/results/2026-12-05T17-01-45-263Z/mock-recordings/hub/bash-0388182c48c9ff4f6855b4c5fddf918e71b879c38988a2dd8a4ac3a1003ecd13.json  sha256=46138a9c4ef5418e8efa48f77b0857edc0d3e31e788d876153f0a7982a460d12
+    -> /home/vadim/projects/ewk-agent-plugins/plugins/ewk/evals/mocks/.replay/hub/
+/home/vadim/projects/ewk-agent-plugins/evals/results/2026-12-05T17-01-45-263Z/mock-recordings/hub/bash-22a054600708d886d6385f6e10d617d731e9ddf08c3d826e399923ac3c9eca83.json  sha256=5258969cfba27f02328711b11d3ee568ab0cf4fed00220ab6832ab463fe7840a
+    -> /home/vadim/projects/ewk-agent-plugins/plugins/ewk/evals/mocks/.replay/hub/
+/home/vadim/projects/ewk-agent-plugins/evals/results/2026-12-05T17-01-45-263Z/mock-recordings/hub/ewk_write-c36e43e1a27c8c02811383bc2954218b38640472d77754c495323f4b83c1d212.json  sha256=af4c60e791d314ef9a7d8ea6047f2112f8597de45d7a2b5659e1d643dd58c47f
+    -> /home/vadim/projects/ewk-agent-plugins/plugins/ewk/evals/mocks/.replay/hub/
+/home/vadim/projects/ewk-agent-plugins/evals/results/2026-12-05T17-01-45-263Z/mock-recordings/hub/ewk_write-335ece0eb52ca1f88883bd144211bf012de2ace95dce6e936401cde4a5ffcf99.json  sha256=460398b9558b9ea342a5be4a89972a3c16d02d16628c5cb2e3aaa42bdd9db792
+    -> /home/vadim/projects/ewk-agent-plugins/plugins/ewk/evals/mocks/.replay/hub/
+/home/vadim/projects/ewk-agent-plugins/evals/results/2026-12-05T17-01-45-263Z/mock-recordings/hub/bash-5be7b7aef48a8462b4ef689b84456e9d7ecb4674cead6e577be3306034469dd3.json  sha256=67ed5036eb712d9a16daeb824e35f42d27c3c2e33a3e17824e3a42b9d2918e69
+    -> /home/vadim/projects/ewk-agent-plugins/plugins/ewk/evals/mocks/.replay/hub/
+/home/vadim/projects/ewk-agent-plugins/evals/results/2026-12-05T17-01-45-263Z/mock-recordings/hub/ewk_write-fe633bb73aa45ed76f9573e9be385dfa1bef06dc38108ee3ce4ac8acb5574f0a.json  sha256=544f452f851669cf0b5454c47f46c8b3d91d2245c7505f554cc40d039befcb7d
+    -> /home/vadim/projects/ewk-agent-plugins/plugins/ewk/evals/mocks/.replay/hub/
+/home/vadim/projects/ewk-agent-plugins/evals/results/2026-12-05T17-01-45-263Z/mock-recordings/hub/bash-4c235b04cafe5b80a514e4cee22821999fac7cab539055bc816daa7fac9b3c64.json  sha256=edfe92211df1e53c3dcc83c6c223c578b56a74f324625f883d29873ec12920ad
+    -> /home/vadim/projects/ewk-agent-plugins/plugins/ewk/evals/estimate-from-weeek-task/mocks/.replay/hub/
+/home/vadim/projects/ewk-agent-plugins/evals/results/2026-12-05T17-01-45-263Z/mock-recordings/hub/ewk_file-94cb05f97b788af0b56234a8cd025b3ca105426d077e5296e769c52380b0a368.json  sha256=4dec8475bc5f10a799b3ff1feee870ced6ba77e91f9c124ffd8e239869348d5d
+    -> /home/vadim/projects/ewk-agent-plugins/plugins/ewk/evals/estimate-from-weeek-task/mocks/.replay/hub/
+/home/vadim/projects/ewk-agent-plugins/evals/results/2026-12-05T17-01-45-263Z/mock-recordings/hub/bash-e710522417b76cad6ef87887d03e089574c61a9ce49c6787c0491008fb3452e3.json  sha256=4ae31bff1edcd2686891e47df91369cd9f5931d3981444ac71a5c14e34c8a917
+    -> /home/vadim/projects/ewk-agent-plugins/plugins/ewk/evals/estimate-from-weeek-task/mocks/.replay/hub/
+/home/vadim/projects/ewk-agent-plugins/evals/results/2026-12-05T17-01-45-263Z/mock-recordings/hub/bash-ac7b5156fb10887c44f09314dfad0fa7779ba7b848b4a877ab4a027ad6669a98.json  sha256=0bb98b347a8d0dd3d5d54f32d11dcdd08ab8de6151d8bab4f1dd22b31d2f9ec0
+    -> /home/vadim/projects/ewk-agent-plugins/plugins/ewk/evals/estimate-from-weeek-task/mocks/.replay/hub/
+/home/vadim/projects/ewk-agent-plugins/evals/results/2026-12-05T17-01-45-263Z/mock-recordings/hub/bash-7c6c5a5b1bc9da08df4f9d731b49bc2daa75d5f6856a4aa86f187ad3c502ac5c.json  sha256=a66462e4db51b405f07ec5286a3c0ebac5b4109492825f7b7faba7ab766958eb
+    -> /home/vadim/projects/ewk-agent-plugins/plugins/ewk/evals/estimate-from-weeek-task/mocks/.replay/hub/
+/home/vadim/projects/ewk-agent-plugins/evals/results/2026-12-05T17-01-45-263Z/mock-recordings/hub/bash-6b2d5a1229b7037d4db2d823586da1f13ce0085d2c3067d556a559be9465086a.json  sha256=fe7fc2c109c0dec6e13cc2670d21d08c62d06272ad0bff8491ba96a675ae05ed
+    -> /home/vadim/projects/ewk-agent-plugins/plugins/ewk/evals/estimate-from-weeek-task/mocks/.replay/hub/
+/home/vadim/projects/ewk-agent-plugins/evals/results/2026-12-05T17-01-45-263Z/mock-recordings/hub/ewk_write-d85d94588cbfb0176e5797eec9c2f860e883bddd87aa190b163fdc41c8e59480.json  sha256=0d8d05d4ed3a627a3fcacf1d40c7b53cef22f12a44295a5cd88819aa705ed4a4
+    -> /home/vadim/projects/ewk-agent-plugins/plugins/ewk/evals/estimate-from-weeek-task/mocks/.replay/hub/
+/home/vadim/projects/ewk-agent-plugins/evals/results/2026-12-05T17-01-45-263Z/mock-recordings/hub/ewk_write-ed3a530ed2364a118bcd36c4f37efece6f334ad659e8d0696980c6af8d1608b1.json  sha256=a076b3214af647098fed818149c8b3234e50a354f1fc655eac342d053ce8a79c
+    -> /home/vadim/projects/ewk-agent-plugins/plugins/ewk/evals/estimate-from-weeek-task/mocks/.replay/hub/
+/home/vadim/projects/ewk-agent-plugins/evals/results/2026-12-05T17-01-45-263Z/mock-recordings/hub/bash-2deed4f50ff94b7e39b6ef5fd5583d33b198ad4f2bf6749abf950eee05cd3819.json  sha256=2bc7e3c0db27a3f9f477e792f6f63ea3f4bb008933753d7a793d2cf59e4682d2
+    -> /home/vadim/projects/ewk-agent-plugins/plugins/ewk/evals/mocks/.replay/hub/
+/home/vadim/projects/ewk-agent-plugins/evals/results/2026-12-05T17-01-45-263Z/mock-recordings/hub/ewk_write-8552ca7ec05d44784fa96436261c998ab8f76cceeca0fd7f3f568bcbb36104a1.json  sha256=af4a5b016957eb639f8a8637e9ae022ff9fad38c7409fc050563d84b9ce84e17
+    -> /home/vadim/projects/ewk-agent-plugins/plugins/ewk/evals/mocks/.replay/hub/
+/home/vadim/projects/ewk-agent-plugins/evals/results/2026-12-05T17-01-45-263Z/mock-recordings/hub/bash-094eb66f7b40eaebfa178f2e5b70e42eaf0dbb93df7ed620063b599b1c49b2b1.json  sha256=09bef14efb01bea8a6fa958dc2064b123f31d6f7f9a16a52f87e0b17dca3d371
+    -> /home/vadim/projects/ewk-agent-plugins/plugins/ewk/evals/no-rights-falls-back-to-personal/mocks/.replay/hub/
+/home/vadim/projects/ewk-agent-plugins/evals/results/2026-12-05T17-01-45-263Z/mock-recordings/hub/bash-03c71dc9e04c5ae6c412cb5e42920f54eac27550be9b51b3c2f633f45920847d.json  sha256=d13228448b7f55dedfdbc8f062cc9b97234d943e3b2cbd3f2ddd0456d2e6d8b7
+    -> /home/vadim/projects/ewk-agent-plugins/plugins/ewk/evals/no-rights-falls-back-to-personal/mocks/.replay/hub/
+/home/vadim/projects/ewk-agent-plugins/evals/results/2026-12-05T17-01-45-263Z/mock-recordings/hub/ewk_write-a933b20c95c3a9b096c1f94ce9a4b49b8b1aabb8e04259ba3d8d81ed60164643.json  sha256=8ae8c8406ee3226f77956ecf1863ee3454fe49f955cc3cd9a4cff7f48366c5a4
+    -> /home/vadim/projects/ewk-agent-plugins/plugins/ewk/evals/no-rights-falls-back-to-personal/mocks/.replay/hub/
+/home/vadim/projects/ewk-agent-plugins/evals/results/2026-12-05T17-01-45-263Z/mock-recordings/hub/ewk_write-19b79e1d19663dc687b709194c6dd9f73e0fdc605debea0bd1bd0a237edc66a3.json  sha256=16d4600f33ae88da7a05b4e0b343de724893be25f61e3d93672c09a11a5c9365
+    -> /home/vadim/projects/ewk-agent-plugins/plugins/ewk/evals/no-rights-falls-back-to-personal/mocks/.replay/hub/
+/home/vadim/projects/ewk-agent-plugins/evals/results/2026-12-05T17-01-45-263Z/mock-recordings/hub/ewk_write-1b726368b2a6a359a71285c0bc1092e91c4942f5a4099a8141e97b500c4d07a4.json  sha256=68ba2bef1b0551b968aba8dc7a204cecb8c6c9ffbd7a4a2968842f2f87ca9821
+    -> /home/vadim/projects/ewk-agent-plugins/plugins/ewk/evals/no-rights-falls-back-to-personal/mocks/.replay/hub/
+/home/vadim/projects/ewk-agent-plugins/evals/results/2026-12-05T17-01-45-263Z/mock-recordings/hub/bash-f312654c0190444c4643b4590933df658499d62e685280e984d88eebd2565be9.json  sha256=daf1d2b5afd9d10f9e371e0aa869f77810dad682c80ba376f593006ae8c7bf3d
+    -> /home/vadim/projects/ewk-agent-plugins/plugins/ewk/evals/mocks/.replay/hub/
+/home/vadim/projects/ewk-agent-plugins/evals/results/2026-12-05T17-01-45-263Z/mock-recordings/hub/bash-ff67a3153ce4998c3ad2ba3a314feee611eabf7e01d02e151aefae22fc389ef4.json  sha256=01d907e49a01eeda1d2319787c5b90e1dd1cdc41c86c813460e9da160c788cb4
+    -> /home/vadim/projects/ewk-agent-plugins/plugins/ewk/evals/mocks/.replay/hub/
+/home/vadim/projects/ewk-agent-plugins/evals/results/2026-12-05T17-01-45-263Z/mock-recordings/hub/bash-3e3ed23541d07278b6e911b800ea672c423334a52a2784f674eca973048acfc4.json  sha256=67f64885b13b9dc11d8d9341de50d635faae08cdc31ad6192f2d20ac6c45493a
+    -> /home/vadim/projects/ewk-agent-plugins/plugins/ewk/evals/mocks/.replay/hub/
+/home/vadim/projects/ewk-agent-plugins/evals/results/2026-12-05T17-01-45-263Z/mock-recordings/hub/ewk_write-9b7fb640004e402768f24fe72b7ac703461afd5f622b9467bf2fe57fd8ff8167.json  sha256=ccb0d45c8220bf5190fc3ae65413388ada78d29317d4220acb8554bf670f58ad
+    -> /home/vadim/projects/ewk-agent-plugins/plugins/ewk/evals/mocks/.replay/hub/
+/home/vadim/projects/ewk-agent-plugins/evals/results/2026-12-05T17-01-45-263Z/mock-recordings/hub/ewk_write-2986e8a00f1fd9c059037ff94efb97c881178f691c5525680c6615cfeacd2524.json  sha256=9b62401312cee199f3e0f9f91f925c60ef8a34df717ef70ed9d33421cfb94194
+    -> /home/vadim/projects/ewk-agent-plugins/plugins/ewk/evals/mocks/.replay/hub/
+/home/vadim/projects/ewk-agent-plugins/evals/results/2026-12-05T17-01-45-263Z/mock-recordings/hub/bash-df99fbe35ecfd12a088b33ff729ba7ff00263a930ec28d0107d52aa9adc2f2ad.json  sha256=487235b0c62aab6d67bdc60c3d002ae5bf1b891c762e75fb1863b7dbaa872fb6
+    -> /home/vadim/projects/ewk-agent-plugins/plugins/ewk/evals/mocks/.replay/hub/
+/home/vadim/projects/ewk-agent-plugins/evals/results/2026-12-05T17-01-45-263Z/mock-recordings/hub/bash-7ac5d2f846a573987a6b6d4fd0a24b79f766154d84622cc81e90998ada1c0fb6.json  sha256=a5cd2b03449fcf3ff024f64609b3c7bf636bb9bc2e20be1dfb312490bfb6449b
+    -> /home/vadim/projects/ewk-agent-plugins/plugins/ewk/evals/mocks/.replay/hub/
+/home/vadim/projects/ewk-agent-plugins/evals/results/2026-12-05T17-01-45-263Z/mock-recordings/hub/bash-efa13ef221b44a329d8f8fa4f5c874a165b2f6f215abd6692d3f0caf6b91e0c1.json  sha256=afef956980bb33ef9354cf177de66ac04085f71238d212c591c35264a4cef86b
+    -> /home/vadim/projects/ewk-agent-plugins/plugins/ewk/evals/mocks/.replay/hub/
+/home/vadim/projects/ewk-agent-plugins/evals/results/2026-12-05T17-01-45-263Z/mock-recordings/hub/bash-aa6f48a491fd3939296941c0e0d43322b004c6f554bd0f249baf3d510c63e438.json  sha256=4707d61150ca20c0295ccc474de55eed50c9eb500736d1a24a152334af2e21da
+    -> /home/vadim/projects/ewk-agent-plugins/plugins/ewk/evals/updates-existing-doc/mocks/.replay/hub/
+/home/vadim/projects/ewk-agent-plugins/evals/results/2026-12-05T17-01-45-263Z/mock-recordings/hub/bash-7f2a67a1d44bcabb6a87fcad6002788c653bb2111f4636cf233f9ee9613b56c3.json  sha256=1051e2a2c31065e00578d7be359419c2b71ce2bd3afb6776c6d62af201fbfd90
+    -> /home/vadim/projects/ewk-agent-plugins/plugins/ewk/evals/updates-existing-doc/mocks/.replay/hub/
+/home/vadim/projects/ewk-agent-plugins/evals/results/2026-12-05T17-01-45-263Z/mock-recordings/hub/bash-10fc652377be20c003026715f62c7759d328f59d3d075870e659b6a4836fcf1e.json  sha256=07f9fed263c4e70a5cee777cfd093ae20686304a83e2f3e1ce3704f41e4d0114
+    -> /home/vadim/projects/ewk-agent-plugins/plugins/ewk/evals/updates-existing-doc/mocks/.replay/hub/
+/home/vadim/projects/ewk-agent-plugins/evals/results/2026-12-05T17-01-45-263Z/mock-recordings/hub/ewk_write-784475da67bac2b103ca9dd43764274b2b6feb76610541f04109d6ecc0ae2167.json  sha256=793aa6e98eabef0f243779e321470e44f1d3840a933aa0beb4e5a9cb9ac1ad01
+    -> /home/vadim/projects/ewk-agent-plugins/plugins/ewk/evals/updates-existing-doc/mocks/.replay/hub/
+/home/vadim/projects/ewk-agent-plugins/evals/results/2026-12-05T17-01-45-263Z/mock-recordings/hub/ewk_write-fa63618ecb1ce08b56aadb7e2fd1286371207a6a6342013e800b41bcb5d79b70.json  sha256=6411142b3df57ae0886a648c784d2f7e629e8bc20240b0fc550419ff5cd0c2ef
+    -> /home/vadim/projects/ewk-agent-plugins/plugins/ewk/evals/updates-existing-doc/mocks/.replay/hub/

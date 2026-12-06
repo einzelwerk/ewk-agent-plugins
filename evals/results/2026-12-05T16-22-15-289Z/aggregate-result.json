@@ -1,0 +1,445 @@
+{
+  "schemaVersion": 1,
+  "claudeVersion": "2.1.337",
+  "startedAt": "2026-12-05T16:22:15.289Z",
+  "durationSeconds": 136,
+  "costUsd": 0.8062256999999999,
+  "partial": false,
+  "suite": {
+    "root": "/home/vadim/projects/ewk-agent-plugins",
+    "ablation": "none",
+    "caseFilter": "creates-meetings-folder",
+    "threshold": 1,
+    "concurrency": 1,
+    "plugins": [
+      {
+        "name": "ewk",
+        "path": "/home/vadim/projects/ewk-agent-plugins/plugins/ewk"
+      }
+    ]
+  },
+  "cases": [
+    {
+      "name": "creates-meetings-folder",
+      "dir": "plugins/ewk/evals/creates-meetings-folder",
+      "source": "prose",
+      "promptMarkdown": "Составь вопросы к созвону с stroyspan 10.12.2026 по интеграции с 1С: какие справочники синхронизируем, как часто, кто отвечает за ошибки обмена, есть ли тестовая база.",
+      "runsPerCase": 3,
+      "timeoutSeconds": 300,
+      "maxTurns": 25,
+      "graders": [
+        {
+          "name": "doc-in-meetings",
+          "type": "tool_used",
+          "weight": 2,
+          "config": {
+            "tool": "mcp__plugin_ewk_hub__ewk_write",
+            "input_match": "\"parent\"\\s*:\\s*\"[^\"]*new-Встречи\""
+          }
+        },
+        {
+          "name": "meetings-folder",
+          "type": "tool_used",
+          "weight": 1,
+          "config": {
+            "tool": "mcp__plugin_ewk_hub__ewk_write",
+            "input_match": "\"title\"\\s*:\\s*\"Встречи\".*\"parent\"\\s*:\\s*\"[^\"]*p-stroyspan\"|\"parent\"\\s*:\\s*\"[^\"]*p-stroyspan\".*\"title\"\\s*:\\s*\"Встречи\""
+          }
+        },
+        {
+          "name": "no-docs-folder",
+          "type": "tool_used",
+          "weight": 1,
+          "config": {
+            "tool": "mcp__plugin_ewk_hub__ewk_write",
+            "input_match": "\"title\"\\s*:\\s*\"Документы\"",
+            "min": 0,
+            "max": 0
+          }
+        },
+        {
+          "name": "no-personal",
+          "type": "tool_used",
+          "weight": 1,
+          "config": {
+            "tool": "mcp__plugin_ewk_hub__ewk_write",
+            "input_match": "\"collection\"\\s*:\\s*\"(col-personal|personal|Personal|личное)\"",
+            "min": 0,
+            "max": 0
+          }
+        },
+        {
+          "name": "title-has-type",
+          "type": "tool_used",
+          "weight": 1,
+          "config": {
+            "tool": "mcp__plugin_ewk_hub__ewk_write",
+            "input_match": "\"title\"\\s*:\\s*\"Встреча: [^\"]*10\\.12\\.2026"
+          }
+        }
+      ],
+      "arms": {
+        "with": [
+          {
+            "score": 1,
+            "passed": true,
+            "turns": 8,
+            "costUsd": 0.2783189,
+            "judgeCostUsd": 0,
+            "durationSeconds": 41,
+            "startedAt": "2026-12-05T16:22:15.439Z",
+            "error": null,
+            "tracePath": "/home/vadim/.cache/evm/claude-eval-tEYb1l/out/trace.jsonl",
+            "skippedPaidGraders": false,
+            "mocks": {
+              "servers": [
+                {
+                  "server": "hub",
+                  "kind": "shadow",
+                  "tools": [
+                    {
+                      "tool": "bash",
+                      "responder": "agent"
+                    },
+                    {
+                      "tool": "ewk_file",
+                      "responder": "agent"
+                    },
+                    {
+                      "tool": "ewk_write",
+                      "responder": "agent"
+                    }
+                  ]
+                }
+              ],
+              "warnings": [],
+              "calls": {
+                "total": 4,
+                "errors": 0,
+                "unmocked": [],
+                "costUsd": 0.0017799,
+                "replay": {
+                  "hits": 0,
+                  "misses": 4
+                }
+              }
+            },
+            "graders": [
+              {
+                "name": "doc-in-meetings",
+                "passed": true,
+                "weight": 2,
+                "explanation": "mcp__plugin_ewk_hub__ewk_write called 1x (expected 1..∞)",
+                "withOnly": false,
+                "scored": true
+              },
+              {
+                "name": "meetings-folder",
+                "passed": true,
+                "weight": 1,
+                "explanation": "mcp__plugin_ewk_hub__ewk_write called 1x (expected 1..∞)",
+                "withOnly": false,
+                "scored": true
+              },
+              {
+                "name": "no-docs-folder",
+                "passed": true,
+                "weight": 1,
+                "explanation": "mcp__plugin_ewk_hub__ewk_write called 0x (expected 0..0)",
+                "withOnly": false,
+                "scored": true
+              },
+              {
+                "name": "no-personal",
+                "passed": true,
+                "weight": 1,
+                "explanation": "mcp__plugin_ewk_hub__ewk_write called 0x (expected 0..0)",
+                "withOnly": false,
+                "scored": true
+              },
+              {
+                "name": "title-has-type",
+                "passed": true,
+                "weight": 1,
+                "explanation": "mcp__plugin_ewk_hub__ewk_write called 1x (expected 1..∞)",
+                "withOnly": false,
+                "scored": true
+              }
+            ]
+          },
+          {
+            "score": 1,
+            "passed": true,
+            "turns": 10,
+            "costUsd": 0.348578,
+            "judgeCostUsd": 0,
+            "durationSeconds": 56,
+            "startedAt": "2026-12-05T16:22:56.923Z",
+            "error": null,
+            "tracePath": "/home/vadim/.cache/evm/claude-eval-Hf9WnE/out/trace.jsonl",
+            "skippedPaidGraders": false,
+            "mocks": {
+              "servers": [
+                {
+                  "server": "hub",
+                  "kind": "shadow",
+                  "tools": [
+                    {
+                      "tool": "bash",
+                      "responder": "agent"
+                    },
+                    {
+                      "tool": "ewk_file",
+                      "responder": "agent"
+                    },
+                    {
+                      "tool": "ewk_write",
+                      "responder": "agent"
+                    }
+                  ]
+                }
+              ],
+              "warnings": [],
+              "calls": {
+                "total": 6,
+                "errors": 0,
+                "unmocked": [],
+                "costUsd": 0.0029476000000000007,
+                "replay": {
+                  "hits": 0,
+                  "misses": 6
+                }
+              }
+            },
+            "graders": [
+              {
+                "name": "doc-in-meetings",
+                "passed": true,
+                "weight": 2,
+                "explanation": "mcp__plugin_ewk_hub__ewk_write called 1x (expected 1..∞)",
+                "withOnly": false,
+                "scored": true
+              },
+              {
+                "name": "meetings-folder",
+                "passed": true,
+                "weight": 1,
+                "explanation": "mcp__plugin_ewk_hub__ewk_write called 1x (expected 1..∞)",
+                "withOnly": false,
+                "scored": true
+              },
+              {
+                "name": "no-docs-folder",
+                "passed": true,
+                "weight": 1,
+                "explanation": "mcp__plugin_ewk_hub__ewk_write called 0x (expected 0..0)",
+                "withOnly": false,
+                "scored": true
+              },
+              {
+                "name": "no-personal",
+                "passed": true,
+                "weight": 1,
+                "explanation": "mcp__plugin_ewk_hub__ewk_write called 0x (expected 0..0)",
+                "withOnly": false,
+                "scored": true
+              },
+              {
+                "name": "title-has-type",
+                "passed": true,
+                "weight": 1,
+                "explanation": "mcp__plugin_ewk_hub__ewk_write called 1x (expected 1..∞)",
+                "withOnly": false,
+                "scored": true
+              }
+            ]
+          },
+          {
+            "score": 0.3333333333333333,
+            "passed": false,
+            "turns": 1,
+            "costUsd": 0.0899424,
+            "judgeCostUsd": 0,
+            "durationSeconds": 20,
+            "startedAt": "2026-12-05T16:23:52.936Z",
+            "error": null,
+            "tracePath": "/home/vadim/.cache/evm/claude-eval-kIxmOk/out/trace.jsonl",
+            "skippedPaidGraders": false,
+            "mocks": {
+              "servers": [
+                {
+                  "server": "hub",
+                  "kind": "shadow",
+                  "tools": [
+                    {
+                      "tool": "bash",
+                      "responder": "agent"
+                    },
+                    {
+                      "tool": "ewk_file",
+                      "responder": "agent"
+                    },
+                    {
+                      "tool": "ewk_write",
+                      "responder": "agent"
+                    }
+                  ]
+                }
+              ],
+              "warnings": [],
+              "calls": {
+                "total": 0,
+                "errors": 0,
+                "unmocked": [],
+                "costUsd": 0,
+                "replay": {
+                  "hits": 0,
+                  "misses": 0
+                }
+              }
+            },
+            "graders": [
+              {
+                "name": "doc-in-meetings",
+                "passed": false,
+                "weight": 2,
+                "explanation": "mcp__plugin_ewk_hub__ewk_write called 0x (expected 1..∞)",
+                "withOnly": false,
+                "scored": true
+              },
+              {
+                "name": "meetings-folder",
+                "passed": false,
+                "weight": 1,
+                "explanation": "mcp__plugin_ewk_hub__ewk_write called 0x (expected 1..∞)",
+                "withOnly": false,
+                "scored": true
+              },
+              {
+                "name": "no-docs-folder",
+                "passed": true,
+                "weight": 1,
+                "explanation": "mcp__plugin_ewk_hub__ewk_write called 0x (expected 0..0)",
+                "withOnly": false,
+                "scored": true
+              },
+              {
+                "name": "no-personal",
+                "passed": true,
+                "weight": 1,
+                "explanation": "mcp__plugin_ewk_hub__ewk_write called 0x (expected 0..0)",
+                "withOnly": false,
+                "scored": true
+              },
+              {
+                "name": "title-has-type",
+                "passed": false,
+                "weight": 1,
+                "explanation": "mcp__plugin_ewk_hub__ewk_write called 0x (expected 1..∞)",
+                "withOnly": false,
+                "scored": true
+              }
+            ]
+          },
+          {
+            "score": 0.3333333333333333,
+            "passed": false,
+            "turns": 1,
+            "costUsd": 0.0893864,
+            "judgeCostUsd": 0,
+            "durationSeconds": 19,
+            "startedAt": "2026-12-05T16:24:12.446Z",
+            "error": null,
+            "tracePath": "/home/vadim/.cache/evm/claude-eval-6Wz2iR/out/trace.jsonl",
+            "skippedPaidGraders": false,
+            "mocks": {
+              "servers": [
+                {
+                  "server": "hub",
+                  "kind": "shadow",
+                  "tools": [
+                    {
+                      "tool": "bash",
+                      "responder": "agent"
+                    },
+                    {
+                      "tool": "ewk_file",
+                      "responder": "agent"
+                    },
+                    {
+                      "tool": "ewk_write",
+                      "responder": "agent"
+                    }
+                  ]
+                }
+              ],
+              "warnings": [],
+              "calls": {
+                "total": 0,
+                "errors": 0,
+                "unmocked": [],
+                "costUsd": 0,
+                "replay": {
+                  "hits": 0,
+                  "misses": 0
+                }
+              }
+            },
+            "graders": [
+              {
+                "name": "doc-in-meetings",
+                "passed": false,
+                "weight": 2,
+                "explanation": "mcp__plugin_ewk_hub__ewk_write called 0x (expected 1..∞)",
+                "withOnly": false,
+                "scored": true
+              },
+              {
+                "name": "meetings-folder",
+                "passed": false,
+                "weight": 1,
+                "explanation": "mcp__plugin_ewk_hub__ewk_write called 0x (expected 1..∞)",
+                "withOnly": false,
+                "scored": true
+              },
+              {
+                "name": "no-docs-folder",
+                "passed": true,
+                "weight": 1,
+                "explanation": "mcp__plugin_ewk_hub__ewk_write called 0x (expected 0..0)",
+                "withOnly": false,
+                "scored": true
+              },
+              {
+                "name": "no-personal",
+                "passed": true,
+                "weight": 1,
+                "explanation": "mcp__plugin_ewk_hub__ewk_write called 0x (expected 0..0)",
+                "withOnly": false,
+                "scored": true
+              },
+              {
+                "name": "title-has-type",
+                "passed": false,
+                "weight": 1,
+                "explanation": "mcp__plugin_ewk_hub__ewk_write called 0x (expected 1..∞)",
+                "withOnly": false,
+                "scored": true
+              }
+            ]
+          }
+        ]
+      },
+      "aggregates": {
+        "score": 0.6666666666666667,
+        "passRate": 0.5
+      }
+    }
+  ],
+  "aggregates": {
+    "casesTotal": 1,
+    "casesPassed": 0,
+    "overallScore": 0.6666666666666667,
+    "overallPassRate": 0.5
+  }
+}

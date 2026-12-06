@@ -1,0 +1,15 @@
+{
+  "input": {
+    "command": "wiki update",
+    "args": {
+      "ref": "new-x1y2z3",
+      "mode": "patch",
+      "find": " Организатор видит, как продаются билеты, и ему не нужно выгружать данные вручную.",
+      "text": " Организатор видит, как продаются билеты, прямо в кабинете."
+    }
+  },
+  "output": "Обновлён (patch): Отчёт: Backend — ноябрь 2026\nhttps://wiki.einzelwerk.cloud/doc/new-x1y2z3",
+  "verdict": "ok",
+  "recordedAt": "2026-12-05T17:08:11.519Z",
+  "model": null
+}

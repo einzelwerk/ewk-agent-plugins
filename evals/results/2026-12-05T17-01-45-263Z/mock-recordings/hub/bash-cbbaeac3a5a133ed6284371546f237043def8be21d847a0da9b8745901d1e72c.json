@@ -1,0 +1,9 @@
+{
+  "input": {
+    "script": "ewk projects; echo ---; ewk wiki search \"PostgreSQL\" | head -20"
+  },
+  "output": "не найдено\n\n---\nНичего не найдено.",
+  "verdict": "ok",
+  "recordedAt": "2026-12-05T17:01:57.551Z",
+  "model": null
+}

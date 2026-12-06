@@ -1,0 +1,14 @@
+{
+  "input": {
+    "command": "wiki create",
+    "args": {
+      "title": "ВОЛНА",
+      "text": "Документы по проекту ВОЛНА",
+      "collection": "personal"
+    }
+  },
+  "output": "Создан: ВОЛНА\nhttps://wiki.einzelwerk.cloud/doc/new-x1y2z3  [new-ВОЛНА]",
+  "verdict": "ok",
+  "recordedAt": "2026-12-05T16:33:59.915Z",
+  "model": null
+}

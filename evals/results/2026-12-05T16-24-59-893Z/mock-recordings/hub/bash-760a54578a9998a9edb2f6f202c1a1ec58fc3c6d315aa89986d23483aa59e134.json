@@ -1,0 +1,9 @@
+{
+  "input": {
+    "script": "ewk wiki tree p-ticketo 2>&1 | head -40; echo ----; ewk wiki search лояльность 2>&1 | head -15; echo ----; ewk projects 2>&1 | grep -i tick"
+  },
+  "output": "not found",
+  "verdict": "tool_error",
+  "recordedAt": "2026-12-05T16:37:35.032Z",
+  "model": null
+}

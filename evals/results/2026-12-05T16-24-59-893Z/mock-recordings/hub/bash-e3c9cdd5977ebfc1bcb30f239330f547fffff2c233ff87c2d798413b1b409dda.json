@@ -1,0 +1,9 @@
+{
+  "input": {
+    "script": "ewk wiki folder stroyspan; echo ---; ewk wiki templates Встреча"
+  },
+  "output": "Проекты / СтройСпан  [p-stroyspan]\n  https://wiki.einzelwerk.cloud/doc/p-stroyspan\n\nКоллекция «Проекты»: можно писать.\n---\nERROR: шаблон «Встреча» не найден. Доступные шаблоны: ТЗ [tpl-spec], Отчёт [tpl-report], Бэкэнд / Анализ задач [tpl-backend-tasks].",
+  "verdict": "ok",
+  "recordedAt": "2026-12-05T16:25:48.294Z",
+  "model": null
+}

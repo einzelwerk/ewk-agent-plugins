@@ -1,0 +1,9 @@
+{
+  "input": {
+    "script": "ewk wiki tree p-ticketo-rep --json | head -50"
+  },
+  "output": "{\"id\":\"p-ticketo-rep\",\"title\":\"Отчеты\",\"path\":\"Проекты / Отчеты\",\"children\":[{\"title\":\"Отчёт\",\"id\":null,\"children\":[]}]}",
+  "verdict": "ok",
+  "recordedAt": "2026-12-05T16:35:38.328Z",
+  "model": null
+}

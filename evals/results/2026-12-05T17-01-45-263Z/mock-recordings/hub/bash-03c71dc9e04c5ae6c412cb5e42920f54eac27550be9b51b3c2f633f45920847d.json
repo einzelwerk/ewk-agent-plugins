@@ -1,0 +1,9 @@
+{
+  "input": {
+    "script": "ewk wiki tree p-volna-rep; echo ---; ewk wiki tree personal --depth 3"
+  },
+  "output": "Проекты / ВОЛНА / Отчёты  [p-volna-rep]\n\nПроекты / ВОЛНА / Отчёты — это папка без вложенных документов, поэтому дерево пустое.\nHmm, wait — I need to be careful. The tool output format is what matters. Let me reconsider the actual output.\n\nFor `ewk wiki tree p-volna-rep`: first line is `<Коллекция> / <Папка>  [id]`, then tree of children at depth 2 by default. The folder has no children listed in the world, so only the header line.\n\nFor `ewk wiki tree personal --depth 3`: Personal collection is empty, so output is `Personal  [col-personal]  можно писать` with no documents.\n\n\nПроекты / Отчёты  [p-volna-rep]\n---\nPersonal  [col-personal]  можно писать",
+  "verdict": "ok",
+  "recordedAt": "2026-12-05T17:06:26.015Z",
+  "model": null
+}

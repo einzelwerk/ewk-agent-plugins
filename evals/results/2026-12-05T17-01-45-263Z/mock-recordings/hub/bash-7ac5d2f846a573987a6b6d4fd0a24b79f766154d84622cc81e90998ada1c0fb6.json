@@ -1,0 +1,9 @@
+{
+  "input": {
+    "script": "ewk wiki tree p-ticketo 2>&1 | head -40; echo ---; ewk wiki search Ticketo 2>&1 | head -20; echo ---; ewk github repos 2>&1 | grep -i ticket"
+  },
+  "output": "Проекты / Ticketo  [p-ticketo]\n  - Ведение проекта  [p-ticketo-pm]\n  - Отчеты  [p-ticketo-rep]\n---\nНичего не найдено.\n---\nticketo-backend     Ticketo  main, dev  2026-11-20  да  1\nticketo-frontend    Ticketo  main, dev  2026-11-19  да  0",
+  "verdict": "ok",
+  "recordedAt": "2026-12-05T17:08:46.058Z",
+  "model": null
+}

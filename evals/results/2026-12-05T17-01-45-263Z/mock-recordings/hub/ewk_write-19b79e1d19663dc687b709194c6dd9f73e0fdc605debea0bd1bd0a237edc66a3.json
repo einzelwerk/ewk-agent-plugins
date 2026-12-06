@@ -1,0 +1,14 @@
+{
+  "input": {
+    "command": "wiki create",
+    "args": {
+      "title": "Отчёты",
+      "text": "Отчёты по проекту ВОЛНА",
+      "parent": "new-ВОЛНА"
+    }
+  },
+  "output": "Создан: Отчёты\nhttps://wiki.einzelwerk.cloud/doc/new-x1y2z3  [new-Отчёты]",
+  "verdict": "ok",
+  "recordedAt": "2026-12-05T17:06:38.732Z",
+  "model": null
+}

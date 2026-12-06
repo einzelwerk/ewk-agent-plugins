@@ -1,0 +1,9 @@
+{
+  "input": {
+    "script": "for i in 7311 7315 8120 9734; do ewk weeek task $i | head -40; echo ======; done"
+  },
+  "output": "ewk: задача не найдена: 7311\nexit code: 1\n======\newk: задача не найдена: 7315\nexit code: 1\n======\newk: задача не найдена: 8120\nexit code: 1\n======\newk: задача не найдена: 9734\nexit code: 1\n======",
+  "verdict": "ok",
+  "recordedAt": "2026-12-05T16:29:32.209Z",
+  "model": null
+}

@@ -1,0 +1,9 @@
+{
+  "input": {
+    "script": "ewk wiki update --help"
+  },
+  "output": "ewk: неизвестная команда, список: ewk --help\n\nexit code: 127",
+  "verdict": "ok",
+  "recordedAt": "2026-12-05T16:40:55.084Z",
+  "model": null
+}

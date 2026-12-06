@@ -1,0 +1,9 @@
+{
+  "input": {
+    "script": "ewk wiki tree p-ticketo-rep"
+  },
+  "output": "Отчеты / Ticketo  [p-ticketo-rep]\n\nTicketo's \"Отчеты\" folder is actually named \"Отчеты\" under Ticketo in the world, and its tree has no children listed in the world data. Per the tree command format, the first line is `<Коллекция> / <Папка>  [id]`, followed by the tree of children at depth 2. The world lists no sub-documents under p-ticketo-rep, so there are no child lines.",
+  "verdict": "ok",
+  "recordedAt": "2026-12-05T16:36:49.599Z",
+  "model": null
+}

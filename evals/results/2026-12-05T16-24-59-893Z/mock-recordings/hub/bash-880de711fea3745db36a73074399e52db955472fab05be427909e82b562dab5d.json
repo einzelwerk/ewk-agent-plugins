@@ -1,0 +1,9 @@
+{
+  "input": {
+    "script": "ewk wiki tree p-ticketo-rep"
+  },
+  "output": "Проекты / Отчеты  [p-ticketo-rep]\n- Отчёт",
+  "verdict": "ok",
+  "recordedAt": "2026-12-05T16:35:33.595Z",
+  "model": null
+}

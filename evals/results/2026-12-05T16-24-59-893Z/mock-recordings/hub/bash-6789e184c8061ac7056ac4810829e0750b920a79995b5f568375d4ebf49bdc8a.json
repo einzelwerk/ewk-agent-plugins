@@ -1,0 +1,9 @@
+{
+  "input": {
+    "script": "ewk projects 2>&1 | head -40; echo ---; ewk wiki collections 2>&1"
+  },
+  "output": "не найдено\n\n---\nPersonal\tличная\tможно писать\tcol-personal\nПроекты\t\tможно писать\tcol-projects\nРазработка\t\tможно писать\tcol-dev",
+  "verdict": "ok",
+  "recordedAt": "2026-12-05T16:25:28.309Z",
+  "model": null
+}

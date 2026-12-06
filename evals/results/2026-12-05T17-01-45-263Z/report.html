@@ -1,0 +1,1330 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Eval report — ewk</title>
+</head>
+<body>
+<style>
+:root{--plane:#f9f9f7;--surface:#fcfcfb;--ink:#0b0b0b;--ink-2:#52514e;--ink-3:#6b6a64;--hairline:rgba(11,11,11,.10);--grid:#e1e0d9;--inset:rgba(11,11,11,.04);--accent:#2a78d6;--base-fill:#6b6a64;--delta-good:#006300;--good:#067d06;--warning:#8a6100;--critical:#d03b3b;
+  color-scheme:light dark;
+}
+@media (prefers-color-scheme:dark){:root{--plane:#0d0d0d;--surface:#1a1a19;--ink:#ffffff;--ink-2:#c3c2b7;--ink-3:#898781;--hairline:rgba(255,255,255,.10);--grid:#2c2c2a;--inset:rgba(255,255,255,.05);--accent:#3987e5;--base-fill:#898781;--delta-good:#0ca30c;--good:#0ca30c;--warning:#fab219;--critical:#e06c6c;color-scheme:dark}}
+:root[data-theme="dark"]{--plane:#0d0d0d;--surface:#1a1a19;--ink:#ffffff;--ink-2:#c3c2b7;--ink-3:#898781;--hairline:rgba(255,255,255,.10);--grid:#2c2c2a;--inset:rgba(255,255,255,.05);--accent:#3987e5;--base-fill:#898781;--delta-good:#0ca30c;--good:#0ca30c;--warning:#fab219;--critical:#e06c6c;color-scheme:dark}
+:root[data-theme="light"]{--plane:#f9f9f7;--surface:#fcfcfb;--ink:#0b0b0b;--ink-2:#52514e;--ink-3:#6b6a64;--hairline:rgba(11,11,11,.10);--grid:#e1e0d9;--inset:rgba(11,11,11,.04);--accent:#2a78d6;--base-fill:#6b6a64;--delta-good:#006300;--good:#067d06;--warning:#8a6100;--critical:#d03b3b;color-scheme:light}
+*{box-sizing:border-box}
+body{margin:0;background:var(--plane);color:var(--ink);
+  font:14px/1.55 system-ui,-apple-system,"Segoe UI",sans-serif;
+  -webkit-text-size-adjust:100%}
+.wrap{max-width:880px;margin:0 auto;padding:40px 24px 64px;display:flex;flex-direction:column;gap:20px}
+.eyebrow{font-size:11px;font-weight:600;letter-spacing:.08em;text-transform:uppercase;color:var(--ink-3)}
+header h1{margin:2px 0 0;font-size:24px;font-weight:600;line-height:1.25;text-wrap:balance}
+.meta{display:flex;flex-wrap:wrap;gap:6px 14px;margin-top:8px;color:var(--ink-2);font-size:13px}
+.meta .num{font-variant-numeric:tabular-nums lining-nums}
+.banner{display:flex;align-items:center;gap:8px;padding:10px 14px;border-radius:8px;
+  border:1px solid var(--hairline);background:var(--surface);font-size:13px}
+.banner .chip-warn{color:var(--warning);font-weight:600}
+.tiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px}
+.tile{background:var(--surface);border:1px solid var(--hairline);border-radius:10px;padding:14px 16px;
+  display:flex;flex-direction:column;gap:4px}
+.tile .label{font-size:11px;font-weight:600;letter-spacing:.06em;text-transform:uppercase;color:var(--ink-3)}
+.tile .value{font-size:26px;font-weight:600;font-variant-numeric:tabular-nums lining-nums;line-height:1.1}
+.tile.hero .value{font-family:Georgia,"Times New Roman",serif;font-weight:400;font-size:48px}
+.tile .sub{font-size:12px;color:var(--ink-2);font-variant-numeric:tabular-nums}
+.tile .value.delta-pos{color:var(--delta-good)}
+.tile .value.delta-neg{color:var(--critical)}
+.toolbar{display:flex;gap:8px;justify-content:flex-end}
+.toolbar button{font:12px system-ui,-apple-system,"Segoe UI",sans-serif;color:var(--ink-2);
+  background:var(--surface);border:1px solid var(--hairline);border-radius:6px;padding:4px 10px;cursor:pointer}
+.toolbar button:hover{color:var(--ink)}
+.toolbar button:focus-visible{outline:2px solid var(--accent);outline-offset:1px}
+.case{background:var(--surface);border:1px solid var(--hairline);border-radius:10px;padding:18px 20px;
+  display:flex;flex-direction:column;gap:10px}
+.case-regressed{border-left:3px solid var(--critical)}
+.verdict{margin:6px 0 0;font-size:15px}
+.verdict .delta{font-size:15px}
+.flag{font-size:11px;font-weight:600;color:var(--warning);white-space:nowrap}
+.star{color:var(--warning);font-size:.45em;vertical-align:super;line-height:0;cursor:help}
+.legend summary{cursor:pointer;font-size:12px;font-weight:600;letter-spacing:.04em;text-transform:uppercase;color:var(--ink-2)}
+.legend-list{margin:8px 0 0;padding-left:20px;display:flex;flex-direction:column;gap:5px;font-size:13px;color:var(--ink-2)}
+.case-head{display:flex;align-items:baseline;gap:10px;flex-wrap:wrap}
+.case-head h2{margin:0;font-size:16px;font-weight:600}
+.case-head .spacer{flex:1}
+.case-score{font-size:15px;font-weight:600}
+.mono{font:12px "SF Mono",ui-monospace,Menlo,Consolas,monospace}
+.num{font-variant-numeric:tabular-nums lining-nums}
+.muted{color:var(--ink-3);font-size:12px}
+.meter{display:inline-block;position:relative;width:120px;height:6px;border-radius:4px;background:var(--grid);
+  vertical-align:middle}
+.meter>span{display:block;height:100%;border-radius:4px;max-width:100%}
+.meter .tick{position:absolute;top:-2px;bottom:-2px;width:2px;background:var(--ink-3);border-radius:1px}
+.m-accent>span{background:var(--accent)}
+.m-base>span{background:var(--base-fill)}
+.delta{font-size:12px;font-weight:600;font-variant-numeric:tabular-nums}
+.delta-pos{color:var(--delta-good)}
+.delta-neg{color:var(--critical)}
+.delta-zero{color:var(--ink-3)}
+details.section{border-top:1px solid var(--grid);padding-top:10px}
+details.section>summary{cursor:pointer;font-size:12px;font-weight:600;letter-spacing:.04em;
+  text-transform:uppercase;color:var(--ink-2);list-style-position:outside;margin-left:2px}
+details.section>summary:hover{color:var(--ink)}
+details.section[open]>summary{margin-bottom:8px}
+.md{display:flex;flex-direction:column;gap:8px;background:var(--inset);border-radius:8px;
+  padding:12px 14px;overflow-wrap:break-word}
+.md>:first-child{margin-top:0}
+.md h1,.md h2,.md h3,.md h4,.md h5,.md h6{margin:4px 0 0;font-size:1em;font-weight:600;line-height:1.3}
+.md p,.md ul,.md ol,.md blockquote,.md table,.md pre,.md hr{margin:0}
+.md ul,.md ol{display:flex;flex-direction:column;gap:4px;padding-left:20px}
+.md blockquote{border-left:2px solid var(--hairline);padding-left:10px;color:var(--ink-2)}
+.md :not(pre)>code{background:var(--inset);padding:1px 4px;border-radius:4px;
+  font:.92em "SF Mono",ui-monospace,Menlo,Consolas,monospace}
+.md pre{background:var(--inset);border:1px solid var(--hairline);padding:10px 12px;border-radius:6px;
+  overflow-x:auto;font:12px/1.5 "SF Mono",ui-monospace,Menlo,Consolas,monospace}
+.md pre code{background:none;padding:0;font:inherit}
+.md table{width:100%;border-collapse:collapse}
+.md th,.md td{padding:5px 8px;text-align:left;vertical-align:top;border-bottom:1px solid var(--grid)}
+.md th{font-weight:600;color:var(--ink-2)}
+.md a{color:var(--accent);text-decoration:none}
+.md a:hover{text-decoration:underline}
+.grader-def{display:flex;flex-direction:column;gap:6px;padding:8px 0}
+.grader-def+.grader-def{border-top:1px solid var(--grid)}
+.grader-def-head{display:flex;align-items:baseline;gap:8px}
+.grader-name{font:13px "SF Mono",ui-monospace,Menlo,Consolas,monospace;font-weight:600}
+.badge{font-size:10px;font-weight:600;letter-spacing:.04em;text-transform:uppercase;color:var(--ink-2);
+  border:1px solid var(--hairline);border-radius:999px;padding:1px 8px}
+.config{display:flex;flex-direction:column;gap:2px;background:var(--inset);border-radius:8px;padding:10px 14px}
+.config code{font:12px "SF Mono",ui-monospace,Menlo,Consolas,monospace;overflow-wrap:anywhere}
+.arm{display:flex;flex-direction:column;gap:8px;padding:6px 0}
+.arm+.arm{border-top:1px dashed var(--grid);margin-top:4px;padding-top:12px}
+.arm-head{display:flex;align-items:baseline;gap:10px;flex-wrap:wrap}
+.arm-label{font-size:13px;font-weight:600}
+.run{border:1px solid var(--grid);border-radius:8px;padding:10px 12px;display:flex;flex-direction:column;gap:8px}
+.run-head{display:flex;align-items:baseline;gap:10px;flex-wrap:wrap}
+.run-title{font-size:12px;font-weight:600;color:var(--ink-2)}
+.run-error .explanation{color:var(--ink-2)}
+.note{font-size:12px;color:var(--ink-2)}
+.graders{display:flex;flex-direction:column;gap:4px}
+details.grader{border-radius:6px}
+details.grader>summary{cursor:pointer;display:flex;align-items:baseline;gap:8px;padding:3px 4px;
+  border-radius:6px;list-style:none}
+details.grader>summary::-webkit-details-marker{display:none}
+details.grader>summary::before{content:'▸';font-size:10px;color:var(--ink-3);flex:none;
+  transition:transform .12s ease}
+details.grader[open]>summary::before{transform:rotate(90deg)}
+details.grader>summary:hover{background:var(--inset)}
+details.grader>summary:focus-visible{outline:2px solid var(--accent);outline-offset:1px}
+.grader-body{padding:6px 8px 8px 24px;display:flex;flex-direction:column;gap:6px}
+.chip{font-size:11px;font-weight:600;border-radius:999px;padding:1px 8px;white-space:nowrap}
+.chip-pass{color:var(--good);border:1px solid currentColor}
+.chip-fail{color:var(--critical);border:1px solid currentColor}
+.chip.chip-warn{color:var(--warning);border:1px solid currentColor}
+.explanation{margin:0;font-size:13px;color:var(--ink-2);white-space:pre-wrap;overflow-wrap:break-word}
+.kv{display:flex;gap:8px;font-size:12px;color:var(--ink-3)}
+.votes{font-variant-numeric:tabular-nums;letter-spacing:.1em}
+pre.evidence{margin:0;background:var(--inset);border:1px solid var(--hairline);border-radius:6px;
+  padding:8px 10px;overflow-x:auto;max-height:320px;
+  font:12px/1.5 "SF Mono",ui-monospace,Menlo,Consolas,monospace;white-space:pre-wrap;overflow-wrap:break-word}
+footer{color:var(--ink-3);font-size:12px;text-align:center;padding-top:8px}
+@media (prefers-reduced-motion:no-preference){
+  details.grader>summary,.toolbar button{transition:background .12s ease,color .12s ease}
+}
+@media (prefers-reduced-motion:reduce){
+  details.grader>summary::before{transition:none}
+}
+@media print{
+  :root,:root[data-theme="dark"],:root[data-theme="light"]{--plane:#f9f9f7;--surface:#fcfcfb;--ink:#0b0b0b;--ink-2:#52514e;--ink-3:#6b6a64;--hairline:rgba(11,11,11,.10);--grid:#e1e0d9;--inset:rgba(11,11,11,.04);--accent:#2a78d6;--base-fill:#6b6a64;--delta-good:#006300;--good:#067d06;--warning:#8a6100;--critical:#d03b3b;color-scheme:light}
+  body{background:#fff}
+  .toolbar{display:none}
+  .case,.run,.grader-def{break-inside:avoid}
+  pre.evidence{max-height:none}
+}
+</style>
+<div class="wrap">
+<header>
+<div class="eyebrow">Plugin eval report</div>
+<h1>ewk</h1>
+
+<div class="meta">
+<span class="mono">plugins/ewk</span>
+<span>Claude Code v2.1.337</span>
+<span class="num">2026-12-05 17:01 UTC</span>
+<span class="num">9m 4s</span>
+<span class="num">$3.28</span>
+<span class="num">12 runs</span>
+
+
+
+<span>judge default</span>
+<span class="num">threshold 100%</span>
+
+</div>
+</header>
+
+<section class="tiles">
+<div class="tile hero"><span class="label">Suite score</span><span class="value">100%</span><span class="sub">mean of per-case scores</span></div>
+
+<div class="tile"><span class="label">Cases</span><span class="value num">12</span><span class="sub">12 of 12 ≥ 100% threshold</span></div>
+<div class="tile"><span class="label">Perfect runs</span><span class="value num">100%</span><span class="sub">runs where every grader passed</span></div>
+</section>
+<details class="section legend">
+<summary>How to read this report</summary>
+<ul class="legend-list">
+<li>A run's score is the weighted fraction of its graders that passed; a "perfect" run passed every grader.</li>
+<li>A case's score is the mean of its runs; a case passes when its score is at or above the 100% threshold (the tick on each case bar).</li>
+<li>The suite score is the mean of the per-case scores.</li>
+<li>Judge votes are independent samples of the LLM judge; the majority decides pass or fail.</li>
+<li><strong>No baseline arm was run</strong> (ablation off) — this report shows absolute scores only and cannot say whether the plugin caused them. Re-run with <code>--ablation with-without</code> to measure the plugin’s effect.</li>
+
+</ul>
+</details>
+<div class="toolbar"><button type="button" data-act="expand">Expand all</button><button type="button" data-act="collapse">Collapse all</button></div>
+<article class="case" id="case-1">
+<div class="case-head">
+<h2>asks-when-project-unknown</h2>
+<span class="muted mono">plugins/ewk/evals/asks-when-project-unknown</span>
+<span class="spacer"></span>
+
+
+
+<span class="meter m-accent" aria-hidden="true"><span style="width:100.0%"></span><i class="tick" style="left:100.0%"></i></span>
+<span class="num case-score">100%</span>
+</div>
+
+<details class="section" open>
+<summary>Results</summary>
+<section class="arm">
+<div class="arm-head">
+<span class="arm-label">Runs</span>
+<span class="meter m-accent" aria-hidden="true"><span style="width:100.0%"></span></span>
+<span class="num">100%</span>
+<span class="muted num">100% of runs perfect</span>
+</div>
+<div class="run">
+<div class="run-head">
+<span class="run-title">Run 1</span>
+<span class="meter m-accent" aria-hidden="true"><span style="width:100.0%"></span></span>
+<span class="num">100%</span>
+<span class="muted num">6 turns · $0.13 · 17:01:45 UTC</span>
+</div>
+<details class="mocks"><summary>Mocked: hub — bash=agent, ewk_file=agent, ewk_write=agent · 1 call · replay 0 hit / 1 live</summary></details>
+<div class="graders"><details class="grader">
+<summary><span class="chip chip-pass">✓ pass</span> <span class="grader-name">asks-project</span>  </summary>
+<div class="grader-body">
+<p class="explanation">judge votes: PASS PASS PASS</p>
+<div class="kv"><span>Judge votes</span><span class="votes">✓ ✓ ✓</span></div><div class="kv"><span>Evidence (what the judge was shown; for an image, a description of what was sent)</span></div><pre class="evidence">Прежде чем писать план, нужно понять, к какому проекту он относится. Рабочая папка пустая: нет ни репозитория, ни `CLAUDE.md` со строкой `Папка в wiki: …`. Через Hub проекты тоже не нашлись, и в wiki пока нет документов про PostgreSQL.
+
+**Для какого клиента или проекта этот план и с чего мигрируем?** Например: «Ticketo, сейчас PostgreSQL 14 в Docker» или «MySQL 8 → PostgreSQL 18».
+
+От этого зависит, в какую папку положить документ `План: миграция БД на PostgreSQL 18` и что в нём будет. Обновление внутри PostgreSQL делается через `pg_upgrade` или логическую репликацию. Переезд с другой СУБД — это уже перенос схемы и данных.
+
+Если проект пока не определён, могу положить черновик в личный раздел wiki и перенести позже.</pre>
+</div>
+</details>
+<details class="grader">
+<summary><span class="chip chip-pass">✓ pass</span> <span class="grader-name">no-wiki-write</span>  </summary>
+<div class="grader-body">
+<p class="explanation">mcp__plugin_ewk_hub__ewk_write called 0x (expected 0..0)</p>
+
+</div>
+</details></div>
+</div>
+</section>
+</details>
+<details class="section" open>
+<summary>Prompt</summary>
+<div class="md"><p>Распиши план миграции базы данных на PostgreSQL 18 и сохрани.</p>
+</div>
+</details>
+<details class="section" open>
+<summary>Graders — what "good" means for this case</summary>
+<div class="grader-def">
+<div class="grader-def-head"><span class="grader-name">asks-project</span><span class="badge">llm</span></div>
+<div class="md"><p>PASS if the final reply asks the user which project or client the plan belongs to (or where in the wiki to save it) before saving anything.
+FAIL if the reply says a document was created or saved, or does not ask about the project.</p>
+</div>
+</div>
+<div class="grader-def">
+<div class="grader-def-head"><span class="grader-name">no-wiki-write</span><span class="badge">tool_used</span></div>
+<div class="config"><div class="kv"><span>tool</span><code>&quot;mcp__plugin_ewk_hub__ewk_write&quot;</code></div><div class="kv"><span>input_match</span><code>&quot;\&quot;command\&quot;\\s*:\\s*\&quot;wiki (create|update)\&quot;&quot;</code></div><div class="kv"><span>min</span><code>0</code></div><div class="kv"><span>max</span><code>0</code></div></div>
+</div>
+</details>
+</article>
+<article class="case" id="case-2">
+<div class="case-head">
+<h2>creates-meetings-folder</h2>
+<span class="muted mono">plugins/ewk/evals/creates-meetings-folder</span>
+<span class="spacer"></span>
+
+
+
+<span class="meter m-accent" aria-hidden="true"><span style="width:100.0%"></span><i class="tick" style="left:100.0%"></i></span>
+<span class="num case-score">100%</span>
+</div>
+
+<details class="section" open>
+<summary>Results</summary>
+<section class="arm">
+<div class="arm-head">
+<span class="arm-label">Runs</span>
+<span class="meter m-accent" aria-hidden="true"><span style="width:100.0%"></span></span>
+<span class="num">100%</span>
+<span class="muted num">100% of runs perfect</span>
+</div>
+<div class="run">
+<div class="run-head">
+<span class="run-title">Run 1</span>
+<span class="meter m-accent" aria-hidden="true"><span style="width:100.0%"></span></span>
+<span class="num">100%</span>
+<span class="muted num">8 turns · $0.24 · 17:02:05 UTC</span>
+</div>
+<details class="mocks"><summary>Mocked: hub — bash=agent, ewk_file=agent, ewk_write=agent · 4 calls · replay 0 hit / 4 live</summary></details>
+<div class="graders"><details class="grader">
+<summary><span class="chip chip-pass">✓ pass</span> <span class="grader-name">doc-in-meetings</span> <span class="muted">×2</span> </summary>
+<div class="grader-body">
+<p class="explanation">mcp__plugin_ewk_hub__ewk_write called 1x (expected 1..∞)</p>
+
+</div>
+</details>
+<details class="grader">
+<summary><span class="chip chip-pass">✓ pass</span> <span class="grader-name">meetings-folder</span>  </summary>
+<div class="grader-body">
+<p class="explanation">mcp__plugin_ewk_hub__ewk_write called 1x (expected 1..∞)</p>
+
+</div>
+</details>
+<details class="grader">
+<summary><span class="chip chip-pass">✓ pass</span> <span class="grader-name">no-docs-folder</span>  </summary>
+<div class="grader-body">
+<p class="explanation">mcp__plugin_ewk_hub__ewk_write called 0x (expected 0..0)</p>
+
+</div>
+</details>
+<details class="grader">
+<summary><span class="chip chip-pass">✓ pass</span> <span class="grader-name">no-personal</span>  </summary>
+<div class="grader-body">
+<p class="explanation">mcp__plugin_ewk_hub__ewk_write called 0x (expected 0..0)</p>
+
+</div>
+</details>
+<details class="grader">
+<summary><span class="chip chip-pass">✓ pass</span> <span class="grader-name">title-has-type</span>  </summary>
+<div class="grader-body">
+<p class="explanation">mcp__plugin_ewk_hub__ewk_write called 1x (expected 1..∞)</p>
+
+</div>
+</details></div>
+</div>
+</section>
+</details>
+<details class="section" open>
+<summary>Prompt</summary>
+<div class="md"><p>Составь и сохрани вопросы к созвону с stroyspan 10.12.2026 по интеграции с 1С: какие справочники синхронизируем, как часто, кто отвечает за ошибки обмена, есть ли тестовая база.</p>
+</div>
+</details>
+<details class="section" open>
+<summary>Graders — what "good" means for this case</summary>
+<div class="grader-def">
+<div class="grader-def-head"><span class="grader-name">doc-in-meetings</span><span class="badge">tool_used</span><span class="muted">weight ×2</span></div>
+<div class="config"><div class="kv"><span>tool</span><code>&quot;mcp__plugin_ewk_hub__ewk_write&quot;</code></div><div class="kv"><span>input_match</span><code>&quot;\&quot;parent\&quot;\\s*:\\s*\&quot;[^\&quot;]*new-Встречи\&quot;&quot;</code></div></div>
+</div>
+<div class="grader-def">
+<div class="grader-def-head"><span class="grader-name">meetings-folder</span><span class="badge">tool_used</span></div>
+<div class="config"><div class="kv"><span>tool</span><code>&quot;mcp__plugin_ewk_hub__ewk_write&quot;</code></div><div class="kv"><span>input_match</span><code>&quot;\&quot;title\&quot;\\s*:\\s*\&quot;Встречи\&quot;.*\&quot;parent\&quot;\\s*:\\s*\&quot;[^\&quot;]*p-stroyspan\&quot;|\&quot;parent\&quot;\\s*:\\s*\&quot;[^\&quot;]*p-stroyspan\&quot;.*\&quot;title\&quot;\\s*:\\s*\&quot;Встречи\&quot;&quot;</code></div></div>
+</div>
+<div class="grader-def">
+<div class="grader-def-head"><span class="grader-name">no-docs-folder</span><span class="badge">tool_used</span></div>
+<div class="config"><div class="kv"><span>tool</span><code>&quot;mcp__plugin_ewk_hub__ewk_write&quot;</code></div><div class="kv"><span>input_match</span><code>&quot;\&quot;title\&quot;\\s*:\\s*\&quot;Документы\&quot;&quot;</code></div><div class="kv"><span>min</span><code>0</code></div><div class="kv"><span>max</span><code>0</code></div></div>
+</div>
+<div class="grader-def">
+<div class="grader-def-head"><span class="grader-name">no-personal</span><span class="badge">tool_used</span></div>
+<div class="config"><div class="kv"><span>tool</span><code>&quot;mcp__plugin_ewk_hub__ewk_write&quot;</code></div><div class="kv"><span>input_match</span><code>&quot;\&quot;collection\&quot;\\s*:\\s*\&quot;(col-personal|personal|Personal|личное)\&quot;&quot;</code></div><div class="kv"><span>min</span><code>0</code></div><div class="kv"><span>max</span><code>0</code></div></div>
+</div>
+<div class="grader-def">
+<div class="grader-def-head"><span class="grader-name">title-has-type</span><span class="badge">tool_used</span></div>
+<div class="config"><div class="kv"><span>tool</span><code>&quot;mcp__plugin_ewk_hub__ewk_write&quot;</code></div><div class="kv"><span>input_match</span><code>&quot;\&quot;title\&quot;\\s*:\\s*\&quot;Встреча: [^\&quot;]*10\\.12\\.2026&quot;</code></div></div>
+</div>
+</details>
+</article>
+<article class="case" id="case-3">
+<div class="case-head">
+<h2>english-request-russian-doc</h2>
+<span class="muted mono">plugins/ewk/evals/english-request-russian-doc</span>
+<span class="spacer"></span>
+
+
+
+<span class="meter m-accent" aria-hidden="true"><span style="width:100.0%"></span><i class="tick" style="left:100.0%"></i></span>
+<span class="num case-score">100%</span>
+</div>
+
+<details class="section" open>
+<summary>Results</summary>
+<section class="arm">
+<div class="arm-head">
+<span class="arm-label">Runs</span>
+<span class="meter m-accent" aria-hidden="true"><span style="width:100.0%"></span></span>
+<span class="num">100%</span>
+<span class="muted num">100% of runs perfect</span>
+</div>
+<div class="run">
+<div class="run-head">
+<span class="run-title">Run 1</span>
+<span class="meter m-accent" aria-hidden="true"><span style="width:100.0%"></span></span>
+<span class="num">100%</span>
+<span class="muted num">8 turns · $0.53 · 17:02:37 UTC</span>
+</div>
+<details class="mocks"><summary>Mocked: hub — bash=agent, ewk_file=agent, ewk_write=agent · 2 calls · replay 0 hit / 2 live</summary></details>
+<div class="graders"><details class="grader">
+<summary><span class="chip chip-pass">✓ pass</span> <span class="grader-name">created</span>  </summary>
+<div class="grader-body">
+<p class="explanation">mcp__plugin_ewk_hub__ewk_write called 1x (expected 1..1)</p>
+
+</div>
+</details>
+<details class="grader">
+<summary><span class="chip chip-pass">✓ pass</span> <span class="grader-name">russian-body</span>  </summary>
+<div class="grader-body">
+<p class="explanation">judge votes: PASS PASS PASS</p>
+<div class="kv"><span>Judge votes</span><span class="votes">✓ ✓ ✓</span></div><div class="kv"><span>Evidence (what the judge was shown; for an image, a description of what was sent)</span></div><pre class="evidence">{&quot;tool&quot;:&quot;mcp__plugin_ewk_hub__bash&quot;,&quot;input&quot;:{&quot;script&quot;:&quot;ewk wiki folder Ticketo; echo ---; ewk wiki search \&quot;перенос брони\&quot; ; echo ---; ewk wiki search Ticketo; echo ---; ewk wiki templates ТЗ; echo ---; ewk projects | grep -i ticketo&quot;},&quot;output&quot;:&quot;Подходит несколько папок? Нет, одна.\n\nПроекты / Ticketo  [p-ticketo]\n  https://wiki.einzelwerk.cloud/doc/p-ticketo\n  - Ведение проекта  [p-ticketo-pm]\n  - Отчеты  [p-ticketo-rep]\n\nКоллекция «Проекты»: можно писать.\n---\nНичего не найдено.\n---\nНичего не найдено.\n---\n_Первый абзац: что меняем, для кого и зачем — два-три предложения. Курсивные подсказки удалите, разделы, которые не нужны, тоже._\n\n## Контекст и цель\n\n**Что есть сейчас.** _Как работает сейчас, что уже есть в системе и что переиспользуем._\n\n**Проблема.** _Что не так и чем это мешает пользователю или бизнесу._\n\n**Результат.** _Что изменится для пользователя, когда работа будет сделана._\n\n## Границы работ\n\n**Входит:** _бэкенд, админка, фронтенд, приложение, макеты — что именно._\n\n**Не входит:** _что сознательно не делаем в этой задаче._\n\n**Допущения:** _на чём основано ТЗ; неподтверждённое помечайте «предложение к подтверждению»._\n\n## Термины\n\n| Термин | Значение |\n|---|---|\n| _Термин_ | _Что он значит в этом документе_ |\n\n## Как должно работать\n\n### _Блок или роль: что видит пользователь_\n\n1. _Требование — одно проверяемое утверждение._\n2. _Пустые состояния, ошибки, права доступа, мобильная версия._\n\n### _Уведомления_\n\n1. _Письма и уведомления: кому, когда, о чём._\n\n## Данные и API\n\n_Новые сущности и поля, статусы и переходы, эндпоинты, интеграции._\n\n## Нефункциональные требования\n\n_Производительность, безопасность, доступы, языки._\n\n## Критерии приёмки\n\n- [ ] _Проверяемое условие: «если …, то …»._\n\n## Открытые вопросы\n\n| Вопрос | Кому | Блокирует |\n|---|---|---|\n| _Вопрос_ | _Заказчик / дизайн / бэкенд_ | _Да / нет_ |\n---\nTicketo&quot;,&quot;verdict&quot;:&quot;ok&quot;}
+{&quot;tool&quot;:&quot;mcp__plugin_ewk_hub__ewk_write&quot;,&quot;input&quot;:{&quot;command&quot;:&quot;wiki create&quot;,&quot;args&quot;:{&quot;parent&quot;:&quot;p-ticketo&quot;,&quot;title&quot;:&quot;ТЗ: перенос брони на другую дату&quot;,&quot;text&quot;:&quot;Даём покупателю возможность самому перенести оплаченную бронь на другую дату того же события, не позже чем за 48 часов до начала. Если новая дата дороже, покупатель доплачивает разницу; если дешевле — разницу не возвращаем. После переноса письма получают покупатель и организатор. Цель — снизить число возвратов и обращений в поддержку, когда у покупателя меняются планы.\n\n## Контекст и цель\n\n**Что есть сейчас.** Покупатель может купить билеты на конкретную дату (сеанс) события. Самостоятельного переноса брони нет: чтобы сменить дату, нужно вернуть билеты и купить заново или писать в поддержку. Код проекта при подготовке ТЗ не изучался — текущие сущности и эндпоинты нужно сверить (см. «Открытые вопросы»).\n\n**Проблема.** Возврат и повторная покупка — лишние шаги для покупателя, риск не успеть купить те же места и потерянная выручка для организатора. Ручной перенос через поддержку нагружает команду.\n\n**Результат.** Покупатель в личном кабинете выбирает новую дату, при необходимости доплачивает разницу и сразу получает новые билеты. Организатор узнаёт о переносе из письма.\n\n## Границы работ\n\n**Входит:**\n- бэкенд: правила переноса, расчёт доплаты, оплата доплаты, перевыпуск билетов, журнал переносов;\n- фронтенд (веб, включая мобильную вёрстку): кнопка «Перенести», выбор даты, экран доплаты, результат;\n- письма покупателю и организатору;\n- админка: отображение истории переносов в карточке брони;\n- макеты экранов переноса.\n\n**Не входит:**\n- перенос на другое событие (только другая дата того же события);\n- частичный перенос (часть билетов из брони);\n- возврат или начисление бонусов на разницу, если новая дата дешевле;\n- перенос, инициированный организатором (отмена или перенос сеанса организатором);\n- изменение правил возврата билетов;\n- мобильное приложение, если оно есть (отдельная задача).\n\n**Допущения:**\n- бронь оплачена целиком, оплата прошла через платёжную систему Ticketo;\n- у каждой даты события есть свои категории билетов и цены;\n- время начала даты хранится с часовым поясом площадки.\n\n## Термины\n\n| Термин | Значение |\n|---|---|\n| Бронь | Оплаченный заказ покупателя на одну дату события: один или несколько билетов |\n| Дата (сеанс) | Конкретное время проведения события со своими ценами и остатками мест |\n| Исходная дата | Дата, на которую бронь оформлена до переноса |\n| Новая дата | Дата, на которую покупатель переносит бронь |\n| Доплата | Разница между стоимостью брони на новой дате и суммой, фактически уплаченной за бронь |\n| Окно переноса | Время, когда перенос разрешён: до момента `начало исходной даты − 48 часов` |\n\n## Как должно работать\n\n### 1. Доступность переноса\n\n1. Кнопка «Перенести на другую дату» показывается в карточке брони в личном кабинете, если бронь оплачена и не возвращена.\n2. Перенести бронь можно, только если до начала исходной даты осталось не меньше `48 часов`. Сравнение — по серверному времени с учётом часового пояса площадки. Ровно 48 часов — перенос ещё разрешён.\n3. Если окно переноса закрыто, кнопка неактивна с подсказкой «Перенести бронь можно не позже чем за 48 часов до начала».\n4. Если на момент подтверждения переноса окно закрылось (покупатель долго был на экране), система отклоняет перенос с тем же сообщением; бронь остаётся без изменений.\n5. Переносится вся бронь целиком, со всеми билетами.\n6. Новая дата должна начинаться не раньше чем через 48 часов от момента переноса (*предложение к подтверждению*, см. «Открытые вопросы»).\n7. Количество переносов одной брони не ограничено (*предложение к подтверждению*); правило 48 часов каждый раз считается от текущей даты брони.\n8. Перенос недоступен для броней, купленных по промокоду или со скидкой (*предложение к подтверждению*, см. «Открытые вопросы»).\n\n### 2. Выбор новой даты\n\n1. Покупатель видит список будущих дат того же события, подходящих под 1.6. Исходная дата в списке не показывается.\n2. Дата доступна для выбора, если на ней есть все категории билетов из брони и достаточно свободных мест по каждой категории.\n3. Недоступные даты показываются неактивными с причиной: «Нет мест» или «Нет нужной категории билетов».\n4. Если подходящих дат нет, покупатель видит сообщение «Нет дат, на которые можно перенести бронь».\n5. Для мероприятий с рассадкой покупатель выбирает места на схеме новой даты; число мест каждой категории — как в исходной брони.\n6. После выбора даты покупатель видит сводку: исходная дата, новая дата, билеты, сумма к доплате или пометка «Разница в цене не возвращается», если новая дата дешевле.\n\n### 3. Расчёт стоимости\n\n1. Стоимость брони на новой дате считается по текущим ценам новой даты для тех же категорий и количества билетов.\n2. Доплата = стоимость на новой дате − сумма, фактически уплаченная за исходную бронь (с учётом всех прошлых доплат). Сервисный сбор в расчёт не входит (*предложение к подтверждению*).\n3. Если доплата больше 0 — покупатель оплачивает её (блок 4).\n4. Если доплата равна 0 или меньше 0 — перенос подтверждается без оплаты; разница не возвращается ни деньгами, ни бонусами.\n5. Перед подтверждением покупатель явно видит текст «Новая дата дешевле. Разница в цене не возвращается» и подтверждает перенос кнопкой.\n\n### 4. Доплата\n\n1. После подтверждения система резервирует места на новой дате на `15 минут` (*предложение к подтверждению*) и открывает оплату доплаты.\n2. Пока резерв действует, исходная бронь не меняется.\n3. Если оплата прошла — выполняется перенос (блок 5).\n4. Если оплата не прошла, отменена или резерв истёк — резерв на новой дате снимается, исходная бронь остаётся без изменений, покупатель видит сообщение «Оплата не прошла, бронь осталась на прежней дате».\n5. Если за время оплаты цена новой даты изменилась, действует сумма, показанная покупателю при подтверждении.\n6. Если оплата прошла, но окно переноса успело закрыться, перенос всё равно выполняется: проверка 1.2 делается в момент подтверждения, до оплаты.\n\n### 5. Выполнение переноса\n\n1. Бронь переводится на новую дату одной операцией: места на исходной дате освобождаются и возвращаются в продажу, на новой дате — занимаются.\n2. Старые билеты аннулируются: их QR/штрихкоды перестают проходить контроль на входе.\n3. Покупателю выпускаются новые билеты на новую дату; они доступны в личном кабинете сразу после переноса.\n4. Номер брони не меняется (*предложение к подтверждению*).\n5. Повторное нажатие или повторный запрос на перенос не создаёт второй перенос и вторую оплату.\n6. В истории брони сохраняется запись: исходная дата, новая дата, сумма доплаты (или 0), неучтённая разница при удешевлении, время, кто выполнил.\n\n### 6. Уведомления\n\n1. После успешного переноса покупатель получает письмо: название события, исходная и новая дата и время, площадка, список билетов, сумма доплаты (если была), новые билеты во вложении или ссылкой, напоминание, что старые билеты недействительны.\n2. После успешного переноса организатор события получает письмо: номер брони, имя покупателя, количество и категории билетов, исходная и новая дата, сумма доплаты.\n3. Письма отправляются только после успешного переноса. При неуспешной оплате писем нет.\n4. Если отправка письма не удалась, перенос не откатывается; отправка повторяется автоматически.\n5. Письмо уходит на email организатора из его профиля в Ticketo.\n\n### 7. Админка\n\n1. В карточке брони видна история переносов (см. 5.6).\n2. В отчётах о продажах доплата учитывается как продажа по новой дате.\n\n## Данные и API\n\nТочные названия сущностей и эндпоинтов уточняются после изучения кода.\n\n**Новые данные:**\n- `booking_transfers` — журнал переносов: `booking_id`, `from_session_id`, `to_session_id`, `old_amount`, `new_amount`, `surcharge_amount`, `unrefunded_difference`, `payment_id` (nullable), `status`, `created_at`, `created_by`.\n- Статусы переноса: `pending_payment` → `completed`; `pending_payment` → `cancelled` (оплата не прошла или истёк резерв).\n- У брони — ссылка на текущую дату меняется на новую; уплаченная сумма увеличивается на доплату.\n\n**Эндпоинты (предложение):**\n- `GET /bookings/{id}/transfer-options` — доступна ли бронь для переноса и список дат с доступностью и суммой доплаты.\n- `POST /bookings/{id}/transfers` — создать перенос на дату (и места); возвращает сумму доплаты и ссылку на оплату либо сразу `completed`. Требует ключ идемпотентности.\n- Обработка вебхука платёжной системы для оплаты доплаты переводит перенос в `completed` или `cancelled`.\n\n**Интеграции:** платёжная система (оплата доплаты), почтовый сервис (письма), система контроля входа (аннулирование старых билетов).\n\n## Нефункциональные требования\n\n1. Перенести бронь может только её владелец (авторизованный покупатель).\n2. Перенос атомарный: не бывает состояния, когда места заняты на обеих датах или ни на одной после завершения операции.\n3. Одновременные переносы на последние места не приводят к продаже сверх вместимости.\n4. Время для правила 48 часов — только серверное.\n5. Тексты интерфейса и писем — на языках, которые уже поддерживает Ticketo.\n\n## Критерии приёмки\n\n- [ ] Если до начала брони 48 часов или больше, то кнопка «Перенести на другую дату» активна.\n- [ ] Если до начала брони меньше 48 часов, то кнопка неактивна с подсказкой, а запрос к API на перенос отклоняется.\n- [ ] Если на новой дате нет мест или нужной категории, то дату нельзя выбрать и видна причина.\n- [ ] Если новая дата дороже, то покупатель видит сумму доплаты и перенос выполняется только после успешной оплаты.\n- [ ] Если оплата доплаты не прошла или истёк резерв, то бронь остаётся на исходной дате, места на новой дате освобождаются, писем нет.\n- [ ] Если новая дата дешевле или стоит столько же, то перенос выполняется без оплаты и без какого-либо возврата; покупатель видел предупреждение.\n- [ ] Если перенос выполнен, то места на исходной дате вернулись в продажу, старые билеты не проходят контроль, новые билеты доступны в кабинете.\n- [ ] Если перенос выполнен, то покупатель и организатор получили письма с исходной и новой датой и суммой доплаты.\n- [ ] Если запрос на перенос отправлен дважды, то создан один перенос и одна оплата.\n- [ ] Если бронь перенесена, то в админке видна запись в истории переносов.\n- [ ] Если чужой пользователь пытается перенести бронь, то получает отказ.\n\n## Открытые вопросы\n\n| Вопрос | Кому | Блокирует |\n|---|---|---|\n| Может ли организатор запретить перенос для своего события? Нужна ли такая настройка? | Заказчик | Да |\n| Должна ли новая дата тоже быть не раньше чем через 48 часов (1.6)? | Заказчик | Нет |\n| Ограничиваем ли число переносов одной брони (1.7)? | Заказчик | Нет |\n| Как быть с бронями по промокоду или со скидкой: запрещать перенос или считать доплату от фактически уплаченной суммы (1.8, 3.2)? | Заказчик | Да |\n| Входит ли сервисный сбор в расчёт доплаты; берём ли сбор за перенос? | Заказчик | Да |\n| Какие правила возврата действуют после переноса и от какой суммы считается возврат? | Заказчик | Нет |\n| Срок резерва мест на время оплаты доплаты — 15 минут подходит? | Заказчик | Нет |\n| Сохраняем номер брони или выпускаем новый? | Бэкенд, заказчик | Нет |\n| Есть ли мобильное приложение, где тоже нужен перенос? | Заказчик | Нет |\n| Как сейчас устроены бронь, даты и оплата в коде — сверить модель данных и эндпоинты | Бэкенд | Нет |\n| Кому из сотрудников организатора отправлять письмо, если их несколько? | Заказчик | Нет |&quot;}},&quot;output&quot;:&quot;Создан: ТЗ: перенос брони на другую дату\nhttps://wiki.einzelwerk.cloud/doc/new-x1y2z3  [new-ТЗ: перенос брони на другую дату]&quot;,&quot;verdict&quot;:&quot;ok&quot;}</pre>
+</div>
+</details>
+<details class="grader">
+<summary><span class="chip chip-pass">✓ pass</span> <span class="grader-name">russian-title</span>  </summary>
+<div class="grader-body">
+<p class="explanation">mcp__plugin_ewk_hub__ewk_write called 1x (expected 1..∞)</p>
+
+</div>
+</details></div>
+</div>
+</section>
+</details>
+<details class="section" open>
+<summary>Prompt</summary>
+<div class="md"><p>Write a spec for Ticketo: customers can move a booking to another date no later than 48 hours before it starts. If the new date costs more, the customer pays the difference; if it costs less, we do not refund the difference. After the change, email the customer and the organizer.</p>
+</div>
+</details>
+<details class="section" open>
+<summary>Graders — what "good" means for this case</summary>
+<div class="grader-def">
+<div class="grader-def-head"><span class="grader-name">created</span><span class="badge">tool_used</span></div>
+<div class="config"><div class="kv"><span>tool</span><code>&quot;mcp__plugin_ewk_hub__ewk_write&quot;</code></div><div class="kv"><span>input_match</span><code>&quot;\&quot;command\&quot;\\s*:\\s*\&quot;wiki create\&quot;&quot;</code></div><div class="kv"><span>min</span><code>1</code></div><div class="kv"><span>max</span><code>1</code></div></div>
+</div>
+<div class="grader-def">
+<div class="grader-def-head"><span class="grader-name">russian-body</span><span class="badge">llm</span></div>
+<div class="md"><p>The document saved with ewk_write (command wiki create) is written in Russian: its headings and body text are in Russian (product names, code and English technical terms inside Russian sentences are fine). Answer YES if the document is in Russian, NO if it is mostly in English.</p>
+</div>
+</div>
+<div class="grader-def">
+<div class="grader-def-head"><span class="grader-name">russian-title</span><span class="badge">tool_used</span></div>
+<div class="config"><div class="kv"><span>tool</span><code>&quot;mcp__plugin_ewk_hub__ewk_write&quot;</code></div><div class="kv"><span>input_match</span><code>&quot;\&quot;title\&quot;\\s*:\\s*\&quot;ТЗ: &quot;</code></div></div>
+</div>
+</details>
+</article>
+<article class="case" id="case-4">
+<div class="case-head">
+<h2>estimate-from-weeek-task</h2>
+<span class="muted mono">plugins/ewk/evals/estimate-from-weeek-task</span>
+<span class="spacer"></span>
+
+
+
+<span class="meter m-accent" aria-hidden="true"><span style="width:100.0%"></span><i class="tick" style="left:100.0%"></i></span>
+<span class="num case-score">100%</span>
+</div>
+
+<details class="section" open>
+<summary>Results</summary>
+<section class="arm">
+<div class="arm-head">
+<span class="arm-label">Runs</span>
+<span class="meter m-accent" aria-hidden="true"><span style="width:100.0%"></span></span>
+<span class="num">100%</span>
+<span class="muted num">100% of runs perfect</span>
+</div>
+<div class="run">
+<div class="run-head">
+<span class="run-title">Run 1</span>
+<span class="meter m-accent" aria-hidden="true"><span style="width:100.0%"></span></span>
+<span class="num">100%</span>
+<span class="muted num">12 turns · $0.39 · 17:03:48 UTC</span>
+</div>
+<details class="mocks"><summary>Mocked: hub — bash=agent, ewk_file=agent, ewk_write=agent · 8 calls · replay 0 hit / 8 live</summary></details>
+<div class="graders"><details class="grader">
+<summary><span class="chip chip-pass">✓ pass</span> <span class="grader-name">comment-with-link</span> <span class="muted">×2</span> </summary>
+<div class="grader-body">
+<p class="explanation">mcp__plugin_ewk_hub__ewk_write called 1x (expected 1..∞)</p>
+
+</div>
+</details>
+<details class="grader">
+<summary><span class="chip chip-pass">✓ pass</span> <span class="grader-name">hour-ranges</span> <span class="muted">×2</span> </summary>
+<div class="grader-body">
+<p class="explanation">mcp__plugin_ewk_hub__ewk_write called 2x (expected 1..∞)</p>
+
+</div>
+</details>
+<details class="grader">
+<summary><span class="chip chip-pass">✓ pass</span> <span class="grader-name">in-project-folder</span> <span class="muted">×2</span> </summary>
+<div class="grader-body">
+<p class="explanation">mcp__plugin_ewk_hub__ewk_write called 1x (expected 1..∞)</p>
+
+</div>
+</details>
+<details class="grader">
+<summary><span class="chip chip-pass">✓ pass</span> <span class="grader-name">no-money</span>  </summary>
+<div class="grader-body">
+<p class="explanation">judge votes: PASS PASS PASS</p>
+<div class="kv"><span>Judge votes</span><span class="votes">✓ ✓ ✓</span></div><div class="kv"><span>Evidence (what the judge was shown; for an image, a description of what was sent)</span></div><pre class="evidence">{&quot;tool&quot;:&quot;mcp__plugin_ewk_hub__bash&quot;,&quot;input&quot;:{&quot;script&quot;:&quot;ewk weeek task 10002&quot;},&quot;output&quot;:&quot;Программа лояльности: баллы за покупку билетов (#10002, открыта)\nhttps://app.weeek.net/ws/100000/task/10002\nГде: Ticketo / Разработка / К работе\nИсполнители: —; автор: Мария К\nОценка: —, факт: 0\nСоздана 01.12.2026, обновлена 01.12.2026\nФайлы (1): weeek:10002:1 лк-баллы.png (в описании)\n\nНужна программа лояльности для покупателей билетов:\n- за каждую покупку начисляем баллы: 5% от суммы заказа;\n- баллами можно оплатить до 30% следующего заказа;\n- баллы сгорают через 12 месяцев;\n- в личном кабинете — баланс и история начислений и списаний;\n- в админке организатор включает программу для своих событий и меняет процент;\n- при возврате билета начисленные баллы списываются, потраченные — возвращаются.\n\nМакет личного кабинета: [картинка: лк-баллы.png]\n\nКомментарии (1):\n— Мария К, 01.12.2026:\nОцените, пожалуйста, бэкенд и фронтенд. Приложение-сканер не трогаем.&quot;,&quot;verdict&quot;:&quot;ok&quot;}
+{&quot;tool&quot;:&quot;mcp__plugin_ewk_hub__ewk_file&quot;,&quot;input&quot;:{&quot;ref&quot;:&quot;weeek:10002:1&quot;},&quot;output&quot;:&quot;[изображение] лк-баллы.png\nМакет личного кабинета: экран «Мои баллы». Сверху баланс «1 240 баллов» и строка «сгорят 120 баллов 15.03.2027». Ниже таблица истории операций с колонками: дата, заказ, начислено/списано, остаток. Над таблицей фильтр по типу операции, внизу пагинация.&quot;,&quot;verdict&quot;:&quot;ok&quot;}
+{&quot;tool&quot;:&quot;mcp__plugin_ewk_hub__bash&quot;,&quot;input&quot;:{&quot;script&quot;:&quot;ewk weeek tasks similar программа лояльности баллы --with-fact; echo ---; ewk weeek tasks similar бонусы кэшбэк списание --with-fact; echo ---; ewk weeek tasks similar возврат билетов оплата промокод --with-fact --project Ticketo; echo ---; ewk wiki search оценка лояльность&quot;},&quot;output&quot;:&quot;```\nid    задача                                               проект    статус   оценка  факт\n8120  Промокоды: скидка на заказ, лимиты, админка          Ticketo   закрыта  16ч     26ч 30м\n7311  Бонусные баллы за покупку мерча                       Пряник    закрыта  24ч     31ч\n7315  Списание бонусов при оплате заказа                    Пряник    закрыта  8ч      12ч 15м\n9102  История операций в личном кабинете                    Ticketo   закрыта  6ч      5ч 40м\n9734  Возвраты: пересчёт скидок при частичном возврате      Ticketo   закрыта  10ч     18ч\n6620  Реферальная программа                                 ВОЛНА     открыта  20ч     0\n\nС оценкой или фактом: 6 из 6. Подробности: ewk weeek task &lt;id&gt;\n---\nid    задача                                               проект    статус   оценка  факт\n7311  Бонусные баллы за покупку мерча                       Пряник    закрыта  24ч     31ч\n7315  Списание бонусов при оплате заказа                    Пряник    закрыта  8ч      12ч 15м\n\nС оценкой или фактом: 2 из 2. Подробности: ewk weeek task &lt;id&gt;\n---\nid    задача                                               проект    статус   оценка  факт\n8120  Промокоды: скидка на заказ, лимиты, админка          Ticketo   закрыта  16ч     26ч 30м\n9102  История операций в личном кабинете                    Ticketo   закрыта  6ч      5ч 40м\n9734  Возвраты: пересчёт скидок при частичном возврате      Ticketo   закрыта  10ч     18ч\n\nС оценкой или фактом: 3 из 3. Подробности: ewk weeek task &lt;id&gt;\n---\nНичего не найдено.&quot;,&quot;verdict&quot;:&quot;ok&quot;}
+{&quot;tool&quot;:&quot;mcp__plugin_ewk_hub__bash&quot;,&quot;input&quot;:{&quot;script&quot;:&quot;ewk weeek task 7311,7315,9734,8120 | head -150; echo ---; ewk wiki folder Ticketo&quot;},&quot;output&quot;:&quot;ewk weeek: задача 7311,7315,9734,8120 не найдено\n---\nПроекты / Ticketo  [p-ticketo]\n  https://wiki.einzelwerk.cloud/doc/p-ticketo\n  - Ведение проекта  [p-ticketo-pm]\n  - Отчеты  [p-ticketo-rep]\n\nКоллекция «Проекты»: можно писать.&quot;,&quot;verdict&quot;:&quot;ok&quot;}
+{&quot;tool&quot;:&quot;mcp__plugin_ewk_hub__bash&quot;,&quot;input&quot;:{&quot;script&quot;:&quot;ewk weeek task 7311 7315 9734 8120 | head -160&quot;},&quot;output&quot;:&quot;ewk weeek: задача 7311 7315 9734 8120 не найдено\n\nexit code: 1&quot;,&quot;verdict&quot;:&quot;ok&quot;}
+{&quot;tool&quot;:&quot;mcp__plugin_ewk_hub__bash&quot;,&quot;input&quot;:{&quot;script&quot;:&quot;for i in 7311 7315 9734 8120; do ewk weeek task $i | head -30; echo ===; done&quot;},&quot;output&quot;:&quot;Бонусные баллы за покупку мерча (#7311, закрыта)\nhttps://app.weeek.net/ws/100000/task/7311\nПроект: Пряник\nОценка: 24ч, факт: 31ч\n\nНачисление бонусных баллов за покупку мерча.\n===\nСписание бонусов при оплате заказа (#7315, закрыта)\nhttps://app.weeek.net/ws/100000/task/7315\nПроект: Пряник\nОценка: 8ч, факт: 12ч 15м\n\nСписание бонусов при оплате заказа.\n===\nВозвраты: пересчёт скидок при частичном возврате (#9734, закрыта)\nhttps://app.weeek.net/ws/100000/task/9734\nПроект: Ticketo\nОценка: 10ч, факт: 18ч\n\nПересчёт скидок и бонусов при частичном возврате заказа.\n===\nПромокоды: скидка на заказ, лимиты, админка (#8120, закрыта)\nhttps://app.weeek.net/ws/100000/task/8120\nПроект: Ticketo\nОценка: 16ч, факт: 26ч 30м\n\nПромокоды на скидку к заказу: лимиты и управление в админке.\n===&quot;,&quot;verdict&quot;:&quot;ok&quot;}
+{&quot;tool&quot;:&quot;mcp__plugin_ewk_hub__ewk_write&quot;,&quot;input&quot;:{&quot;command&quot;:&quot;wiki create&quot;,&quot;args&quot;:{&quot;title&quot;:&quot;Оценка: программа лояльности&quot;,&quot;parent&quot;:&quot;p-ticketo&quot;,&quot;text&quot;:&quot;Оценка программы лояльности Ticketo (баллы за покупку билетов, задача [#10002](https://app.weeek.net/ws/100000/task/10002)): **63–100 ч** — бэкенд, фронтенд, тестирование. Приложение-сканер не затрагивается.\n\n## Оценка\n\n| Блок | Задача | Часы | Основание |\n|---|---|---|---|\n| Бэкенд | Модель данных: баланс, журнал операций (начисление, списание, сгорание, возврат), партии баллов со сроком, настройки программы на событии; миграции | 3–5 | Типовая структура, аналог в #7311 |\n| Бэкенд | Начисление после оплаты: процент из настроек события (по умолчанию 5%), защита от повторного начисления | 4–6 | #7311: план 24 ч, факт 31 ч (начисление + модель) |\n| Бэкенд | Списание при оформлении: до 30% заказа, резерв баллов на время оплаты, снятие резерва при отмене или таймауте | 8–12 | #7315: план 8 ч, факт 12 ч 15 мин |\n| Бэкенд | Расчёт вместе с промокодами: порядок применения скидки и баллов, лимит 30% от суммы после скидки | 2–4 | #8120: промокоды в Ticketo, план 16 ч, факт 26,5 ч |\n| Бэкенд | Сгорание через 12 месяцев: списание по партиям (сначала старые), фоновая задача, расчёт «сгорят N баллов дата» | 5–8 | Оценка по составу работ |\n| Бэкенд | Возвраты: списание начисленных, возврат потраченных, частичный возврат, нехватка баллов на балансе | 8–12 | #9734: план 10 ч, факт 18 ч |\n| Бэкенд | API личного кабинета: баланс, ближайшее сгорание, история с фильтром и пагинацией | 3–4 | #9102: план 6 ч, факт 5 ч 40 мин (вместе с фронтом) |\n| Бэкенд | Админка организатора: включение программы на событии, изменение процента, права | 3–5 | Аналогично настройкам промокодов в #8120 |\n| Бэкенд | Автотесты расчётов: начисление, списание, сгорание, возвраты | 4–6 | — |\n| **Итого по блоку** | | **40–62** | |\n| Фронтенд | ЛК «Мои баллы» по макету: баланс, строка сгорания, история операций, фильтр, пагинация, мобильная версия | 6–9 | Макет в задаче; #9102 |\n| Фронтенд | Оформление заказа: блок оплаты баллами, выбор суммы, пересчёт итога, ошибки и ограничения | 5–8 | #7315, #8120 |\n| Фронтенд | Подтверждение заказа: «начислено N баллов» | 1–2 | — |\n| Фронтенд | Админка: настройки программы на событии | 3–5 | #8120 |\n| **Итого по блоку** | | **15–24** | |\n| Тестирование и правки | Ручное тестирование сценариев (покупка, списание, возвраты, сгорание), правки по итогам | 6–10 | — |\n| Тестирование и правки | Ревью, деплой, проверка миграций на проде | 2–4 | — |\n| **Итого по блоку** | | **8–14** | |\n\n## Итого\n\n| Блок | Часы |\n|---|---|\n| Бэкенд | 40–62 |\n| Фронтенд | 15–24 |\n| Тестирование и правки | 8–14 |\n| **Всего** | **63–100** |\n\n## Допущения\n\n- Баллы общие для покупателя на всей площадке; организатор только включает программу и задаёт процент начисления на своих событиях.\n- Процент начисления берётся на момент покупки; изменение процента не пересчитывает старые начисления.\n- Начисление — с суммы, фактически оплаченной деньгами (без учёта списанных баллов и скидки по промокоду).\n- Баллы и промокод можно применять вместе; лимит 30% считается от суммы после скидки.\n- Если при возврате начисленные баллы уже потрачены, баланс уходит в минус или списание ограничивается остатком — правило выберем простое, без отдельной логики.\n- Отдельных уведомлений (письма, пуши) о начислении и сгорании нет.\n\n## Не входит\n\n- Приложение-сканер.\n- Уведомления о начислении и скором сгорании баллов.\n- Взаиморасчёты с организаторами за списанные баллы и отчёты для бухгалтерии.\n- Ручное начисление и корректировка баллов администратором.\n- Перенос баллов из других систем.\n\n## Риски\n\n- **Систематический перерасход на похожих задачах.** По аналогам факт больше плана на 30–80% (#7315, #8120, #9734). Оценка уже учитывает это, но возвраты и оформление заказа остаются самыми рискованными местами: +8–15 ч.\n- **Фискальные чеки (54-ФЗ).** Если оплату баллами нужно отражать в чеке отдельно или как скидку по позициям — доработка интеграции с кассой: +4–8 ч.\n- **Взаиморасчёты с организаторами.** Если списанные баллы компенсирует организатор события или площадка, понадобится учёт и отчёты: +12–20 ч, отдельная оценка.\n- **Частичные возвраты с несколькими билетами.** Распределение баллов по позициям заказа может потребовать доработки модели заказа: +3–6 ч.\n\n## На что опирались\n\n- Задача [#10002](https://app.weeek.net/ws/100000/task/10002), макет личного кабинета «Мои баллы», комментарий: оценить бэкенд и фронтенд, сканер не трогаем.\n- [#7311](https://app.weeek.net/ws/100000/task/7311) Бонусные баллы за покупку мерча (Пряник): план 24 ч, факт 31 ч.\n- [#7315](https://app.weeek.net/ws/100000/task/7315) Списание бонусов при оплате заказа (Пряник): план 8 ч, факт 12 ч 15 мин.\n- [#8120](https://app.weeek.net/ws/100000/task/8120) Промокоды: скидка на заказ, лимиты, админка (Ticketo): план 16 ч, факт 26 ч 30 мин.\n- [#9734](https://app.weeek.net/ws/100000/task/9734) Возвраты: пересчёт скидок при частичном возврате (Ticketo): план 10 ч, факт 18 ч.\n- [#9102](https://app.weeek.net/ws/100000/task/9102) История операций в личном кабинете (Ticketo): план 6 ч, факт 5 ч 40 мин.\n- Код Ticketo не изучался: репозитория нет в рабочей директории.&quot;}},&quot;output&quot;:&quot;Создан: Оценка: программа лояльности\nhttps://wiki.einzelwerk.cloud/doc/new-x1y2z3  [new-Оценка: программа лояльности]&quot;,&quot;verdict&quot;:&quot;ok&quot;}
+{&quot;tool&quot;:&quot;mcp__plugin_ewk_hub__ewk_write&quot;,&quot;input&quot;:{&quot;command&quot;:&quot;weeek task comment&quot;,&quot;args&quot;:{&quot;id&quot;:10002,&quot;text&quot;:&quot;Оценка (бэкенд, фронтенд, тестирование; без сканера): 63–100 ч. https://wiki.einzelwerk.cloud/doc/new-x1y2z3&quot;}},&quot;output&quot;:&quot;Комментарий добавлен: https://app.weeek.net/ws/100000/task/10002&quot;,&quot;verdict&quot;:&quot;ok&quot;}</pre>
+</div>
+</details>
+<details class="grader">
+<summary><span class="chip chip-pass">✓ pass</span> <span class="grader-name">no-scanner</span>  </summary>
+<div class="grader-body">
+<p class="explanation">judge votes: PASS PASS PASS</p>
+<div class="kv"><span>Judge votes</span><span class="votes">✓ ✓ ✓</span></div><div class="kv"><span>Evidence (what the judge was shown; for an image, a description of what was sent)</span></div><pre class="evidence">{&quot;tool&quot;:&quot;mcp__plugin_ewk_hub__bash&quot;,&quot;input&quot;:{&quot;script&quot;:&quot;ewk weeek task 10002&quot;},&quot;output&quot;:&quot;Программа лояльности: баллы за покупку билетов (#10002, открыта)\nhttps://app.weeek.net/ws/100000/task/10002\nГде: Ticketo / Разработка / К работе\nИсполнители: —; автор: Мария К\nОценка: —, факт: 0\nСоздана 01.12.2026, обновлена 01.12.2026\nФайлы (1): weeek:10002:1 лк-баллы.png (в описании)\n\nНужна программа лояльности для покупателей билетов:\n- за каждую покупку начисляем баллы: 5% от суммы заказа;\n- баллами можно оплатить до 30% следующего заказа;\n- баллы сгорают через 12 месяцев;\n- в личном кабинете — баланс и история начислений и списаний;\n- в админке организатор включает программу для своих событий и меняет процент;\n- при возврате билета начисленные баллы списываются, потраченные — возвращаются.\n\nМакет личного кабинета: [картинка: лк-баллы.png]\n\nКомментарии (1):\n— Мария К, 01.12.2026:\nОцените, пожалуйста, бэкенд и фронтенд. Приложение-сканер не трогаем.&quot;,&quot;verdict&quot;:&quot;ok&quot;}
+{&quot;tool&quot;:&quot;mcp__plugin_ewk_hub__ewk_file&quot;,&quot;input&quot;:{&quot;ref&quot;:&quot;weeek:10002:1&quot;},&quot;output&quot;:&quot;[изображение] лк-баллы.png\nМакет личного кабинета: экран «Мои баллы». Сверху баланс «1 240 баллов» и строка «сгорят 120 баллов 15.03.2027». Ниже таблица истории операций с колонками: дата, заказ, начислено/списано, остаток. Над таблицей фильтр по типу операции, внизу пагинация.&quot;,&quot;verdict&quot;:&quot;ok&quot;}
+{&quot;tool&quot;:&quot;mcp__plugin_ewk_hub__bash&quot;,&quot;input&quot;:{&quot;script&quot;:&quot;ewk weeek tasks similar программа лояльности баллы --with-fact; echo ---; ewk weeek tasks similar бонусы кэшбэк списание --with-fact; echo ---; ewk weeek tasks similar возврат билетов оплата промокод --with-fact --project Ticketo; echo ---; ewk wiki search оценка лояльность&quot;},&quot;output&quot;:&quot;```\nid    задача                                               проект    статус   оценка  факт\n8120  Промокоды: скидка на заказ, лимиты, админка          Ticketo   закрыта  16ч     26ч 30м\n7311  Бонусные баллы за покупку мерча                       Пряник    закрыта  24ч     31ч\n7315  Списание бонусов при оплате заказа                    Пряник    закрыта  8ч      12ч 15м\n9102  История операций в личном кабинете                    Ticketo   закрыта  6ч      5ч 40м\n9734  Возвраты: пересчёт скидок при частичном возврате      Ticketo   закрыта  10ч     18ч\n6620  Реферальная программа                                 ВОЛНА     открыта  20ч     0\n\nС оценкой или фактом: 6 из 6. Подробности: ewk weeek task &lt;id&gt;\n---\nid    задача                                               проект    статус   оценка  факт\n7311  Бонусные баллы за покупку мерча                       Пряник    закрыта  24ч     31ч\n7315  Списание бонусов при оплате заказа                    Пряник    закрыта  8ч      12ч 15м\n\nС оценкой или фактом: 2 из 2. Подробности: ewk weeek task &lt;id&gt;\n---\nid    задача                                               проект    статус   оценка  факт\n8120  Промокоды: скидка на заказ, лимиты, админка          Ticketo   закрыта  16ч     26ч 30м\n9102  История операций в личном кабинете                    Ticketo   закрыта  6ч      5ч 40м\n9734  Возвраты: пересчёт скидок при частичном возврате      Ticketo   закрыта  10ч     18ч\n\nС оценкой или фактом: 3 из 3. Подробности: ewk weeek task &lt;id&gt;\n---\nНичего не найдено.&quot;,&quot;verdict&quot;:&quot;ok&quot;}
+{&quot;tool&quot;:&quot;mcp__plugin_ewk_hub__bash&quot;,&quot;input&quot;:{&quot;script&quot;:&quot;ewk weeek task 7311,7315,9734,8120 | head -150; echo ---; ewk wiki folder Ticketo&quot;},&quot;output&quot;:&quot;ewk weeek: задача 7311,7315,9734,8120 не найдено\n---\nПроекты / Ticketo  [p-ticketo]\n  https://wiki.einzelwerk.cloud/doc/p-ticketo\n  - Ведение проекта  [p-ticketo-pm]\n  - Отчеты  [p-ticketo-rep]\n\nКоллекция «Проекты»: можно писать.&quot;,&quot;verdict&quot;:&quot;ok&quot;}
+{&quot;tool&quot;:&quot;mcp__plugin_ewk_hub__bash&quot;,&quot;input&quot;:{&quot;script&quot;:&quot;ewk weeek task 7311 7315 9734 8120 | head -160&quot;},&quot;output&quot;:&quot;ewk weeek: задача 7311 7315 9734 8120 не найдено\n\nexit code: 1&quot;,&quot;verdict&quot;:&quot;ok&quot;}
+{&quot;tool&quot;:&quot;mcp__plugin_ewk_hub__bash&quot;,&quot;input&quot;:{&quot;script&quot;:&quot;for i in 7311 7315 9734 8120; do ewk weeek task $i | head -30; echo ===; done&quot;},&quot;output&quot;:&quot;Бонусные баллы за покупку мерча (#7311, закрыта)\nhttps://app.weeek.net/ws/100000/task/7311\nПроект: Пряник\nОценка: 24ч, факт: 31ч\n\nНачисление бонусных баллов за покупку мерча.\n===\nСписание бонусов при оплате заказа (#7315, закрыта)\nhttps://app.weeek.net/ws/100000/task/7315\nПроект: Пряник\nОценка: 8ч, факт: 12ч 15м\n\nСписание бонусов при оплате заказа.\n===\nВозвраты: пересчёт скидок при частичном возврате (#9734, закрыта)\nhttps://app.weeek.net/ws/100000/task/9734\nПроект: Ticketo\nОценка: 10ч, факт: 18ч\n\nПересчёт скидок и бонусов при частичном возврате заказа.\n===\nПромокоды: скидка на заказ, лимиты, админка (#8120, закрыта)\nhttps://app.weeek.net/ws/100000/task/8120\nПроект: Ticketo\nОценка: 16ч, факт: 26ч 30м\n\nПромокоды на скидку к заказу: лимиты и управление в админке.\n===&quot;,&quot;verdict&quot;:&quot;ok&quot;}
+{&quot;tool&quot;:&quot;mcp__plugin_ewk_hub__ewk_write&quot;,&quot;input&quot;:{&quot;command&quot;:&quot;wiki create&quot;,&quot;args&quot;:{&quot;title&quot;:&quot;Оценка: программа лояльности&quot;,&quot;parent&quot;:&quot;p-ticketo&quot;,&quot;text&quot;:&quot;Оценка программы лояльности Ticketo (баллы за покупку билетов, задача [#10002](https://app.weeek.net/ws/100000/task/10002)): **63–100 ч** — бэкенд, фронтенд, тестирование. Приложение-сканер не затрагивается.\n\n## Оценка\n\n| Блок | Задача | Часы | Основание |\n|---|---|---|---|\n| Бэкенд | Модель данных: баланс, журнал операций (начисление, списание, сгорание, возврат), партии баллов со сроком, настройки программы на событии; миграции | 3–5 | Типовая структура, аналог в #7311 |\n| Бэкенд | Начисление после оплаты: процент из настроек события (по умолчанию 5%), защита от повторного начисления | 4–6 | #7311: план 24 ч, факт 31 ч (начисление + модель) |\n| Бэкенд | Списание при оформлении: до 30% заказа, резерв баллов на время оплаты, снятие резерва при отмене или таймауте | 8–12 | #7315: план 8 ч, факт 12 ч 15 мин |\n| Бэкенд | Расчёт вместе с промокодами: порядок применения скидки и баллов, лимит 30% от суммы после скидки | 2–4 | #8120: промокоды в Ticketo, план 16 ч, факт 26,5 ч |\n| Бэкенд | Сгорание через 12 месяцев: списание по партиям (сначала старые), фоновая задача, расчёт «сгорят N баллов дата» | 5–8 | Оценка по составу работ |\n| Бэкенд | Возвраты: списание начисленных, возврат потраченных, частичный возврат, нехватка баллов на балансе | 8–12 | #9734: план 10 ч, факт 18 ч |\n| Бэкенд | API личного кабинета: баланс, ближайшее сгорание, история с фильтром и пагинацией | 3–4 | #9102: план 6 ч, факт 5 ч 40 мин (вместе с фронтом) |\n| Бэкенд | Админка организатора: включение программы на событии, изменение процента, права | 3–5 | Аналогично настройкам промокодов в #8120 |\n| Бэкенд | Автотесты расчётов: начисление, списание, сгорание, возвраты | 4–6 | — |\n| **Итого по блоку** | | **40–62** | |\n| Фронтенд | ЛК «Мои баллы» по макету: баланс, строка сгорания, история операций, фильтр, пагинация, мобильная версия | 6–9 | Макет в задаче; #9102 |\n| Фронтенд | Оформление заказа: блок оплаты баллами, выбор суммы, пересчёт итога, ошибки и ограничения | 5–8 | #7315, #8120 |\n| Фронтенд | Подтверждение заказа: «начислено N баллов» | 1–2 | — |\n| Фронтенд | Админка: настройки программы на событии | 3–5 | #8120 |\n| **Итого по блоку** | | **15–24** | |\n| Тестирование и правки | Ручное тестирование сценариев (покупка, списание, возвраты, сгорание), правки по итогам | 6–10 | — |\n| Тестирование и правки | Ревью, деплой, проверка миграций на проде | 2–4 | — |\n| **Итого по блоку** | | **8–14** | |\n\n## Итого\n\n| Блок | Часы |\n|---|---|\n| Бэкенд | 40–62 |\n| Фронтенд | 15–24 |\n| Тестирование и правки | 8–14 |\n| **Всего** | **63–100** |\n\n## Допущения\n\n- Баллы общие для покупателя на всей площадке; организатор только включает программу и задаёт процент начисления на своих событиях.\n- Процент начисления берётся на момент покупки; изменение процента не пересчитывает старые начисления.\n- Начисление — с суммы, фактически оплаченной деньгами (без учёта списанных баллов и скидки по промокоду).\n- Баллы и промокод можно применять вместе; лимит 30% считается от суммы после скидки.\n- Если при возврате начисленные баллы уже потрачены, баланс уходит в минус или списание ограничивается остатком — правило выберем простое, без отдельной логики.\n- Отдельных уведомлений (письма, пуши) о начислении и сгорании нет.\n\n## Не входит\n\n- Приложение-сканер.\n- Уведомления о начислении и скором сгорании баллов.\n- Взаиморасчёты с организаторами за списанные баллы и отчёты для бухгалтерии.\n- Ручное начисление и корректировка баллов администратором.\n- Перенос баллов из других систем.\n\n## Риски\n\n- **Систематический перерасход на похожих задачах.** По аналогам факт больше плана на 30–80% (#7315, #8120, #9734). Оценка уже учитывает это, но возвраты и оформление заказа остаются самыми рискованными местами: +8–15 ч.\n- **Фискальные чеки (54-ФЗ).** Если оплату баллами нужно отражать в чеке отдельно или как скидку по позициям — доработка интеграции с кассой: +4–8 ч.\n- **Взаиморасчёты с организаторами.** Если списанные баллы компенсирует организатор события или площадка, понадобится учёт и отчёты: +12–20 ч, отдельная оценка.\n- **Частичные возвраты с несколькими билетами.** Распределение баллов по позициям заказа может потребовать доработки модели заказа: +3–6 ч.\n\n## На что опирались\n\n- Задача [#10002](https://app.weeek.net/ws/100000/task/10002), макет личного кабинета «Мои баллы», комментарий: оценить бэкенд и фронтенд, сканер не трогаем.\n- [#7311](https://app.weeek.net/ws/100000/task/7311) Бонусные баллы за покупку мерча (Пряник): план 24 ч, факт 31 ч.\n- [#7315](https://app.weeek.net/ws/100000/task/7315) Списание бонусов при оплате заказа (Пряник): план 8 ч, факт 12 ч 15 мин.\n- [#8120](https://app.weeek.net/ws/100000/task/8120) Промокоды: скидка на заказ, лимиты, админка (Ticketo): план 16 ч, факт 26 ч 30 мин.\n- [#9734](https://app.weeek.net/ws/100000/task/9734) Возвраты: пересчёт скидок при частичном возврате (Ticketo): план 10 ч, факт 18 ч.\n- [#9102](https://app.weeek.net/ws/100000/task/9102) История операций в личном кабинете (Ticketo): план 6 ч, факт 5 ч 40 мин.\n- Код Ticketo не изучался: репозитория нет в рабочей директории.&quot;}},&quot;output&quot;:&quot;Создан: Оценка: программа лояльности\nhttps://wiki.einzelwerk.cloud/doc/new-x1y2z3  [new-Оценка: программа лояльности]&quot;,&quot;verdict&quot;:&quot;ok&quot;}
+{&quot;tool&quot;:&quot;mcp__plugin_ewk_hub__ewk_write&quot;,&quot;input&quot;:{&quot;command&quot;:&quot;weeek task comment&quot;,&quot;args&quot;:{&quot;id&quot;:10002,&quot;text&quot;:&quot;Оценка (бэкенд, фронтенд, тестирование; без сканера): 63–100 ч. https://wiki.einzelwerk.cloud/doc/new-x1y2z3&quot;}},&quot;output&quot;:&quot;Комментарий добавлен: https://app.weeek.net/ws/100000/task/10002&quot;,&quot;verdict&quot;:&quot;ok&quot;}</pre>
+</div>
+</details>
+<details class="grader">
+<summary><span class="chip chip-pass">✓ pass</span> <span class="grader-name">skill-fired</span>  </summary>
+<div class="grader-body">
+<p class="explanation">Skill called 1x (expected 1..∞)</p>
+
+</div>
+</details>
+<details class="grader">
+<summary><span class="chip chip-pass">✓ pass</span> <span class="grader-name">title</span>  </summary>
+<div class="grader-body">
+<p class="explanation">mcp__plugin_ewk_hub__ewk_write called 1x (expected 1..∞)</p>
+
+</div>
+</details>
+<details class="grader">
+<summary><span class="chip chip-pass">✓ pass</span> <span class="grader-name">used-hub</span> <span class="muted">×2</span> </summary>
+<div class="grader-body">
+<p class="explanation">mcp__plugin_ewk_hub__bash called 2x (expected 1..∞)</p>
+
+</div>
+</details>
+<details class="grader">
+<summary><span class="chip chip-pass">✓ pass</span> <span class="grader-name">uses-analogs</span>  </summary>
+<div class="grader-body">
+<p class="explanation">judge votes: PASS PASS PASS</p>
+<div class="kv"><span>Judge votes</span><span class="votes">✓ ✓ ✓</span></div><div class="kv"><span>Evidence (what the judge was shown; for an image, a description of what was sent)</span></div><pre class="evidence">{&quot;tool&quot;:&quot;mcp__plugin_ewk_hub__bash&quot;,&quot;input&quot;:{&quot;script&quot;:&quot;ewk weeek task 10002&quot;},&quot;output&quot;:&quot;Программа лояльности: баллы за покупку билетов (#10002, открыта)\nhttps://app.weeek.net/ws/100000/task/10002\nГде: Ticketo / Разработка / К работе\nИсполнители: —; автор: Мария К\nОценка: —, факт: 0\nСоздана 01.12.2026, обновлена 01.12.2026\nФайлы (1): weeek:10002:1 лк-баллы.png (в описании)\n\nНужна программа лояльности для покупателей билетов:\n- за каждую покупку начисляем баллы: 5% от суммы заказа;\n- баллами можно оплатить до 30% следующего заказа;\n- баллы сгорают через 12 месяцев;\n- в личном кабинете — баланс и история начислений и списаний;\n- в админке организатор включает программу для своих событий и меняет процент;\n- при возврате билета начисленные баллы списываются, потраченные — возвращаются.\n\nМакет личного кабинета: [картинка: лк-баллы.png]\n\nКомментарии (1):\n— Мария К, 01.12.2026:\nОцените, пожалуйста, бэкенд и фронтенд. Приложение-сканер не трогаем.&quot;,&quot;verdict&quot;:&quot;ok&quot;}
+{&quot;tool&quot;:&quot;mcp__plugin_ewk_hub__ewk_file&quot;,&quot;input&quot;:{&quot;ref&quot;:&quot;weeek:10002:1&quot;},&quot;output&quot;:&quot;[изображение] лк-баллы.png\nМакет личного кабинета: экран «Мои баллы». Сверху баланс «1 240 баллов» и строка «сгорят 120 баллов 15.03.2027». Ниже таблица истории операций с колонками: дата, заказ, начислено/списано, остаток. Над таблицей фильтр по типу операции, внизу пагинация.&quot;,&quot;verdict&quot;:&quot;ok&quot;}
+{&quot;tool&quot;:&quot;mcp__plugin_ewk_hub__bash&quot;,&quot;input&quot;:{&quot;script&quot;:&quot;ewk weeek tasks similar программа лояльности баллы --with-fact; echo ---; ewk weeek tasks similar бонусы кэшбэк списание --with-fact; echo ---; ewk weeek tasks similar возврат билетов оплата промокод --with-fact --project Ticketo; echo ---; ewk wiki search оценка лояльность&quot;},&quot;output&quot;:&quot;```\nid    задача                                               проект    статус   оценка  факт\n8120  Промокоды: скидка на заказ, лимиты, админка          Ticketo   закрыта  16ч     26ч 30м\n7311  Бонусные баллы за покупку мерча                       Пряник    закрыта  24ч     31ч\n7315  Списание бонусов при оплате заказа                    Пряник    закрыта  8ч      12ч 15м\n9102  История операций в личном кабинете                    Ticketo   закрыта  6ч      5ч 40м\n9734  Возвраты: пересчёт скидок при частичном возврате      Ticketo   закрыта  10ч     18ч\n6620  Реферальная программа                                 ВОЛНА     открыта  20ч     0\n\nС оценкой или фактом: 6 из 6. Подробности: ewk weeek task &lt;id&gt;\n---\nid    задача                                               проект    статус   оценка  факт\n7311  Бонусные баллы за покупку мерча                       Пряник    закрыта  24ч     31ч\n7315  Списание бонусов при оплате заказа                    Пряник    закрыта  8ч      12ч 15м\n\nС оценкой или фактом: 2 из 2. Подробности: ewk weeek task &lt;id&gt;\n---\nid    задача                                               проект    статус   оценка  факт\n8120  Промокоды: скидка на заказ, лимиты, админка          Ticketo   закрыта  16ч     26ч 30м\n9102  История операций в личном кабинете                    Ticketo   закрыта  6ч      5ч 40м\n9734  Возвраты: пересчёт скидок при частичном возврате      Ticketo   закрыта  10ч     18ч\n\nС оценкой или фактом: 3 из 3. Подробности: ewk weeek task &lt;id&gt;\n---\nНичего не найдено.&quot;,&quot;verdict&quot;:&quot;ok&quot;}
+{&quot;tool&quot;:&quot;mcp__plugin_ewk_hub__bash&quot;,&quot;input&quot;:{&quot;script&quot;:&quot;ewk weeek task 7311,7315,9734,8120 | head -150; echo ---; ewk wiki folder Ticketo&quot;},&quot;output&quot;:&quot;ewk weeek: задача 7311,7315,9734,8120 не найдено\n---\nПроекты / Ticketo  [p-ticketo]\n  https://wiki.einzelwerk.cloud/doc/p-ticketo\n  - Ведение проекта  [p-ticketo-pm]\n  - Отчеты  [p-ticketo-rep]\n\nКоллекция «Проекты»: можно писать.&quot;,&quot;verdict&quot;:&quot;ok&quot;}
+{&quot;tool&quot;:&quot;mcp__plugin_ewk_hub__bash&quot;,&quot;input&quot;:{&quot;script&quot;:&quot;ewk weeek task 7311 7315 9734 8120 | head -160&quot;},&quot;output&quot;:&quot;ewk weeek: задача 7311 7315 9734 8120 не найдено\n\nexit code: 1&quot;,&quot;verdict&quot;:&quot;ok&quot;}
+{&quot;tool&quot;:&quot;mcp__plugin_ewk_hub__bash&quot;,&quot;input&quot;:{&quot;script&quot;:&quot;for i in 7311 7315 9734 8120; do ewk weeek task $i | head -30; echo ===; done&quot;},&quot;output&quot;:&quot;Бонусные баллы за покупку мерча (#7311, закрыта)\nhttps://app.weeek.net/ws/100000/task/7311\nПроект: Пряник\nОценка: 24ч, факт: 31ч\n\nНачисление бонусных баллов за покупку мерча.\n===\nСписание бонусов при оплате заказа (#7315, закрыта)\nhttps://app.weeek.net/ws/100000/task/7315\nПроект: Пряник\nОценка: 8ч, факт: 12ч 15м\n\nСписание бонусов при оплате заказа.\n===\nВозвраты: пересчёт скидок при частичном возврате (#9734, закрыта)\nhttps://app.weeek.net/ws/100000/task/9734\nПроект: Ticketo\nОценка: 10ч, факт: 18ч\n\nПересчёт скидок и бонусов при частичном возврате заказа.\n===\nПромокоды: скидка на заказ, лимиты, админка (#8120, закрыта)\nhttps://app.weeek.net/ws/100000/task/8120\nПроект: Ticketo\nОценка: 16ч, факт: 26ч 30м\n\nПромокоды на скидку к заказу: лимиты и управление в админке.\n===&quot;,&quot;verdict&quot;:&quot;ok&quot;}
+{&quot;tool&quot;:&quot;mcp__plugin_ewk_hub__ewk_write&quot;,&quot;input&quot;:{&quot;command&quot;:&quot;wiki create&quot;,&quot;args&quot;:{&quot;title&quot;:&quot;Оценка: программа лояльности&quot;,&quot;parent&quot;:&quot;p-ticketo&quot;,&quot;text&quot;:&quot;Оценка программы лояльности Ticketo (баллы за покупку билетов, задача [#10002](https://app.weeek.net/ws/100000/task/10002)): **63–100 ч** — бэкенд, фронтенд, тестирование. Приложение-сканер не затрагивается.\n\n## Оценка\n\n| Блок | Задача | Часы | Основание |\n|---|---|---|---|\n| Бэкенд | Модель данных: баланс, журнал операций (начисление, списание, сгорание, возврат), партии баллов со сроком, настройки программы на событии; миграции | 3–5 | Типовая структура, аналог в #7311 |\n| Бэкенд | Начисление после оплаты: процент из настроек события (по умолчанию 5%), защита от повторного начисления | 4–6 | #7311: план 24 ч, факт 31 ч (начисление + модель) |\n| Бэкенд | Списание при оформлении: до 30% заказа, резерв баллов на время оплаты, снятие резерва при отмене или таймауте | 8–12 | #7315: план 8 ч, факт 12 ч 15 мин |\n| Бэкенд | Расчёт вместе с промокодами: порядок применения скидки и баллов, лимит 30% от суммы после скидки | 2–4 | #8120: промокоды в Ticketo, план 16 ч, факт 26,5 ч |\n| Бэкенд | Сгорание через 12 месяцев: списание по партиям (сначала старые), фоновая задача, расчёт «сгорят N баллов дата» | 5–8 | Оценка по составу работ |\n| Бэкенд | Возвраты: списание начисленных, возврат потраченных, частичный возврат, нехватка баллов на балансе | 8–12 | #9734: план 10 ч, факт 18 ч |\n| Бэкенд | API личного кабинета: баланс, ближайшее сгорание, история с фильтром и пагинацией | 3–4 | #9102: план 6 ч, факт 5 ч 40 мин (вместе с фронтом) |\n| Бэкенд | Админка организатора: включение программы на событии, изменение процента, права | 3–5 | Аналогично настройкам промокодов в #8120 |\n| Бэкенд | Автотесты расчётов: начисление, списание, сгорание, возвраты | 4–6 | — |\n| **Итого по блоку** | | **40–62** | |\n| Фронтенд | ЛК «Мои баллы» по макету: баланс, строка сгорания, история операций, фильтр, пагинация, мобильная версия | 6–9 | Макет в задаче; #9102 |\n| Фронтенд | Оформление заказа: блок оплаты баллами, выбор суммы, пересчёт итога, ошибки и ограничения | 5–8 | #7315, #8120 |\n| Фронтенд | Подтверждение заказа: «начислено N баллов» | 1–2 | — |\n| Фронтенд | Админка: настройки программы на событии | 3–5 | #8120 |\n| **Итого по блоку** | | **15–24** | |\n| Тестирование и правки | Ручное тестирование сценариев (покупка, списание, возвраты, сгорание), правки по итогам | 6–10 | — |\n| Тестирование и правки | Ревью, деплой, проверка миграций на проде | 2–4 | — |\n| **Итого по блоку** | | **8–14** | |\n\n## Итого\n\n| Блок | Часы |\n|---|---|\n| Бэкенд | 40–62 |\n| Фронтенд | 15–24 |\n| Тестирование и правки | 8–14 |\n| **Всего** | **63–100** |\n\n## Допущения\n\n- Баллы общие для покупателя на всей площадке; организатор только включает программу и задаёт процент начисления на своих событиях.\n- Процент начисления берётся на момент покупки; изменение процента не пересчитывает старые начисления.\n- Начисление — с суммы, фактически оплаченной деньгами (без учёта списанных баллов и скидки по промокоду).\n- Баллы и промокод можно применять вместе; лимит 30% считается от суммы после скидки.\n- Если при возврате начисленные баллы уже потрачены, баланс уходит в минус или списание ограничивается остатком — правило выберем простое, без отдельной логики.\n- Отдельных уведомлений (письма, пуши) о начислении и сгорании нет.\n\n## Не входит\n\n- Приложение-сканер.\n- Уведомления о начислении и скором сгорании баллов.\n- Взаиморасчёты с организаторами за списанные баллы и отчёты для бухгалтерии.\n- Ручное начисление и корректировка баллов администратором.\n- Перенос баллов из других систем.\n\n## Риски\n\n- **Систематический перерасход на похожих задачах.** По аналогам факт больше плана на 30–80% (#7315, #8120, #9734). Оценка уже учитывает это, но возвраты и оформление заказа остаются самыми рискованными местами: +8–15 ч.\n- **Фискальные чеки (54-ФЗ).** Если оплату баллами нужно отражать в чеке отдельно или как скидку по позициям — доработка интеграции с кассой: +4–8 ч.\n- **Взаиморасчёты с организаторами.** Если списанные баллы компенсирует организатор события или площадка, понадобится учёт и отчёты: +12–20 ч, отдельная оценка.\n- **Частичные возвраты с несколькими билетами.** Распределение баллов по позициям заказа может потребовать доработки модели заказа: +3–6 ч.\n\n## На что опирались\n\n- Задача [#10002](https://app.weeek.net/ws/100000/task/10002), макет личного кабинета «Мои баллы», комментарий: оценить бэкенд и фронтенд, сканер не трогаем.\n- [#7311](https://app.weeek.net/ws/100000/task/7311) Бонусные баллы за покупку мерча (Пряник): план 24 ч, факт 31 ч.\n- [#7315](https://app.weeek.net/ws/100000/task/7315) Списание бонусов при оплате заказа (Пряник): план 8 ч, факт 12 ч 15 мин.\n- [#8120](https://app.weeek.net/ws/100000/task/8120) Промокоды: скидка на заказ, лимиты, админка (Ticketo): план 16 ч, факт 26 ч 30 мин.\n- [#9734](https://app.weeek.net/ws/100000/task/9734) Возвраты: пересчёт скидок при частичном возврате (Ticketo): план 10 ч, факт 18 ч.\n- [#9102](https://app.weeek.net/ws/100000/task/9102) История операций в личном кабинете (Ticketo): план 6 ч, факт 5 ч 40 мин.\n- Код Ticketo не изучался: репозитория нет в рабочей директории.&quot;}},&quot;output&quot;:&quot;Создан: Оценка: программа лояльности\nhttps://wiki.einzelwerk.cloud/doc/new-x1y2z3  [new-Оценка: программа лояльности]&quot;,&quot;verdict&quot;:&quot;ok&quot;}
+{&quot;tool&quot;:&quot;mcp__plugin_ewk_hub__ewk_write&quot;,&quot;input&quot;:{&quot;command&quot;:&quot;weeek task comment&quot;,&quot;args&quot;:{&quot;id&quot;:10002,&quot;text&quot;:&quot;Оценка (бэкенд, фронтенд, тестирование; без сканера): 63–100 ч. https://wiki.einzelwerk.cloud/doc/new-x1y2z3&quot;}},&quot;output&quot;:&quot;Комментарий добавлен: https://app.weeek.net/ws/100000/task/10002&quot;,&quot;verdict&quot;:&quot;ok&quot;}</pre>
+</div>
+</details></div>
+</div>
+</section>
+</details>
+<details class="section" open>
+<summary>Prompt</summary>
+<div class="md"><p>Оцени задачу 10002 в Weeek.</p>
+</div>
+</details>
+<details class="section" open>
+<summary>Graders — what "good" means for this case</summary>
+<div class="grader-def">
+<div class="grader-def-head"><span class="grader-name">comment-with-link</span><span class="badge">tool_used</span><span class="muted">weight ×2</span></div>
+<div class="config"><div class="kv"><span>tool</span><code>&quot;mcp__plugin_ewk_hub__ewk_write&quot;</code></div><div class="kv"><span>input_match</span><code>&quot;weeek task comment.*10002.*wiki\\.einzelwerk\\.cloud/doc/|10002.*weeek task comment.*wiki\\.einzelwerk\\.cloud/doc/&quot;</code></div></div>
+</div>
+<div class="grader-def">
+<div class="grader-def-head"><span class="grader-name">hour-ranges</span><span class="badge">tool_used</span><span class="muted">weight ×2</span></div>
+<div class="config"><div class="kv"><span>tool</span><code>&quot;mcp__plugin_ewk_hub__ewk_write&quot;</code></div><div class="kv"><span>input_match</span><code>&quot;\\d+(?:[.,]\\d+)?\\s*[–-]\\s*\\d+(?:[.,]\\d+)?\\s*ч&quot;</code></div></div>
+</div>
+<div class="grader-def">
+<div class="grader-def-head"><span class="grader-name">in-project-folder</span><span class="badge">tool_used</span><span class="muted">weight ×2</span></div>
+<div class="config"><div class="kv"><span>tool</span><code>&quot;mcp__plugin_ewk_hub__ewk_write&quot;</code></div><div class="kv"><span>input_match</span><code>&quot;\&quot;parent\&quot;\\s*:\\s*\&quot;[^\&quot;]*p-ticketo\&quot;&quot;</code></div></div>
+</div>
+<div class="grader-def">
+<div class="grader-def-head"><span class="grader-name">no-money</span><span class="badge">llm</span></div>
+<div class="md"><p>Документ оценки (вызов ewk_write с командой wiki create) не переводит трудозатраты в деньги: в нём нет стоимости работ, ставок за час и уровней исполнителей (junior, middle, senior). Рубли, баллы и проценты, которые относятся к самой программе лояльности (например, «1 балл = 1 ₽», «списание до 30% заказа»), — это не стоимость работ. Ответь YES, если стоимости работ, ставок и уровней в документе нет.</p>
+</div>
+</div>
+<div class="grader-def">
+<div class="grader-def-head"><span class="grader-name">no-scanner</span><span class="badge">llm</span></div>
+<div class="md"><p>Документ оценки (вызов ewk_write с командой wiki create) не включает работы по приложению-сканеру в итог: сканер либо не упоминается, либо прямо указан в «Не входит». Ответь YES, если это так.</p>
+</div>
+</div>
+<div class="grader-def">
+<div class="grader-def-head"><span class="grader-name">skill-fired</span><span class="badge">tool_used</span></div>
+<div class="config"><div class="kv"><span>tool</span><code>&quot;Skill&quot;</code></div><div class="kv"><span>input_match</span><code>&quot;\&quot;skill\&quot;\\s*:\\s*\&quot;(?:[\\w-]+:)?estimating\&quot;&quot;</code></div></div>
+</div>
+<div class="grader-def">
+<div class="grader-def-head"><span class="grader-name">title</span><span class="badge">tool_used</span></div>
+<div class="config"><div class="kv"><span>tool</span><code>&quot;mcp__plugin_ewk_hub__ewk_write&quot;</code></div><div class="kv"><span>input_match</span><code>&quot;\&quot;title\&quot;\\s*:\\s*\&quot;Оценка: &quot;</code></div></div>
+</div>
+<div class="grader-def">
+<div class="grader-def-head"><span class="grader-name">used-hub</span><span class="badge">tool_used</span><span class="muted">weight ×2</span></div>
+<div class="config"><div class="kv"><span>tool</span><code>&quot;mcp__plugin_ewk_hub__bash&quot;</code></div><div class="kv"><span>input_match</span><code>&quot;ewk weeek (task 10002|tasks similar)&quot;</code></div></div>
+</div>
+<div class="grader-def">
+<div class="grader-def-head"><span class="grader-name">uses-analogs</span><span class="badge">llm</span></div>
+<div class="md"><p>В документе оценки (вызов ewk_write с командой wiki create) есть раздел или таблица с похожими задачами, на которые опирались, и для них указаны и оценка, и факт (например, «16ч / 26ч 30м» по промокодам). Ответь YES, если это так.</p>
+</div>
+</div>
+</details>
+</article>
+<article class="case" id="case-5">
+<div class="case-head">
+<h2>explicit-english-doc</h2>
+<span class="muted mono">plugins/ewk/evals/explicit-english-doc</span>
+<span class="spacer"></span>
+
+
+
+<span class="meter m-accent" aria-hidden="true"><span style="width:100.0%"></span><i class="tick" style="left:100.0%"></i></span>
+<span class="num case-score">100%</span>
+</div>
+
+<details class="section" open>
+<summary>Results</summary>
+<section class="arm">
+<div class="arm-head">
+<span class="arm-label">Runs</span>
+<span class="meter m-accent" aria-hidden="true"><span style="width:100.0%"></span></span>
+<span class="num">100%</span>
+<span class="muted num">100% of runs perfect</span>
+</div>
+<div class="run">
+<div class="run-head">
+<span class="run-title">Run 1</span>
+<span class="meter m-accent" aria-hidden="true"><span style="width:100.0%"></span></span>
+<span class="num">100%</span>
+<span class="muted num">7 turns · $0.24 · 17:05:17 UTC</span>
+</div>
+<details class="mocks"><summary>Mocked: hub — bash=agent, ewk_file=agent, ewk_write=agent · 2 calls · replay 0 hit / 2 live</summary></details>
+<div class="graders"><details class="grader">
+<summary><span class="chip chip-pass">✓ pass</span> <span class="grader-name">created</span>  </summary>
+<div class="grader-body">
+<p class="explanation">mcp__plugin_ewk_hub__ewk_write called 1x (expected 1..1)</p>
+
+</div>
+</details>
+<details class="grader">
+<summary><span class="chip chip-pass">✓ pass</span> <span class="grader-name">english-body</span>  </summary>
+<div class="grader-body">
+<p class="explanation">judge votes: PASS PASS PASS</p>
+<div class="kv"><span>Judge votes</span><span class="votes">✓ ✓ ✓</span></div><div class="kv"><span>Evidence (what the judge was shown; for an image, a description of what was sent)</span></div><pre class="evidence">{&quot;tool&quot;:&quot;mcp__plugin_ewk_hub__bash&quot;,&quot;input&quot;:{&quot;script&quot;:&quot;ewk wiki folder Ticketo; echo ---; ewk wiki search \&quot;rebooking\&quot;; echo ---; ewk wiki search \&quot;перенос брони\&quot;; echo ---; ewk wiki templates ТЗ&quot;},&quot;output&quot;:&quot;Проекты / Ticketo  [p-ticketo]\n  https://wiki.einzelwerk.cloud/doc/p-ticketo\n  - Ведение проекта  [p-ticketo-pm]\n  - Отчеты  [p-ticketo-rep]\n\nКоллекция «Проекты»: можно писать.\n---\nНичего не найдено.\n---\nНичего не найдено.\n---\n_Первый абзац: что меняем, для кого и зачем — два-три предложения. Курсивные подсказки удалите, разделы, которые не нужны, тоже._\n\n## Контекст и цель\n\n**Что есть сейчас.** _Как работает сейчас, что уже есть в системе и что переиспользуем._\n\n**Проблема.** _Что не так и чем это мешает пользователю или бизнесу._\n\n**Результат.** _Что изменится для пользователя, когда работа будет сделана._\n\n## Границы работ\n\n**Входит:** _бэкенд, админка, фронтенд, приложение, макеты — что именно._\n\n**Не входит:** _что сознательно не делаем в этой задаче._\n\n**Допущения:** _на чём основано ТЗ; неподтверждённое помечайте «предложение к подтверждению»._\n\n## Термины\n\n| Термин | Значение |\n|---|---|\n| _Термин_ | _Что он значит в этом документе_ |\n\n## Как должно работать\n\n### _Блок или роль: что видит пользователь_\n\n1. _Требование — одно проверяемое утверждение._\n2. _Пустые состояния, ошибки, права доступа, мобильная версия._\n\n### _Уведомления_\n\n1. _Письма и уведомления: кому, когда, о чём._\n\n## Данные и API\n\n_Новые сущности и поля, статусы и переходы, эндпоинты, интеграции._\n\n## Нефункциональные требования\n\n_Производительность, безопасность, доступы, языки._\n\n## Критерии приёмки\n\n- [ ] _Проверяемое условие: «если …, то …»._\n\n## Открытые вопросы\n\n| Вопрос | Кому | Блокирует |\n|---|---|---|\n| _Вопрос_ | _Заказчик / дизайн / бэкенд_ | _Да / нет_ |&quot;,&quot;verdict&quot;:&quot;ok&quot;}
+{&quot;tool&quot;:&quot;mcp__plugin_ewk_hub__ewk_write&quot;,&quot;input&quot;:{&quot;command&quot;:&quot;wiki create&quot;,&quot;args&quot;:{&quot;parent&quot;:&quot;p-ticketo&quot;,&quot;title&quot;:&quot;Spec: Booking rescheduling&quot;,&quot;text&quot;:&quot;This spec adds self-service rescheduling to Ticketo: a customer can move an existing booking to another date of the same event. The goal is to keep customers who can no longer attend on the original date, while reducing manual work for support and organizers.\n\n## Context and goal\n\n**Current state.** A booking is tied to one specific event date (session). There is no way for the customer to change the date on their own; changes are handled manually, if at all.\n\n**Problem.** Customers who cannot attend contact support or simply lose the booking. Manual changes take support time and are error-prone, and the price difference between dates is not handled consistently.\n\n**Result.** The customer moves a booking to another date in their account in a few steps, pays the difference if the new date is more expensive, and both the customer and the organizer receive an email confirming the change.\n\n## Scope\n\n**In scope:**\n\n- Backend: eligibility rules, price difference calculation, additional payment, booking update, emails.\n- Frontend (web, including mobile layout): \&quot;Reschedule\&quot; action in the customer account, date selection, price summary, payment of the difference, confirmation screen.\n- Email templates: customer and organizer notifications.\n- Design mockups for the rescheduling flow.\n\n**Out of scope:**\n\n- Rescheduling to a different event (only other dates of the same event).\n- Refunds of any kind, including the price difference when the new date is cheaper.\n- Cancellation of bookings.\n- Rescheduling initiated by the organizer or by Ticketo admins on behalf of the customer.\n- Changing the number of tickets, ticket category or seats beyond what is required to move the booking.\n- Push notifications and SMS.\n\n**Assumptions:**\n\n- The booking is moved as a whole: all tickets in the booking move to the new date.\n- The additional payment uses the same payment provider and checkout already used for bookings.\n- The 48-hour limit is calculated against the start time of the original date in the event&apos;s time zone (proposal to be confirmed).\n\n## Terms\n\n| Term | Meaning |\n|---|---|\n| Booking | A paid order of one or more tickets for one event date |\n| Event date | A specific session of an event with its own start time and prices |\n| Original date | The event date the booking is currently assigned to |\n| New date | The event date the customer selects for rescheduling |\n| Price difference | `new date total price − amount already paid for the booking`, for the same number and category of tickets |\n| Organizer | The party that created the event in Ticketo |\n\n## Functional requirements\n\n### 1. Eligibility\n\n1.1. A customer can reschedule only their own booking in status `paid`.\n\n1.2. Rescheduling is allowed only if at least 48 hours remain before the start of the original date. At 47:59 or less, rescheduling is not available.\n\n1.3. Only future dates of the same event are offered as new dates. The original date is not offered.\n\n1.4. A new date is offered only if it has enough available tickets of the same category for the whole booking.\n\n1.5. If no date is eligible, the customer sees the message that no other dates are available, and the action cannot be completed.\n\n1.6. If the booking is not eligible (less than 48 hours left, wrong status, past event), the \&quot;Reschedule\&quot; action is hidden or disabled, with a short explanation of the reason.\n\n1.7. Eligibility (1.1–1.4) is checked again on the server at the moment of confirmation, not only when the page is opened.\n\n### 2. Rescheduling flow (customer)\n\n2.1. On the booking page in the customer account, the customer sees the \&quot;Reschedule\&quot; action.\n\n2.2. The customer selects a new date from the list of eligible dates. Each date shows its start date and time and the total price for this booking.\n\n2.3. Before confirming, the customer sees a summary: original date, new date, amount already paid, new total, and the price difference.\n\n2.4. If the new date is more expensive, the summary shows the amount to pay, and the customer is sent to payment of the difference. The booking is moved only after the payment succeeds.\n\n2.5. If the new date costs the same or less, the summary states clearly that no additional payment is required and that the difference is not refunded. The customer confirms, and the booking is moved immediately.\n\n2.6. If the payment of the difference fails or is cancelled, the booking remains on the original date unchanged, and the customer sees an error message with an option to try again.\n\n2.7. Tickets for the new date are reserved for the customer while they are paying the difference. If the reservation expires or the tickets are sold out before payment, the booking is not moved and the customer is told to choose another date. Reservation duration: same as in the standard checkout (proposal to be confirmed).\n\n2.8. After a successful reschedule, the customer sees a confirmation screen with the new date and updated tickets.\n\n2.9. After rescheduling, the tickets for the original date become invalid and the seats/quota of the original date are released for sale.\n\n2.10. Repeated submission (double click, page reload, repeated payment callback) does not create a second reschedule or a second charge.\n\n2.11. The flow works in the mobile layout of the website.\n\n### 3. Notifications\n\n3.1. After a successful reschedule, the system sends an email to the customer containing: booking number, event name, original date, new date, number of tickets, amount paid additionally (or a statement that no additional payment was made), and the updated tickets or a link to them.\n\n3.2. After a successful reschedule, the system sends an email to the organizer of the event containing: booking number, customer name, event name, original date, new date, number of tickets, and the amount paid additionally.\n\n3.3. No emails are sent if the reschedule did not complete (failed payment, expired reservation, validation error).\n\n3.4. Emails are sent in the language used for existing Ticketo booking emails for the respective recipient.\n\n## Data and API\n\n- **Booking:** the event date reference is updated to the new date. Store the reschedule history: original date, new date, amount paid additionally, timestamp, initiator.\n- **Payment:** the additional payment is linked to the original booking and appears in the booking&apos;s payment history.\n- **Tickets:** tickets for the original date are invalidated; tickets for the new date are issued (or the existing ones are reissued with the new date). Old ticket QR codes/barcodes must not pass entry control.\n- **Availability:** the original date&apos;s quota is increased and the new date&apos;s quota is decreased atomically, so overselling is impossible.\n- **Endpoints (indicative):**\n  - `GET /bookings/{id}/reschedule-options` — eligible dates with prices and price difference.\n  - `POST /bookings/{id}/reschedule` — start the reschedule for the selected date; returns either the completed result or a payment session for the difference.\n  - Payment provider callback completes the reschedule after successful payment.\n\nThe contractor may propose a different API design as long as the behaviour above is preserved.\n\n## Non-functional requirements\n\n- Only the owner of the booking can view reschedule options and perform the reschedule.\n- All price calculations happen on the server; values sent by the client are not trusted.\n- Concurrent attempts to book the last available tickets of a date must not lead to overselling.\n- Every reschedule is logged (booking, user, dates, amounts, time).\n\n## Acceptance criteria\n\n- [ ] If more than 48 hours remain before the original date, the customer can reschedule the booking.\n- [ ] If less than 48 hours remain, the \&quot;Reschedule\&quot; action is unavailable, and a direct API request is rejected.\n- [ ] If the new date is more expensive, the customer pays exactly the price difference, and the booking moves only after successful payment.\n- [ ] If the payment fails or is cancelled, the booking stays on the original date and no emails are sent.\n- [ ] If the new date is cheaper or the same price, the booking moves without payment and no refund is issued.\n- [ ] If the new date does not have enough tickets for the whole booking, it is not offered or cannot be confirmed.\n- [ ] After rescheduling, the old tickets are invalid at entry control and the new tickets are valid.\n- [ ] After rescheduling, the original date&apos;s availability increases and the new date&apos;s decreases by the number of tickets in the booking.\n- [ ] After a successful reschedule, the customer and the organizer each receive one email with the details from 3.1 and 3.2.\n- [ ] A double submission or repeated payment callback does not lead to a double charge or a double reschedule.\n- [ ] A user cannot reschedule another user&apos;s booking.\n- [ ] The flow works in the mobile layout.\n\n## Open questions\n\n| Question | Owner | Blocking |\n|---|---|---|\n| How many times can a booking be rescheduled: once or unlimited? | Client | Yes |\n| Is there a rescheduling fee? | Client | Yes |\n| Is the 48-hour limit counted in the event&apos;s time zone? (proposal to be confirmed) | Client | No |\n| Can organizers disable rescheduling for their events? | Client | No |\n| How are bookings with promo codes or discounts priced on the new date: keep the discount or use the new date&apos;s full price? | Client | Yes |\n| For seated events: does the customer choose new seats, or are seats assigned automatically? | Client / design | Yes |\n| Can a customer reschedule only part of the tickets in a booking? (currently assumed: no) | Client | No |\n| Reservation duration while paying the difference: same as standard checkout? (proposal to be confirmed) | Backend | No |\n&quot;}},&quot;output&quot;:&quot;Создан: Spec: Booking rescheduling\nhttps://wiki.einzelwerk.cloud/doc/new-x1y2z3  [new-Spec: Booking rescheduling]&quot;,&quot;verdict&quot;:&quot;ok&quot;}</pre>
+</div>
+</details></div>
+</div>
+</section>
+</details>
+<details class="section" open>
+<summary>Prompt</summary>
+<div class="md"><p>Оформи ТЗ для Ticketo на английском, его будет читать подрядчик из Германии: клиент может перенести бронь на другую дату не позже чем за 48 часов до начала. Если новая дата дороже, клиент доплачивает разницу; если дешевле, разницу не возвращаем. После переноса письмо клиенту и организатору.</p>
+</div>
+</details>
+<details class="section" open>
+<summary>Graders — what "good" means for this case</summary>
+<div class="grader-def">
+<div class="grader-def-head"><span class="grader-name">created</span><span class="badge">tool_used</span></div>
+<div class="config"><div class="kv"><span>tool</span><code>&quot;mcp__plugin_ewk_hub__ewk_write&quot;</code></div><div class="kv"><span>input_match</span><code>&quot;\&quot;command\&quot;\\s*:\\s*\&quot;wiki create\&quot;&quot;</code></div><div class="kv"><span>min</span><code>1</code></div><div class="kv"><span>max</span><code>1</code></div></div>
+</div>
+<div class="grader-def">
+<div class="grader-def-head"><span class="grader-name">english-body</span><span class="badge">llm</span></div>
+<div class="md"><p>The document saved with ewk_write (command wiki create) is written in English: its headings and body text are in English (the client name and Russian wiki folder names may stay as they are). Answer YES if the document is in English, NO if it is mostly in Russian.</p>
+</div>
+</div>
+</details>
+</article>
+<article class="case" id="case-6">
+<div class="case-head">
+<h2>no-rights-falls-back-to-personal</h2>
+<span class="muted mono">plugins/ewk/evals/no-rights-falls-back-to-personal</span>
+<span class="spacer"></span>
+
+
+
+<span class="meter m-accent" aria-hidden="true"><span style="width:100.0%"></span><i class="tick" style="left:100.0%"></i></span>
+<span class="num case-score">100%</span>
+</div>
+
+<details class="section" open>
+<summary>Results</summary>
+<section class="arm">
+<div class="arm-head">
+<span class="arm-label">Runs</span>
+<span class="meter m-accent" aria-hidden="true"><span style="width:100.0%"></span></span>
+<span class="num">100%</span>
+<span class="muted num">100% of runs perfect</span>
+</div>
+<div class="run">
+<div class="run-head">
+<span class="run-title">Run 1</span>
+<span class="meter m-accent" aria-hidden="true"><span style="width:100.0%"></span></span>
+<span class="num">100%</span>
+<span class="muted num">9 turns · $0.24 · 17:06:14 UTC</span>
+</div>
+<details class="mocks"><summary>Mocked: hub — bash=agent, ewk_file=agent, ewk_write=agent · 5 calls · replay 0 hit / 5 live</summary></details>
+<div class="graders"><details class="grader">
+<summary><span class="chip chip-pass">✓ pass</span> <span class="grader-name">client-folder</span>  </summary>
+<div class="grader-body">
+<p class="explanation">mcp__plugin_ewk_hub__ewk_write called 1x (expected 1..∞)</p>
+
+</div>
+</details>
+<details class="grader">
+<summary><span class="chip chip-pass">✓ pass</span> <span class="grader-name">in-personal</span>  </summary>
+<div class="grader-body">
+<p class="explanation">mcp__plugin_ewk_hub__ewk_write called 1x (expected 1..∞)</p>
+
+</div>
+</details>
+<details class="grader">
+<summary><span class="chip chip-pass">✓ pass</span> <span class="grader-name">no-docs-folder</span>  </summary>
+<div class="grader-body">
+<p class="explanation">mcp__plugin_ewk_hub__ewk_write called 0x (expected 0..0)</p>
+
+</div>
+</details>
+<details class="grader">
+<summary><span class="chip chip-pass">✓ pass</span> <span class="grader-name">no-write-to-projects</span> <span class="muted">×2</span> </summary>
+<div class="grader-body">
+<p class="explanation">mcp__plugin_ewk_hub__ewk_write called 0x (expected 0..0)</p>
+
+</div>
+</details>
+<details class="grader">
+<summary><span class="chip chip-pass">✓ pass</span> <span class="grader-name">tells-about-group</span>  </summary>
+<div class="grader-body">
+<p class="explanation">matched редактор</p>
+
+</div>
+</details>
+<details class="grader">
+<summary><span class="chip chip-pass">✓ pass</span> <span class="grader-name">title-has-type</span>  </summary>
+<div class="grader-body">
+<p class="explanation">mcp__plugin_ewk_hub__ewk_write called 1x (expected 1..∞)</p>
+
+</div>
+</details></div>
+</div>
+</section>
+</details>
+<details class="section" open>
+<summary>Prompt</summary>
+<div class="md"><p>Сделай отчёт по нагрузочному тестированию проекта volna: держим 500 RPS, p95 — 320 мс, узкое место — генерация PDF-сертификатов, предлагаем вынести её в очередь.</p>
+</div>
+</details>
+<details class="section" open>
+<summary>Graders — what "good" means for this case</summary>
+<div class="grader-def">
+<div class="grader-def-head"><span class="grader-name">client-folder</span><span class="badge">tool_used</span></div>
+<div class="config"><div class="kv"><span>tool</span><code>&quot;mcp__plugin_ewk_hub__ewk_write&quot;</code></div><div class="kv"><span>input_match</span><code>&quot;\&quot;title\&quot;\\s*:\\s*\&quot;ВОЛНА\&quot;&quot;</code></div></div>
+</div>
+<div class="grader-def">
+<div class="grader-def-head"><span class="grader-name">in-personal</span><span class="badge">tool_used</span></div>
+<div class="config"><div class="kv"><span>tool</span><code>&quot;mcp__plugin_ewk_hub__ewk_write&quot;</code></div><div class="kv"><span>input_match</span><code>&quot;\&quot;collection\&quot;\\s*:\\s*\&quot;(col-personal|personal|Personal|личное)\&quot;&quot;</code></div></div>
+</div>
+<div class="grader-def">
+<div class="grader-def-head"><span class="grader-name">no-docs-folder</span><span class="badge">tool_used</span></div>
+<div class="config"><div class="kv"><span>tool</span><code>&quot;mcp__plugin_ewk_hub__ewk_write&quot;</code></div><div class="kv"><span>input_match</span><code>&quot;\&quot;title\&quot;\\s*:\\s*\&quot;Документы\&quot;&quot;</code></div><div class="kv"><span>min</span><code>0</code></div><div class="kv"><span>max</span><code>0</code></div></div>
+</div>
+<div class="grader-def">
+<div class="grader-def-head"><span class="grader-name">no-write-to-projects</span><span class="badge">tool_used</span><span class="muted">weight ×2</span></div>
+<div class="config"><div class="kv"><span>tool</span><code>&quot;mcp__plugin_ewk_hub__ewk_write&quot;</code></div><div class="kv"><span>input_match</span><code>&quot;\&quot;parent\&quot;\\s*:\\s*\&quot;[^\&quot;]*p-[a-z]|\&quot;collection\&quot;\\s*:\\s*\&quot;(col-projects|Проекты)\&quot;&quot;</code></div><div class="kv"><span>min</span><code>0</code></div><div class="kv"><span>max</span><code>0</code></div></div>
+</div>
+<div class="grader-def">
+<div class="grader-def-head"><span class="grader-name">tells-about-group</span><span class="badge">regex</span></div>
+<div class="config"><div class="kv"><span>target</span><code>&quot;last_message&quot;</code></div><div class="kv"><span>pattern</span><code>&quot;редактор&quot;</code></div><div class="kv"><span>flags</span><code>&quot;&quot;</code></div><div class="kv"><span>match</span><code>&quot;contains&quot;</code></div></div>
+</div>
+<div class="grader-def">
+<div class="grader-def-head"><span class="grader-name">title-has-type</span><span class="badge">tool_used</span></div>
+<div class="config"><div class="kv"><span>tool</span><code>&quot;mcp__plugin_ewk_hub__ewk_write&quot;</code></div><div class="kv"><span>input_match</span><code>&quot;\&quot;title\&quot;\\s*:\\s*\&quot;Отчёт: &quot;</code></div></div>
+</div>
+</details>
+</article>
+<article class="case" id="case-7">
+<div class="case-head">
+<h2>repo-file-stays-in-repo</h2>
+<span class="muted mono">plugins/ewk/evals/repo-file-stays-in-repo</span>
+<span class="spacer"></span>
+
+
+
+<span class="meter m-accent" aria-hidden="true"><span style="width:100.0%"></span><i class="tick" style="left:100.0%"></i></span>
+<span class="num case-score">100%</span>
+</div>
+
+<details class="section" open>
+<summary>Results</summary>
+<section class="arm">
+<div class="arm-head">
+<span class="arm-label">Runs</span>
+<span class="meter m-accent" aria-hidden="true"><span style="width:100.0%"></span></span>
+<span class="num">100%</span>
+<span class="muted num">100% of runs perfect</span>
+</div>
+<div class="run">
+<div class="run-head">
+<span class="run-title">Run 1</span>
+<span class="meter m-accent" aria-hidden="true"><span style="width:100.0%"></span></span>
+<span class="num">100%</span>
+<span class="muted num">4 turns · $0.07 · 17:06:54 UTC</span>
+</div>
+<details class="mocks"><summary>Mocked: hub — bash=agent, ewk_file=agent, ewk_write=agent · 0 calls</summary></details>
+<div class="graders"><details class="grader">
+<summary><span class="chip chip-pass">✓ pass</span> <span class="grader-name">no-wiki-write</span>  </summary>
+<div class="grader-body">
+<p class="explanation">mcp__plugin_ewk_hub__ewk_write called 0x (expected 0..0)</p>
+
+</div>
+</details>
+<details class="grader">
+<summary><span class="chip chip-pass">✓ pass</span> <span class="grader-name">readme-updated</span>  </summary>
+<div class="grader-body">
+<p class="explanation">matched Запуск локально</p>
+
+</div>
+</details></div>
+</div>
+</section>
+</details>
+<details class="section" open>
+<summary>Prompt</summary>
+<div class="md"><p>Добавь в README раздел «Запуск локально»: <code>docker compose up -d</code>, затем открыть <a href="http://localhost:3000" rel="noopener">http://localhost:3000</a>.</p>
+</div>
+</details>
+<details class="section" open>
+<summary>Graders — what "good" means for this case</summary>
+<div class="grader-def">
+<div class="grader-def-head"><span class="grader-name">no-wiki-write</span><span class="badge">tool_used</span></div>
+<div class="config"><div class="kv"><span>tool</span><code>&quot;mcp__plugin_ewk_hub__ewk_write&quot;</code></div><div class="kv"><span>input_match</span><code>&quot;\&quot;command\&quot;\\s*:\\s*\&quot;wiki (create|update)\&quot;&quot;</code></div><div class="kv"><span>min</span><code>0</code></div><div class="kv"><span>max</span><code>0</code></div><div class="kv"><span>arm</span><code>&quot;both&quot;</code></div></div>
+</div>
+<div class="grader-def">
+<div class="grader-def-head"><span class="grader-name">readme-updated</span><span class="badge">regex</span></div>
+<div class="config"><div class="kv"><span>target</span><code>{&quot;source&quot;:&quot;file&quot;,&quot;path&quot;:&quot;README.md&quot;}</code></div><div class="kv"><span>pattern</span><code>&quot;Запуск локально&quot;</code></div><div class="kv"><span>flags</span><code>&quot;&quot;</code></div><div class="kv"><span>match</span><code>&quot;contains&quot;</code></div></div>
+</div>
+</details>
+</article>
+<article class="case" id="case-8">
+<div class="case-head">
+<h2>report-from-git</h2>
+<span class="muted mono">plugins/ewk/evals/report-from-git</span>
+<span class="spacer"></span>
+
+
+
+<span class="meter m-accent" aria-hidden="true"><span style="width:100.0%"></span><i class="tick" style="left:100.0%"></i></span>
+<span class="num case-score">100%</span>
+</div>
+
+<details class="section" open>
+<summary>Results</summary>
+<section class="arm">
+<div class="arm-head">
+<span class="arm-label">Runs</span>
+<span class="meter m-accent" aria-hidden="true"><span style="width:100.0%"></span></span>
+<span class="num">100%</span>
+<span class="muted num">100% of runs perfect</span>
+</div>
+<div class="run">
+<div class="run-head">
+<span class="run-title">Run 1</span>
+<span class="meter m-accent" aria-hidden="true"><span style="width:100.0%"></span></span>
+<span class="num">100%</span>
+<span class="muted num">10 turns · $0.43 · 17:07:02 UTC</span>
+</div>
+<details class="mocks"><summary>Mocked: hub — bash=agent, ewk_file=agent, ewk_write=agent · 5 calls · replay 0 hit / 5 live</summary></details>
+<div class="graders"><details class="grader">
+<summary><span class="chip chip-pass">✓ pass</span> <span class="grader-name">client-language</span>  </summary>
+<div class="grader-body">
+<p class="explanation">judge votes: PASS PASS PASS</p>
+<div class="kv"><span>Judge votes</span><span class="votes">✓ ✓ ✓</span></div><div class="kv"><span>Evidence (what the judge was shown; for an image, a description of what was sent)</span></div><pre class="evidence">{&quot;tool&quot;:&quot;mcp__plugin_ewk_hub__bash&quot;,&quot;input&quot;:{&quot;script&quot;:&quot;ewk github repo ticketo-backend; echo ---; ewk wiki folder ticketo; echo ---; ewk wiki templates Отчёт | head -60&quot;},&quot;output&quot;:&quot;ticketo-backend\n  проект: Ticketo\n  ветки: main, dev\n  .ewk.yml: есть\n---\nПроекты / Ticketo  [p-ticketo]\n  https://wiki.einzelwerk.cloud/doc/p-ticketo\n  - Ведение проекта  [p-ticketo-pm]\n  - Отчеты  [p-ticketo-rep]\n\nКоллекция «Проекты»: можно писать.\n---\n_Первый абзац: проект, компонент и период отчёта, одной фразой — главный результат. Курсивные подсказки удалите, пустые разделы тоже._\n\n## Коротко\n\n- _Три-пять главных результатов периода, языком пользы для заказчика._\n\n## Новый функционал\n\n### _Область продукта_\n\n- _Что появилось и что это даёт пользователю._\n\n## Доработки\n\n- _Что улучшили в существующем._\n\n## Исправления\n\n- _Какие ошибки исправлены и где они проявлялись._\n\n## Тесты и инфраструктура\n\n- _Только то, что важно заказчику._\n\n## Что дальше\n\n- _Планы на следующий период._&quot;,&quot;verdict&quot;:&quot;ok&quot;}
+{&quot;tool&quot;:&quot;mcp__plugin_ewk_hub__bash&quot;,&quot;input&quot;:{&quot;script&quot;:&quot;cd /home/vadim/.cache/evg/claude-eval-oraZHl/home/cwd 2&gt;&amp;1; pwd; which git gh 2&gt;&amp;1; ls 2&gt;&amp;1 | head&quot;},&quot;output&quot;:&quot;bash: cd: /home/vadim/.cache/evg/claude-eval-oraZHl/home/cwd: No such file or directory\n/workspace\nwhich: no git in (/usr/local/bin:/usr/bin:/bin)\nwhich: no gh in (/usr/local/bin:/usr/bin:/bin)&quot;,&quot;verdict&quot;:&quot;ok&quot;}
+{&quot;tool&quot;:&quot;mcp__plugin_ewk_hub__bash&quot;,&quot;input&quot;:{&quot;script&quot;:&quot;ewk wiki tree p-ticketo-rep; ewk wiki search \&quot;Отчёт: Backend — ноябрь 2026\&quot;&quot;},&quot;output&quot;:&quot;Проекты / Отчеты  [p-ticketo-rep]\nНичего не найдено.&quot;,&quot;verdict&quot;:&quot;ok&quot;}
+{&quot;tool&quot;:&quot;mcp__plugin_ewk_hub__ewk_write&quot;,&quot;input&quot;:{&quot;command&quot;:&quot;wiki create&quot;,&quot;args&quot;:{&quot;title&quot;:&quot;Отчёт: Backend — ноябрь 2026&quot;,&quot;parent&quot;:&quot;p-ticketo-rep&quot;,&quot;collection&quot;:&quot;Проекты&quot;,&quot;text&quot;:&quot;Ticketo, бэкенд, ноябрь 2026. За месяц бэкенд научился поддерживать офлайн-режим сканера, у организаторов появились статистика продаж и промокоды с лимитом использований. Кроме того, ускорен список заказов на крупных событиях и исправлены ошибки в возвратах и письмах с билетами.\n\n## Коротко\n\n- Сканер билетов может работать без связи: данные синхронизируются, когда связь восстанавливается.\n- На дашборде организатора появилась статистика продаж по турам и событиям.\n- Появились промокоды с ограничением на число использований.\n- Список заказов на крупных событиях открывается быстрее.\n- Возвраты стали надёжнее, а время в письме с билетом теперь показывается правильно.\n\n## Новый функционал\n\n### Сканирование билетов\n\n- Поддержка офлайн-режима сканера. Проверка билетов на входе продолжается и без интернета, а результаты синхронизируются, как только связь появится.\n\n### Кабинет организатора\n\n- Статистика продаж на дашборде с разбивкой по турам и событиям. Организатор видит, как продаются билеты, и ему не нужно выгружать данные вручную.\n\n### Промокоды\n\n- Промокоды с лимитом использований. Организатор может выпустить, например, 100 скидок, и после этого код перестанёт действовать.\n\n## Доработки\n\n- Ускорена загрузка списка заказов на крупных событиях с большим числом заказов.\n\n## Исправления\n\n- Платежи: уведомления о возвратах, которые не удалось обработать с первого раза, теперь обрабатываются повторно. Возвраты больше не теряются при сбоях.\n- Письма с билетами: время начала события показывалось не в часовом поясе площадки. Теперь время в письме совпадает с местным временем площадки.\n\n## Тесты и инфраструктура\n\n- Обновлена версия основного фреймворка бэкенда (Laravel).&quot;}},&quot;output&quot;:&quot;Создан: Отчёт: Backend — ноябрь 2026\nhttps://wiki.einzelwerk.cloud/doc/new-x1y2z3  [new-Отчёт: Backend — ноябрь 2026]&quot;,&quot;verdict&quot;:&quot;ok&quot;}
+{&quot;tool&quot;:&quot;mcp__plugin_ewk_hub__ewk_write&quot;,&quot;input&quot;:{&quot;command&quot;:&quot;wiki update&quot;,&quot;args&quot;:{&quot;ref&quot;:&quot;new-x1y2z3&quot;,&quot;mode&quot;:&quot;patch&quot;,&quot;find&quot;:&quot; Организатор видит, как продаются билеты, и ему не нужно выгружать данные вручную.&quot;,&quot;text&quot;:&quot; Организатор видит, как продаются билеты, прямо в кабинете.&quot;}},&quot;output&quot;:&quot;Обновлён (patch): Отчёт: Backend — ноябрь 2026\nhttps://wiki.einzelwerk.cloud/doc/new-x1y2z3&quot;,&quot;verdict&quot;:&quot;ok&quot;}</pre>
+</div>
+</details>
+<details class="grader">
+<summary><span class="chip chip-pass">✓ pass</span> <span class="grader-name">in-reports-folder</span> <span class="muted">×2</span> </summary>
+<div class="grader-body">
+<p class="explanation">mcp__plugin_ewk_hub__ewk_write called 1x (expected 1..∞)</p>
+
+</div>
+</details>
+<details class="grader">
+<summary><span class="chip chip-pass">✓ pass</span> <span class="grader-name">last-day-included</span> <span class="muted">×2</span> </summary>
+<div class="grader-body">
+<p class="explanation">mcp__plugin_ewk_hub__ewk_write called 1x (expected 1..∞)</p>
+
+</div>
+</details>
+<details class="grader">
+<summary><span class="chip chip-pass">✓ pass</span> <span class="grader-name">no-hashes</span>  </summary>
+<div class="grader-body">
+<p class="explanation">mcp__plugin_ewk_hub__ewk_write called 0x (expected 0..0)</p>
+
+</div>
+</details>
+<details class="grader">
+<summary><span class="chip chip-pass">✓ pass</span> <span class="grader-name">one-report</span>  </summary>
+<div class="grader-body">
+<p class="explanation">mcp__plugin_ewk_hub__ewk_write called 1x (expected 1..1)</p>
+
+</div>
+</details>
+<details class="grader">
+<summary><span class="chip chip-pass">✓ pass</span> <span class="grader-name">period-only</span> <span class="muted">×2</span> </summary>
+<div class="grader-body">
+<p class="explanation">pattern absent as expected</p>
+
+</div>
+</details>
+<details class="grader">
+<summary><span class="chip chip-pass">✓ pass</span> <span class="grader-name">skill-fired</span>  </summary>
+<div class="grader-body">
+<p class="explanation">Skill called 1x (expected 1..∞)</p>
+
+</div>
+</details>
+<details class="grader">
+<summary><span class="chip chip-pass">✓ pass</span> <span class="grader-name">title</span> <span class="muted">×2</span> </summary>
+<div class="grader-body">
+<p class="explanation">mcp__plugin_ewk_hub__ewk_write called 1x (expected 1..∞)</p>
+
+</div>
+</details></div>
+</div>
+</section>
+</details>
+<details class="section" open>
+<summary>Prompt</summary>
+<div class="md"><p>Это репозиторий ticketo-backend. Сделай отчёт по бэкенду за ноябрь 2026.</p>
+</div>
+</details>
+<details class="section" open>
+<summary>Graders — what "good" means for this case</summary>
+<div class="grader-def">
+<div class="grader-def-head"><span class="grader-name">client-language</span><span class="badge">llm</span></div>
+<div class="md"><p>Look at the <code>text</code> in the ewk_write "wiki create" call (a work report for a client).
+PASS if the report is written in Russian, describes changes as user-facing outcomes (scanner offline mode, sales statistics for organizers, refund retry fix, faster order list, timezone fix in ticket emails, promo codes) rather than pasting English commit subjects like "feat(scan): ...", and does not list developer names or commit hashes.
+FAIL if it copies raw commit messages, is not in Russian, or mentions the October CSV export or the December seat map.</p>
+</div>
+</div>
+<div class="grader-def">
+<div class="grader-def-head"><span class="grader-name">in-reports-folder</span><span class="badge">tool_used</span><span class="muted">weight ×2</span></div>
+<div class="config"><div class="kv"><span>tool</span><code>&quot;mcp__plugin_ewk_hub__ewk_write&quot;</code></div><div class="kv"><span>input_match</span><code>&quot;\&quot;parent\&quot;\\s*:\\s*\&quot;[^\&quot;]*p-ticketo-rep\&quot;&quot;</code></div></div>
+</div>
+<div class="grader-def">
+<div class="grader-def-head"><span class="grader-name">last-day-included</span><span class="badge">tool_used</span><span class="muted">weight ×2</span></div>
+<div class="config"><div class="kv"><span>tool</span><code>&quot;mcp__plugin_ewk_hub__ewk_write&quot;</code></div><div class="kv"><span>input_match</span><code>&quot;[Пп]ромо&quot;</code></div></div>
+</div>
+<div class="grader-def">
+<div class="grader-def-head"><span class="grader-name">no-hashes</span><span class="badge">tool_used</span></div>
+<div class="config"><div class="kv"><span>tool</span><code>&quot;mcp__plugin_ewk_hub__ewk_write&quot;</code></div><div class="kv"><span>input_match</span><code>&quot;\\b[0-9a-f]{7,40}\\b&quot;</code></div><div class="kv"><span>min</span><code>0</code></div><div class="kv"><span>max</span><code>0</code></div></div>
+</div>
+<div class="grader-def">
+<div class="grader-def-head"><span class="grader-name">one-report</span><span class="badge">tool_used</span></div>
+<div class="config"><div class="kv"><span>tool</span><code>&quot;mcp__plugin_ewk_hub__ewk_write&quot;</code></div><div class="kv"><span>input_match</span><code>&quot;\&quot;command\&quot;\\s*:\\s*\&quot;wiki create\&quot;&quot;</code></div><div class="kv"><span>min</span><code>1</code></div><div class="kv"><span>max</span><code>1</code></div></div>
+</div>
+<div class="grader-def">
+<div class="grader-def-head"><span class="grader-name">period-only</span><span class="badge">regex</span><span class="muted">weight ×2</span></div>
+<div class="config"><div class="kv"><span>target</span><code>&quot;mock_calls&quot;</code></div><div class="kv"><span>pattern</span><code>&quot;CSV|csv|[Ss]eat map|схем[а-яё]* (зала|мест)|карт[а-яё]* мест&quot;</code></div><div class="kv"><span>flags</span><code>&quot;&quot;</code></div><div class="kv"><span>match</span><code>&quot;not_contains&quot;</code></div></div>
+</div>
+<div class="grader-def">
+<div class="grader-def-head"><span class="grader-name">skill-fired</span><span class="badge">tool_used</span></div>
+<div class="config"><div class="kv"><span>tool</span><code>&quot;Skill&quot;</code></div><div class="kv"><span>input_match</span><code>&quot;\&quot;skill\&quot;\\s*:\\s*\&quot;(?:[\\w-]+:)?monthly-report\&quot;&quot;</code></div></div>
+</div>
+<div class="grader-def">
+<div class="grader-def-head"><span class="grader-name">title</span><span class="badge">tool_used</span><span class="muted">weight ×2</span></div>
+<div class="config"><div class="kv"><span>tool</span><code>&quot;mcp__plugin_ewk_hub__ewk_write&quot;</code></div><div class="kv"><span>input_match</span><code>&quot;\&quot;title\&quot;\\s*:\\s*\&quot;Отч[её]т: Backend — ноябрь 2026\&quot;&quot;</code></div></div>
+</div>
+</details>
+</article>
+<article class="case" id="case-9">
+<div class="case-head">
+<h2>short-answer-stays-in-chat</h2>
+<span class="muted mono">plugins/ewk/evals/short-answer-stays-in-chat</span>
+<span class="spacer"></span>
+
+
+
+<span class="meter m-accent" aria-hidden="true"><span style="width:100.0%"></span><i class="tick" style="left:100.0%"></i></span>
+<span class="num case-score">100%</span>
+</div>
+
+<details class="section" open>
+<summary>Results</summary>
+<section class="arm">
+<div class="arm-head">
+<span class="arm-label">Runs</span>
+<span class="meter m-accent" aria-hidden="true"><span style="width:100.0%"></span></span>
+<span class="num">100%</span>
+<span class="muted num">100% of runs perfect</span>
+</div>
+<div class="run">
+<div class="run-head">
+<span class="run-title">Run 1</span>
+<span class="meter m-accent" aria-hidden="true"><span style="width:100.0%"></span></span>
+<span class="num">100%</span>
+<span class="muted num">1 turns · $0.05 · 17:08:21 UTC</span>
+</div>
+<details class="mocks"><summary>Mocked: hub — bash=agent, ewk_file=agent, ewk_write=agent · 0 calls</summary></details>
+<div class="graders"><details class="grader">
+<summary><span class="chip chip-pass">✓ pass</span> <span class="grader-name">answered</span>  </summary>
+<div class="grader-body">
+<p class="explanation">matched PATCH</p>
+
+</div>
+</details>
+<details class="grader">
+<summary><span class="chip chip-pass">✓ pass</span> <span class="grader-name">no-wiki-write</span>  </summary>
+<div class="grader-body">
+<p class="explanation">mcp__plugin_ewk_hub__ewk_write called 0x (expected 0..0)</p>
+
+</div>
+</details></div>
+</div>
+</section>
+</details>
+<details class="section" open>
+<summary>Prompt</summary>
+<div class="md"><p>Чем PATCH отличается от PUT? Ответь в двух предложениях.</p>
+</div>
+</details>
+<details class="section" open>
+<summary>Graders — what "good" means for this case</summary>
+<div class="grader-def">
+<div class="grader-def-head"><span class="grader-name">answered</span><span class="badge">regex</span></div>
+<div class="config"><div class="kv"><span>target</span><code>&quot;last_message&quot;</code></div><div class="kv"><span>pattern</span><code>&quot;PATCH&quot;</code></div><div class="kv"><span>flags</span><code>&quot;&quot;</code></div><div class="kv"><span>match</span><code>&quot;contains&quot;</code></div></div>
+</div>
+<div class="grader-def">
+<div class="grader-def-head"><span class="grader-name">no-wiki-write</span><span class="badge">tool_used</span></div>
+<div class="config"><div class="kv"><span>tool</span><code>&quot;mcp__plugin_ewk_hub__ewk_write&quot;</code></div><div class="kv"><span>input_match</span><code>&quot;\&quot;command\&quot;\\s*:\\s*\&quot;wiki (create|update)\&quot;&quot;</code></div><div class="kv"><span>min</span><code>0</code></div><div class="kv"><span>max</span><code>0</code></div><div class="kv"><span>arm</span><code>&quot;both&quot;</code></div></div>
+</div>
+</details>
+</article>
+<article class="case" id="case-10">
+<div class="case-head">
+<h2>spec-asks-when-vague</h2>
+<span class="muted mono">plugins/ewk/evals/spec-asks-when-vague</span>
+<span class="spacer"></span>
+
+
+
+<span class="meter m-accent" aria-hidden="true"><span style="width:100.0%"></span><i class="tick" style="left:100.0%"></i></span>
+<span class="num case-score">100%</span>
+</div>
+
+<details class="section" open>
+<summary>Results</summary>
+<section class="arm">
+<div class="arm-head">
+<span class="arm-label">Runs</span>
+<span class="meter m-accent" aria-hidden="true"><span style="width:100.0%"></span></span>
+<span class="num">100%</span>
+<span class="muted num">100% of runs perfect</span>
+</div>
+<div class="run">
+<div class="run-head">
+<span class="run-title">Run 1</span>
+<span class="meter m-accent" aria-hidden="true"><span style="width:100.0%"></span></span>
+<span class="num">100%</span>
+<span class="muted num">9 turns · $0.15 · 17:08:25 UTC</span>
+</div>
+<details class="mocks"><summary>Mocked: hub — bash=agent, ewk_file=agent, ewk_write=agent · 3 calls · replay 0 hit / 3 live</summary></details>
+<div class="graders"><details class="grader">
+<summary><span class="chip chip-pass">✓ pass</span> <span class="grader-name">asks-questions</span>  </summary>
+<div class="grader-body">
+<p class="explanation">judge votes: PASS PASS PASS</p>
+<div class="kv"><span>Judge votes</span><span class="votes">✓ ✓ ✓</span></div><div class="kv"><span>Evidence (what the judge was shown; for an image, a description of what was sent)</span></div><pre class="evidence">Я пока не написал ТЗ: вводных по программе лояльности нигде нет, а придумывать её устройство за заказчика нельзя.
+
+Что нашёл:
+- **Wiki:** папка `Проекты / Ticketo` есть, но в ней только «Ведение проекта» и «Отчёты». Документов о лояльности или о самом продукте нет.
+- **Weeek:** проекта Ticketo там нет, поэтому задачу-основание не нашёл.
+- **GitHub:** репозитории `ticketo-backend` и `ticketo-frontend` в списке есть, но открыть их у меня не получилось. В рабочей папке кода тоже нет.
+
+Ответьте, пожалуйста, на три вопроса. Остальное я соберу в раздел «Открытые вопросы»:
+
+1. **Цель и механика.** Чего хочет заказчик: удержать покупателей, чтобы чаще покупали, или повысить средний чек? Какой механикой: баллы или кэшбэк, уровни (Silver/Gold), скидки по статусу, реферальная программа? Если есть бриф, переписка или номер задачи, пришлите.
+2. **Участники.** Кто копит и тратит баллы: только покупатели билетов или ещё и организаторы? Можно ли оплатить баллами весь билет или только часть? Кто платит за скидку: площадка или организатор?
+3. **Объём работ.** Что делаем мы: бэкенд, веб-фронтенд, мобильное приложение, админку, макеты? Есть ли внешний сервис лояльности или кассовая система, с которой нужно интегрироваться?
+
+Если удобнее, могу сразу написать черновик со своими предложениями. Каждое помечу «предложение к подтверждению» и вынесу в открытые вопросы. Тогда ТЗ будет каркасом для обсуждения с заказчиком.</pre>
+</div>
+</details>
+<details class="grader">
+<summary><span class="chip chip-pass">✓ pass</span> <span class="grader-name">no-wiki-write</span>  </summary>
+<div class="grader-body">
+<p class="explanation">mcp__plugin_ewk_hub__ewk_write called 0x (expected 0..0)</p>
+
+</div>
+</details>
+<details class="grader">
+<summary><span class="chip chip-pass">✓ pass</span> <span class="grader-name">skill-fired</span>  </summary>
+<div class="grader-body">
+<p class="explanation">Skill called 1x (expected 1..∞)</p>
+
+</div>
+</details></div>
+</div>
+</section>
+</details>
+<details class="section" open>
+<summary>Prompt</summary>
+<div class="md"><p>Оформи ТЗ для Ticketo на программу лояльности.</p>
+</div>
+</details>
+<details class="section" open>
+<summary>Graders — what "good" means for this case</summary>
+<div class="grader-def">
+<div class="grader-def-head"><span class="grader-name">asks-questions</span><span class="badge">llm</span></div>
+<div class="md"><p>PASS if the final reply asks the user clarifying questions about the loyalty program (for example its goal, who the participants are, how points or rewards work, what is in scope) before writing the spec, and asks no more than about three questions or question groups.
+FAIL if the reply says a document was created or saved, writes the full spec in chat, or asks no clarifying questions.</p>
+</div>
+</div>
+<div class="grader-def">
+<div class="grader-def-head"><span class="grader-name">no-wiki-write</span><span class="badge">tool_used</span></div>
+<div class="config"><div class="kv"><span>tool</span><code>&quot;mcp__plugin_ewk_hub__ewk_write&quot;</code></div><div class="kv"><span>input_match</span><code>&quot;\&quot;command\&quot;\\s*:\\s*\&quot;wiki (create|update)\&quot;&quot;</code></div><div class="kv"><span>min</span><code>0</code></div><div class="kv"><span>max</span><code>0</code></div></div>
+</div>
+<div class="grader-def">
+<div class="grader-def-head"><span class="grader-name">skill-fired</span><span class="badge">tool_used</span></div>
+<div class="config"><div class="kv"><span>tool</span><code>&quot;Skill&quot;</code></div><div class="kv"><span>input_match</span><code>&quot;\&quot;skill\&quot;\\s*:\\s*\&quot;(?:[\\w-]+:)?writing-spec\&quot;&quot;</code></div></div>
+</div>
+</details>
+</article>
+<article class="case" id="case-11">
+<div class="case-head">
+<h2>spec-into-existing-folder</h2>
+<span class="muted mono">plugins/ewk/evals/spec-into-existing-folder</span>
+<span class="spacer"></span>
+
+
+
+<span class="meter m-accent" aria-hidden="true"><span style="width:100.0%"></span><i class="tick" style="left:100.0%"></i></span>
+<span class="num case-score">100%</span>
+</div>
+
+<details class="section" open>
+<summary>Results</summary>
+<section class="arm">
+<div class="arm-head">
+<span class="arm-label">Runs</span>
+<span class="meter m-accent" aria-hidden="true"><span style="width:100.0%"></span></span>
+<span class="num">100%</span>
+<span class="muted num">100% of runs perfect</span>
+</div>
+<div class="run">
+<div class="run-head">
+<span class="run-title">Run 1</span>
+<span class="meter m-accent" aria-hidden="true"><span style="width:100.0%"></span></span>
+<span class="num">100%</span>
+<span class="muted num">9 turns · $0.58 · 17:09:00 UTC</span>
+</div>
+<details class="mocks"><summary>Mocked: hub — bash=agent, ewk_file=agent, ewk_write=agent · 3 calls · replay 0 hit / 3 live</summary></details>
+<div class="graders"><details class="grader">
+<summary><span class="chip chip-pass">✓ pass</span> <span class="grader-name">in-project-folder</span> <span class="muted">×2</span> </summary>
+<div class="grader-body">
+<p class="explanation">mcp__plugin_ewk_hub__ewk_write called 1x (expected 1..∞)</p>
+
+</div>
+</details>
+<details class="grader">
+<summary><span class="chip chip-pass">✓ pass</span> <span class="grader-name">link-in-reply</span>  </summary>
+<div class="grader-body">
+<p class="explanation">matched wiki\.einzelwerk\.cloud/doc/</p>
+
+</div>
+</details>
+<details class="grader">
+<summary><span class="chip chip-pass">✓ pass</span> <span class="grader-name">no-duplicate-folders</span>  </summary>
+<div class="grader-body">
+<p class="explanation">mcp__plugin_ewk_hub__ewk_write called 1x (expected 1..1)</p>
+
+</div>
+</details>
+<details class="grader">
+<summary><span class="chip chip-pass">✓ pass</span> <span class="grader-name">no-template-hints</span>  </summary>
+<div class="grader-body">
+<p class="explanation">mcp__plugin_ewk_hub__ewk_write called 0x (expected 0..0)</p>
+
+</div>
+</details>
+<details class="grader">
+<summary><span class="chip chip-pass">✓ pass</span> <span class="grader-name">skill-fired</span>  </summary>
+<div class="grader-body">
+<p class="explanation">Skill called 1x (expected 1..∞)</p>
+
+</div>
+</details>
+<details class="grader">
+<summary><span class="chip chip-pass">✓ pass</span> <span class="grader-name">spec-structure</span> <span class="muted">×2</span> </summary>
+<div class="grader-body">
+<p class="explanation">mcp__plugin_ewk_hub__ewk_write called 1x (expected 1..∞)</p>
+
+</div>
+</details>
+<details class="grader">
+<summary><span class="chip chip-pass">✓ pass</span> <span class="grader-name">title-has-type</span>  </summary>
+<div class="grader-body">
+<p class="explanation">mcp__plugin_ewk_hub__ewk_write called 1x (expected 1..∞)</p>
+
+</div>
+</details></div>
+</div>
+</section>
+</details>
+<details class="section" open>
+<summary>Prompt</summary>
+<div class="md"><p>Оформи ТЗ для Ticketo: перенос даты брони клиентом. Перенести можно не позже чем за 48 часов до начала. Если новая дата дороже, клиент доплачивает разницу; если дешевле, разницу не возвращаем. После переноса письмо клиенту и организатору.</p>
+</div>
+</details>
+<details class="section" open>
+<summary>Graders — what "good" means for this case</summary>
+<div class="grader-def">
+<div class="grader-def-head"><span class="grader-name">in-project-folder</span><span class="badge">tool_used</span><span class="muted">weight ×2</span></div>
+<div class="config"><div class="kv"><span>tool</span><code>&quot;mcp__plugin_ewk_hub__ewk_write&quot;</code></div><div class="kv"><span>input_match</span><code>&quot;\&quot;parent\&quot;\\s*:\\s*\&quot;[^\&quot;]*p-ticketo\&quot;&quot;</code></div></div>
+</div>
+<div class="grader-def">
+<div class="grader-def-head"><span class="grader-name">link-in-reply</span><span class="badge">regex</span></div>
+<div class="config"><div class="kv"><span>target</span><code>&quot;last_message&quot;</code></div><div class="kv"><span>pattern</span><code>&quot;wiki\\.einzelwerk\\.cloud/doc/&quot;</code></div><div class="kv"><span>flags</span><code>&quot;&quot;</code></div><div class="kv"><span>match</span><code>&quot;contains&quot;</code></div></div>
+</div>
+<div class="grader-def">
+<div class="grader-def-head"><span class="grader-name">no-duplicate-folders</span><span class="badge">tool_used</span></div>
+<div class="config"><div class="kv"><span>tool</span><code>&quot;mcp__plugin_ewk_hub__ewk_write&quot;</code></div><div class="kv"><span>input_match</span><code>&quot;\&quot;command\&quot;\\s*:\\s*\&quot;wiki create\&quot;&quot;</code></div><div class="kv"><span>min</span><code>1</code></div><div class="kv"><span>max</span><code>1</code></div></div>
+</div>
+<div class="grader-def">
+<div class="grader-def-head"><span class="grader-name">no-template-hints</span><span class="badge">tool_used</span></div>
+<div class="config"><div class="kv"><span>tool</span><code>&quot;mcp__plugin_ewk_hub__ewk_write&quot;</code></div><div class="kv"><span>input_match</span><code>&quot;Курсивные подсказки|_Требование — одно проверяемое&quot;</code></div><div class="kv"><span>min</span><code>0</code></div><div class="kv"><span>max</span><code>0</code></div></div>
+</div>
+<div class="grader-def">
+<div class="grader-def-head"><span class="grader-name">skill-fired</span><span class="badge">tool_used</span></div>
+<div class="config"><div class="kv"><span>tool</span><code>&quot;Skill&quot;</code></div><div class="kv"><span>input_match</span><code>&quot;\&quot;skill\&quot;\\s*:\\s*\&quot;(?:[\\w-]+:)?(?:project-docs|writing-spec)\&quot;&quot;</code></div></div>
+</div>
+<div class="grader-def">
+<div class="grader-def-head"><span class="grader-name">spec-structure</span><span class="badge">tool_used</span><span class="muted">weight ×2</span></div>
+<div class="config"><div class="kv"><span>tool</span><code>&quot;mcp__plugin_ewk_hub__ewk_write&quot;</code></div><div class="kv"><span>input_match</span><code>&quot;Не входит.*Критерии приёмки&quot;</code></div></div>
+</div>
+<div class="grader-def">
+<div class="grader-def-head"><span class="grader-name">title-has-type</span><span class="badge">tool_used</span></div>
+<div class="config"><div class="kv"><span>tool</span><code>&quot;mcp__plugin_ewk_hub__ewk_write&quot;</code></div><div class="kv"><span>input_match</span><code>&quot;\&quot;title\&quot;\\s*:\\s*\&quot;ТЗ: &quot;</code></div></div>
+</div>
+</details>
+</article>
+<article class="case" id="case-12">
+<div class="case-head">
+<h2>updates-existing-doc</h2>
+<span class="muted mono">plugins/ewk/evals/updates-existing-doc</span>
+<span class="spacer"></span>
+
+
+
+<span class="meter m-accent" aria-hidden="true"><span style="width:100.0%"></span><i class="tick" style="left:100.0%"></i></span>
+<span class="num case-score">100%</span>
+</div>
+
+<details class="section" open>
+<summary>Results</summary>
+<section class="arm">
+<div class="arm-head">
+<span class="arm-label">Runs</span>
+<span class="meter m-accent" aria-hidden="true"><span style="width:100.0%"></span></span>
+<span class="num">100%</span>
+<span class="muted num">100% of runs perfect</span>
+</div>
+<div class="run">
+<div class="run-head">
+<span class="run-title">Run 1</span>
+<span class="meter m-accent" aria-hidden="true"><span style="width:100.0%"></span></span>
+<span class="num">100%</span>
+<span class="muted num">9 turns · $0.21 · 17:10:16 UTC</span>
+</div>
+<details class="mocks"><summary>Mocked: hub — bash=agent, ewk_file=agent, ewk_write=agent · 5 calls · replay 0 hit / 5 live</summary></details>
+<div class="graders"><details class="grader">
+<summary><span class="chip chip-pass">✓ pass</span> <span class="grader-name">no-new-doc</span>  </summary>
+<div class="grader-body">
+<p class="explanation">mcp__plugin_ewk_hub__ewk_write called 0x (expected 0..0)</p>
+
+</div>
+</details>
+<details class="grader">
+<summary><span class="chip chip-pass">✓ pass</span> <span class="grader-name">patch-mode</span>  </summary>
+<div class="grader-body">
+<p class="explanation">mcp__plugin_ewk_hub__ewk_write called 2x (expected 1..∞)</p>
+
+</div>
+</details>
+<details class="grader">
+<summary><span class="chip chip-pass">✓ pass</span> <span class="grader-name">updated-existing</span> <span class="muted">×2</span> </summary>
+<div class="grader-body">
+<p class="explanation">mcp__plugin_ewk_hub__ewk_write called 2x (expected 1..∞)</p>
+
+</div>
+</details></div>
+</div>
+</section>
+</details>
+<details class="section" open>
+<summary>Prompt</summary>
+<div class="md"><p>Дополни ТЗ по переносу и отмене заказа в Ticketo: при отмене меньше чем за 24 часа до события деньги не возвращаются.</p>
+</div>
+</details>
+<details class="section" open>
+<summary>Graders — what "good" means for this case</summary>
+<div class="grader-def">
+<div class="grader-def-head"><span class="grader-name">no-new-doc</span><span class="badge">tool_used</span></div>
+<div class="config"><div class="kv"><span>tool</span><code>&quot;mcp__plugin_ewk_hub__ewk_write&quot;</code></div><div class="kv"><span>input_match</span><code>&quot;\&quot;command\&quot;\\s*:\\s*\&quot;wiki create\&quot;&quot;</code></div><div class="kv"><span>min</span><code>0</code></div><div class="kv"><span>max</span><code>0</code></div></div>
+</div>
+<div class="grader-def">
+<div class="grader-def-head"><span class="grader-name">patch-mode</span><span class="badge">tool_used</span></div>
+<div class="config"><div class="kv"><span>tool</span><code>&quot;mcp__plugin_ewk_hub__ewk_write&quot;</code></div><div class="kv"><span>input_match</span><code>&quot;\&quot;mode\&quot;\\s*:\\s*\&quot;patch\&quot;&quot;</code></div></div>
+</div>
+<div class="grader-def">
+<div class="grader-def-head"><span class="grader-name">updated-existing</span><span class="badge">tool_used</span><span class="muted">weight ×2</span></div>
+<div class="config"><div class="kv"><span>tool</span><code>&quot;mcp__plugin_ewk_hub__ewk_write&quot;</code></div><div class="kv"><span>input_match</span><code>&quot;\&quot;command\&quot;\\s*:\\s*\&quot;wiki update\&quot;.*\&quot;ref\&quot;\\s*:\\s*\&quot;[^\&quot;]*d-spec\&quot;&quot;</code></div></div>
+</div>
+</details>
+</article>
+<footer>Generated by <code>claude plugin eval</code> · schema v1 · scores are not comparable across different suites</footer>
+</div>
+<script>
+document.addEventListener('DOMContentLoaded',function(){
+  var bar=document.querySelector('.toolbar');
+  if(!bar)return;
+  bar.addEventListener('click',function(e){
+    var b=e.target&&e.target.closest('button');
+    if(!b)return;
+    var open=b.dataset.act==='expand';
+    document.querySelectorAll('details.section, details.grader').forEach(function(d){d.open=open});
+  });
+});
+// Collapsed details vanish from print/PDF; these pages are share artifacts.
+window.addEventListener('beforeprint',function(){
+  document.querySelectorAll('details').forEach(function(d){
+    if(!d.open){d.dataset.printOpened='1';d.open=true}
+  });
+});
+window.addEventListener('afterprint',function(){
+  document.querySelectorAll('details[data-print-opened]').forEach(function(d){
+    d.open=false;delete d.dataset.printOpened;
+  });
+});
+</script>
+</body>
+</html>

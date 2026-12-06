@@ -1,0 +1,9 @@
+{
+  "input": {
+    "script": "ewk wiki collections; echo ---; ewk wiki tree personal --depth 3; echo ---; ewk wiki tree p-volna-rep"
+  },
+  "output": "Коллекция | Личная | Права | id\nPersonal (личная) | личная | можно писать | col-personal\nПроекты | | только чтение | col-projects\nРазработка | | можно писать | col-dev\n---\nPersonal  [col-personal]  можно писать\n---\nОтчёты  [p-volna-rep]\n  Ведение проекта  [p-volna-pm]",
+  "verdict": "ok",
+  "recordedAt": "2026-12-05T16:34:34.120Z",
+  "model": null
+}

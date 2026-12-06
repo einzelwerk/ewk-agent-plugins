@@ -1,0 +1,9 @@
+{
+  "input": {
+    "script": "ewk github repo ticketo-backend 2>&1 | head -40; echo ---; ewk weeek tasks similar лояльность 2>&1 | head -15"
+  },
+  "output": "ewk github repo ticketo-backend: не найдено\nexit code: 1\n---\newk weeek tasks similar лояльность 2>&1 | head -15: ewk: неизвестная команда, список: ewk --help\nexit code: 127",
+  "verdict": "ok",
+  "recordedAt": "2026-12-05T17:08:46.105Z",
+  "model": null
+}

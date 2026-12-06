@@ -1,0 +1,9 @@
+{
+  "input": {
+    "script": "cd /home/vadim/.cache/evf/claude-eval-H9gn4u/home/cwd 2>&1; pwd; which git gh 2>&1; ls 2>&1 | head"
+  },
+  "output": "bash: line 1: cd: /home/vadim/.cache/evf/claude-eval-H9gn4u/home/cwd: No such file or directory\n/",
+  "verdict": "ok",
+  "recordedAt": "2026-12-05T16:36:18.616Z",
+  "model": null
+}

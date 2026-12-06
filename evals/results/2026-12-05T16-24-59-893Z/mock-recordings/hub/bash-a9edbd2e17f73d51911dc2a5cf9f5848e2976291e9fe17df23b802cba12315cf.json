@@ -1,0 +1,9 @@
+{
+  "input": {
+    "script": "ewk projects 2>&1 | head -50; echo ---; ewk wiki templates 2>&1 | head -30"
+  },
+  "output": "не найдено\n\n---\nТЗ  [tpl-spec]\nОтчёт  [tpl-report]\nБэкэнд / Анализ задач  [tpl-backend-tasks]",
+  "verdict": "ok",
+  "recordedAt": "2026-12-05T16:25:09.461Z",
+  "model": null
+}

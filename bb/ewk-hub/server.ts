@@ -16,7 +16,8 @@ import { homedir } from "node:os";
 import { dirname, join } from "node:path";
 import { promisify } from "node:util";
 import { z } from "zod";
-import { rpcContract, type ProjectRow, type ThreadKind } from "./contract";
+import { rpcContract, type ProjectRow, type RunResult, type ThreadKind } from "./contract";
+import { deployWatcher, WATCH_NOTE } from "./deploy-watch";
 import { Hub, HubError, splitArgs } from "./hub";
 import { startMonitor } from "./monitor";
 import { threadPrompt } from "./prompts";
@@ -369,6 +370,17 @@ export default async function plugin(bb: BbPluginApi) {
           : undefined;
 
     return /^\d{1,7}$/.test(id ?? "") ? Number(id) : null;
+  };
+
+  // ── деплой задачи: агент проверил «review», деплой ещё идёт — плагин сам напишет в тред, когда закончится ──
+  const watcher = deployWatcher(bb, hub);
+
+  /** Приписка к выводу «weeek task review»: следим за деплоем — агенту не нужно опрашивать Hub. */
+  const deployNote = async (argv: string[], r: RunResult, threadId: string | undefined) => {
+    if (!threadId || r.exitCode !== 2 || argv[0] !== "weeek" || argv[1] !== "task" || argv[2] !== "review") return "";
+    if (!/^\d{1,7}$/.test(argv[3] ?? "")) return "";
+
+    return (await watcher.watch(threadId, Number(argv[3])).catch(() => false)) ? `\n\n${WATCH_NOTE}` : "";
   };
 
   // ── RPC для страницы ──
@@ -750,13 +762,14 @@ export default async function plugin(bb: BbPluginApi) {
     parameters: z.object({
       command: z.string().min(1).max(4000).describe("команда ewk без «ewk»"),
     }),
-    async execute({ command }, { signal }) {
+    async execute({ command }, { signal, threadId }) {
       try {
-        const r = await hub.run(splitArgs(command), "agent", signal);
+        const argv = splitArgs(command);
+        const r = await hub.run(argv, "agent", signal);
         let text =
-          [r.stdout, r.stderr && `stderr:\n${r.stderr}`]
+          ([r.stdout, r.stderr && `stderr:\n${r.stderr}`]
             .filter(Boolean)
-            .join("\n\n") || "(пустой вывод)";
+            .join("\n\n") || "(пустой вывод)") + (await deployNote(argv, r, threadId));
 
         if (text.length > MAX_TOOL_OUTPUT) {
           text = `${text.slice(0, MAX_TOOL_OUTPUT)}\n… вывод обрезан: сузьте запрос (--limit, фильтры)`;
@@ -810,7 +823,8 @@ export default async function plugin(bb: BbPluginApi) {
       try {
         const r = await hub.run(argv, "agent", signal, true);
         const text =
-          [r.stdout, r.stderr && `stderr:\n${r.stderr}`].filter(Boolean).join("\n\n") || "(пустой вывод)";
+          ([r.stdout, r.stderr && `stderr:\n${r.stderr}`].filter(Boolean).join("\n\n") || "(пустой вывод)") +
+          (await deployNote(argv, r, threadId));
 
         if (r.exitCode === 0) {
           // Агент пишет по задаче — значит, его тред про неё: привязать, если ещё не привязан.

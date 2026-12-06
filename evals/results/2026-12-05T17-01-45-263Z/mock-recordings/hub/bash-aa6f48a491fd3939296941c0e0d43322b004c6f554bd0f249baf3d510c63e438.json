@@ -1,0 +1,9 @@
+{
+  "input": {
+    "script": "ewk wiki search \"перенос и отмена заказа\"; echo ---; ewk wiki folder Ticketo; echo ---; ewk wiki search Ticketo"
+  },
+  "output": "Название  [id]\n  https://wiki.einzelwerk.cloud/doc/tz-perenos-i-otmena-zakaza-d-spec\n  Документ описывает перенос и отмену заказа клиентом.\n---\nПроекты / Ticketo  [p-ticketo]\n  https://wiki.einzelwerk.cloud/doc/p-ticketo\n  - Ведение проекта  [p-ticketo-pm]\n  - Отчеты  [p-ticketo-rep]\n  - ТЗ: перенос и отмена заказа  [d-spec]\n\nКоллекция «Проекты»: можно писать.\n---\nНичего не найдено.",
+  "verdict": "ok",
+  "recordedAt": "2026-12-05T17:10:25.225Z",
+  "model": null
+}

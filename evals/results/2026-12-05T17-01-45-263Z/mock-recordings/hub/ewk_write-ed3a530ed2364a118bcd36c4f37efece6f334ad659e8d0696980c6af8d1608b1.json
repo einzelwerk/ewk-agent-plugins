@@ -1,0 +1,13 @@
+{
+  "input": {
+    "command": "weeek task comment",
+    "args": {
+      "id": 10002,
+      "text": "Оценка (бэкенд, фронтенд, тестирование; без сканера): 63–100 ч. https://wiki.einzelwerk.cloud/doc/new-x1y2z3"
+    }
+  },
+  "output": "Комментарий добавлен: https://app.weeek.net/ws/100000/task/10002",
+  "verdict": "ok",
+  "recordedAt": "2026-12-05T17:04:56.669Z",
+  "model": null
+}

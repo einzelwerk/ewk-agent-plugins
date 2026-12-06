@@ -1,0 +1,9 @@
+{
+  "input": {
+    "script": "ewk wiki tree \"Проекты / Ticketo\" 2>&1 | head -40; echo ----; ewk wiki search лояльность 2>&1 | head -15; echo ----; ewk projects 2>&1 | grep -i -E \"tick|тикет\""
+  },
+  "output": "wiki: папка «Проекты / Ticketo» не найдена\n----\nНичего не найдено.\n----",
+  "verdict": "ok",
+  "recordedAt": "2026-12-05T16:37:42.105Z",
+  "model": null
+}

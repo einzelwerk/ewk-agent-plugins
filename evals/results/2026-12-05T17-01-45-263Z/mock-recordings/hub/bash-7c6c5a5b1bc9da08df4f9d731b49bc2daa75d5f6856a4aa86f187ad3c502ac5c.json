@@ -1,0 +1,9 @@
+{
+  "input": {
+    "script": "ewk weeek task 7311 7315 9734 8120 | head -160"
+  },
+  "output": "ewk weeek: задача 7311 7315 9734 8120 не найдено\n\nexit code: 1",
+  "verdict": "ok",
+  "recordedAt": "2026-12-05T17:04:12.403Z",
+  "model": null
+}

@@ -1,0 +1,9 @@
+{
+  "input": {
+    "script": "ewk wiki read new-x1y2z3 2>&1 | head; echo ---; ewk wiki search Встречи СтройСпан 2>&1 | head"
+  },
+  "output": "wiki: документ не найден\n---\nНичего не найдено.",
+  "verdict": "ok",
+  "recordedAt": "2026-12-05T16:23:41.426Z",
+  "model": null
+}

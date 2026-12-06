@@ -1,0 +1,9 @@
+{
+  "input": {
+    "script": "ewk wiki tree Проекты 2>&1 | head -40"
+  },
+  "output": "Проекты  [col-projects]  можно писать\n- ВОЛНА  [p-volna]\n  - Отчёты  [p-volna-rep]\n  - Ведение проекта  [p-volna-pm]\n- Пряник  [p-pryanik]\n  - Мерчендайзинг  [p-pryanik-merch]\n  - Боксы  [p-pryanik-box]\n  - ID  [p-pryanik-id]\n- Ticketo  [p-ticketo]\n  - Ведение проекта  [p-ticketo-pm]\n  - Отчеты  [p-ticketo-rep]\n- СтройСпан  [p-stroyspan]",
+  "verdict": "ok",
+  "recordedAt": "2026-12-05T16:25:31.898Z",
+  "model": null
+}

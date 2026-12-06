@@ -1,0 +1,9 @@
+{
+  "input": {
+    "script": "ewk wiki tree p-stroyspan --depth 2"
+  },
+  "output": "Проекты / СтройСпан  [p-stroyspan]",
+  "verdict": "ok",
+  "recordedAt": "2026-12-05T17:02:16.203Z",
+  "model": null
+}
