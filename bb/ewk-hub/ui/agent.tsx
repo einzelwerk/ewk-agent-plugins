@@ -93,6 +93,15 @@ export function AgentMenu({ onPick }: { onPick: (kind: Kind) => void }) {
   );
 }
 
+/** Короткий хеш текста — для ключа черновика. */
+function hashText(s: string): string {
+  let h = 0;
+
+  for (let i = 0; i < s.length; i++) h = (Math.imul(31, h) + s.charCodeAt(i)) | 0;
+
+  return (h >>> 0).toString(36);
+}
+
 /** Композер bb с готовым заданием: папка, модель и окружение — как в обычном треде. */
 export function AgentComposer({
   task,
@@ -111,26 +120,40 @@ export function AgentComposer({
   const [cloned, setCloned] = useState<string | null>(null);
   const target = cloned ?? folder;
   const action = AGENT_ACTIONS.find((a) => a.kind === kind)!;
+  const prompt = threadPrompt(kind, task.id, task.title);
+  // Черновик bb перекрывает готовое задание. Ключ зависит от текста задания: новое задание — чистый композер;
+  // «Сбросить» — новый ключ, задание заново.
+  const [reset, setReset] = useState(0);
+  const draftKey = `ewk-task-${task.id}-${kind}-${hashText(prompt)}${reset ? `-${reset}` : ""}`;
 
   return (
     <section className="space-y-2" aria-label={`Агент: ${action.label}`}>
       <div className="flex items-center gap-2 text-sm">
         <Icon name={action.icon} className="size-4 text-muted-foreground" />
         <span className="font-medium">{action.label}</span>
-        <Button size="sm" variant="ghost" className="ml-auto h-7 px-2" onClick={onClose} aria-label="Скрыть">
+        <Button
+          size="sm"
+          variant="ghost"
+          className="ml-auto h-7 px-2 text-muted-foreground"
+          onClick={() => setReset(Date.now())}
+          aria-label="Вернуть исходное задание"
+        >
+          <Icon name="ArrowReloadHorizontal" /> Сбросить
+        </Button>
+        <Button size="sm" variant="ghost" className="h-7 px-2" onClick={onClose} aria-label="Скрыть">
           <Icon name="CircleX" />
         </Button>
       </div>
       {!target ? <CloneOffer repos={repos} weeekProjectId={task.projectId} onDone={setCloned} /> : null}
       <div className="rounded-lg border border-border bg-card">
         <NewThreadComposer
-          key={`${kind}:${target ?? ""}`}
+          key={`${draftKey}:${target ?? ""}`}
           layout="document"
           defaultProjectId={target ?? undefined}
-          draftKey={`ewk-task-${task.id}-${kind}`}
+          draftKey={draftKey}
           focusRequest={1}
           initialPrompt={[
-            `${threadPrompt(kind, task.id, task.title)}\n\n`,
+            `${prompt}\n\n`,
             { provider: "weeek", id: String(task.id), label: `#${task.id} ${task.title}`.slice(0, 80) },
             " ",
           ]}
