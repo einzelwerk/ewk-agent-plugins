@@ -409,15 +409,7 @@ export function ThreadDeploySection({ threadId }: ExperimentalThreadInfoProps) {
   }
 
   rows.sort((a, b) => Date.parse(b.d.createdAt) - Date.parse(a.d.createdAt));
-  const appList = [
-    ...new Map(
-      data.targets.map((x) => [
-        x.app.uuid,
-        { uuid: x.app.uuid, name: x.app.name, env: env(x) },
-      ]),
-    ).values(),
-  ];
-  const apps = appList.length;
+  const apps = new Set(data.targets.map((x) => x.app.uuid)).size;
 
   return (
     <>
@@ -428,8 +420,8 @@ export function ThreadDeploySection({ threadId }: ExperimentalThreadInfoProps) {
         accessory={
           <button
             type="button"
-            onClick={() => setLog({ kind: "app", apps: appList })}
-            title="Лог работающего приложения"
+            onClick={() => setLog({ kind: "resource", uuid: t.app.uuid })}
+            title="Логи приложения, его сервисов и баз окружения"
             className="rounded px-1 text-xs text-muted-foreground hover:bg-state-hover hover:text-foreground focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
           >
             Логи

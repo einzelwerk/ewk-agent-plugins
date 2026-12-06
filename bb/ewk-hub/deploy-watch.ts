@@ -32,10 +32,17 @@ export interface DeployTarget {
   stalled: boolean;
 }
 
+/** Деплой задачи (после weeek task review) или один деплой (после coolify deploy/restart агента). */
 interface Watch {
   threadId: string;
-  taskId: number;
+  taskId?: number;
+  deployment?: string;
   since: number;
+}
+
+interface DeployLogJson {
+  deployment: { uuid: string; status: string; createdAt: string; finishedAt: string | null };
+  app: { name: string; environment: string | null };
 }
 
 const KEY = "deploy-watches";
@@ -43,6 +50,28 @@ const EVERY_MS = 30_000;
 const MAX_MS = 60 * 60_000;
 /** Ещё не конец: ждём. Отменённый — обычно его сменит новый деплой после следующего push. */
 const PENDING = new Set(["none", "queued", "building", "cold", "cancelled"]);
+
+const FAILED_NEXT =
+  "Прочитай лог и найди причину. Не перезапускай вслепую: тот же деплой без исправления упадёт снова; прод — только по указанию человека.";
+
+/** Итог одного деплоя: null — ещё идёт. */
+export function singleVerdict(d: DeployLogJson, since: number, now = Date.now()): string | null {
+  const where = `${d.app.name}${d.app.environment ? ` (${d.app.environment})` : ""}`;
+  const x = d.deployment;
+
+  if (x.status === "finished") {
+    const took = x.finishedAt ? Date.parse(x.finishedAt) - Date.parse(x.createdAt) : null;
+
+    return `Деплой ${where} прошёл в ${hm(x.finishedAt)}${took ? `: ${mins(took)}` : ""}. Продолжай по задаче.`;
+  }
+
+  if (x.status === "failed")
+    return `Деплой ${where} упал в ${hm(x.finishedAt ?? x.createdAt)}. Лог — coolify deploy-log ${x.uuid} --errors.\n${FAILED_NEXT}`;
+  if (/cancel/.test(x.status)) return `Деплой ${where} отменён в Coolify. Сообщи человеку.`;
+  if (now - since > MAX_MS) return `Деплой ${where} за час так и не закончился (${x.status}). Сообщи человеку.`;
+
+  return null;
+}
 
 export const WATCH_NOTE =
   "Слежу за деплоем: напишу в этот тред, когда он закончится. Не опрашивай — заверши ход.";
@@ -90,7 +119,7 @@ function failed({ t, prs }: { t: DeployTarget; prs: number[] }) {
   const d = t.history[0]!;
   const cold = d.cold && COLD[d.cold] ? ` — ${COLD[d.cold]}` : "";
 
-  return `Деплой ${where(t)} ${withPrs(prs)} упал в ${hm(d.finishedAt ?? d.createdAt)}${d.commit && d.commit !== "HEAD" ? ` (коммит ${d.commit.slice(0, 7)})` : ""}${cold}.${d.cold ? "" : ` Лог — coolify deploy-log ${d.uuid}.`}`;
+  return `Деплой ${where(t)} ${withPrs(prs)} упал в ${hm(d.finishedAt ?? d.createdAt)}${d.commit && d.commit !== "HEAD" ? ` (коммит ${d.commit.slice(0, 7)})` : ""}${cold}.${d.cold ? "" : ` Лог — coolify deploy-log ${d.uuid} --errors.`}`;
 }
 
 /** Что сказать треду сейчас; null — ждём дальше. */
@@ -102,7 +131,7 @@ export function verdict(targets: DeployTarget[], since: number, now = Date.now()
   if (bad.length) {
     const ok = g.filter((x) => x.t.state === "deployed").map(done);
 
-    return [...bad.map(failed), ...ok, "Ничего не перезапускай; что делать — реши с человеком."].join("\n");
+    return [...bad.map(failed), ...ok, FAILED_NEXT].join("\n");
   }
 
   if (g.every((x) => x.t.state === "deployed")) return [...g.map(done), "Продолжай по задаче."].join("\n");
@@ -142,6 +171,14 @@ export function deployWatcher(bb: BbPluginApi, hub: Hub) {
     return (JSON.parse(r.stdout) as { targets: DeployTarget[] }).targets;
   };
 
+  const one = async (uuid: string): Promise<DeployLogJson> => {
+    const r = await hub.run(["coolify", "deploy-log", uuid, "--lines", "10", "--json"], "agent");
+
+    if (r.exitCode !== 0) throw new Error((r.stderr || r.stdout).trim());
+
+    return JSON.parse(r.stdout) as DeployLogJson;
+  };
+
   const send = (threadId: string, text: string) =>
     bb.sdk.threads.send({ threadId, mode: "queue-if-active", input: [{ type: "text", text: `EWK Hub: ${text}`, mentions: [] }] });
 
@@ -156,7 +193,9 @@ export function deployWatcher(bb: BbPluginApi, hub: Hub) {
         let say: string | null;
 
         try {
-          say = verdict(await deploys(w.taskId), w.since);
+          say = w.deployment
+            ? singleVerdict(await one(w.deployment), w.since)
+            : verdict(await deploys(w.taskId!), w.since);
         } catch {
           // Hub недоступен — подождём, но не дольше часа.
           say = Date.now() - w.since > MAX_MS ? "" : null;
@@ -193,6 +232,20 @@ export function deployWatcher(bb: BbPluginApi, hub: Hub) {
 
       if (!list.some((w) => w.threadId === threadId && w.taskId === taskId)) {
         list.push({ threadId, taskId, since: Date.now() });
+        await save();
+      }
+
+      start();
+
+      return true;
+    },
+
+    /** Следить за одним деплоем, запущенным агентом (coolify deploy/restart). */
+    async watchDeployment(threadId: string, deployment: string): Promise<boolean> {
+      const list = await load();
+
+      if (!list.some((w) => w.threadId === threadId && w.deployment === deployment)) {
+        list.push({ threadId, deployment, since: Date.now() });
         await save();
       }
 

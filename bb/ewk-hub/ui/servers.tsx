@@ -5,6 +5,7 @@ import { cn } from "@/lib/utils";
 import { ErrorBox, Ext, Loading, Muted, Pill, Section } from "./common";
 import { useWrite } from "./actions";
 import { fmtAgo, useEwk } from "./data";
+import { LogDialog } from "./logs";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 
@@ -426,11 +427,17 @@ export function ResourceList({
   items: CoolifyResource[];
   showServer?: boolean;
 }) {
+  const [log, setLog] = useState<string | null>(null);
+
   if (!items.length)
     return <Muted className="p-0 py-2">Ничего не развёрнуто.</Muted>;
 
   return (
     <div className="divide-y divide-border">
+      <LogDialog
+        target={log ? { kind: "resource", uuid: log } : null}
+        onClose={() => setLog(null)}
+      />
       {items.map((r) => (
         <div key={r.uuid} className="group flex items-start gap-3 py-2">
           <Dot tone={resourceTone(r)} className="mt-1.5" />
@@ -480,6 +487,14 @@ export function ResourceList({
               </div>
             ))}
           </div>
+          <button
+            type="button"
+            onClick={() => setLog(r.uuid)}
+            title="Логи этого ресурса и соседних в окружении"
+            className="shrink-0 rounded px-1.5 py-0.5 text-xs text-muted-foreground opacity-0 hover:bg-state-hover hover:text-foreground focus-visible:opacity-100 focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring group-hover:opacity-100"
+          >
+            Логи
+          </button>
           <HideEye
             refName={r.uuid}
             name={r.name}
