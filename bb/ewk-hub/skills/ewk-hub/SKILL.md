@@ -10,9 +10,10 @@ description: Данные Einzelwerk из EWK Hub — проекты и зада
 Передавайте команду без «ewk»:
 
 - `help`, `<команда> --help` — справка;
-- `weeek task 12345 --comments` — карточка задачи с комментариями и файлами;
+- `weeek task 12345 --comments` — карточка задачи с комментариями, файлами и кодом (ветки, PR, коммиты);
 - `weeek tasks Ticketo` — открытые задачи проекта;
 - `weeek tasks similar интеграция сдэк --with-fact` — похожие закрытые задачи с фактическим временем;
+- `report estimates Ticketo` — оценка против факта по компонентам: поправка к новым оценкам;
 - `project Ticketo` — карточка проекта: клиент, кто работал, wiki, репозитории;
 - `github repo ticketo-backend` — ветки, PR и отклонения от стандарта;
 - `doctor Ticketo` — что не так с проектом в Weeek, wiki и GitHub;
