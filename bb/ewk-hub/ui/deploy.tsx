@@ -417,16 +417,6 @@ export function ThreadDeploySection({ threadId }: ExperimentalThreadInfoProps) {
       <InfoSection
         label="Деплой"
         count={rows.length || undefined}
-        accessory={
-          <button
-            type="button"
-            onClick={() => setLog({ kind: "resource", uuid: t.app.uuid })}
-            title="Логи приложения, его сервисов и баз окружения"
-            className="rounded px-1 text-xs text-muted-foreground hover:bg-state-hover hover:text-foreground focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
-          >
-            Логи
-          </button>
-        }
         trailing={
           <span
             className={cn(
@@ -439,64 +429,84 @@ export function ThreadDeploySection({ threadId }: ExperimentalThreadInfoProps) {
           </span>
         }
       >
-        {rows.length ? (
-          <InfoList
-            items={rows}
-            getKey={(r) => r.d.uuid}
-            renderItem={({ d, t: x }) => {
-              const st = stateOf(d);
-
+        <InfoList
+          items={[null, ...rows]}
+          getKey={(r) => r?.d.uuid ?? "logs"}
+          renderItem={(r) => {
+            // Первая строка — логи работающего приложения (и соседей по окружению, с переходом на прод).
+            if (!r)
               return (
                 <InfoListRow
                   leading={
-                    <span
-                      className={cn("block size-2 rounded-full", DOT[st])}
+                    <Icon
+                      name="FileText"
+                      className="size-3.5 text-muted-foreground"
                     />
                   }
-                  leadingLabel={STATE[st].text}
-                  name={commitText(d) ?? (d.cold ? COLD[d.cold] : "деплой")}
-                  title={`${x.app.name} · ${env(x)}: ${STATE[st].text}`}
-                  context={
-                    [
-                      apps > 1 ? env(x) : null,
-                      d.trigger && d.trigger !== "push"
-                        ? TRIGGER[d.trigger]
-                        : null,
-                    ]
-                      .filter(Boolean)
-                      .join(" · ") || undefined
-                  }
+                  name={`Логи ${env(t)}`}
+                  title="Логи приложения, его сервисов и баз; можно переключить окружение"
                   trailing={
-                    <span
-                      className={cn(
-                        "text-xs tabular-nums",
-                        BUSY.includes(st)
-                          ? STATE[st].tone
-                          : "text-muted-foreground",
-                      )}
-                    >
-                      {rowTrailing(d, x, now)}
+                    <span className="inline-flex items-center gap-0.5 text-xs text-muted-foreground">
+                      {t.app.name}
+                      <Icon name="ChevronRight" className="size-3" />
                     </span>
                   }
                   onSelect={() =>
-                    setLog({
-                      kind: "deploy",
-                      uuid: d.uuid,
-                      title: commitText(d) ?? x.app.name,
-                      subtitle: [
-                        x.app.name,
-                        env(x),
-                        STATE[st].text,
-                        rowTrailing(d, x, Date.now()),
-                      ].join(" · "),
-                      url: d.url,
-                    })
+                    setLog({ kind: "resource", uuid: t.app.uuid })
                   }
                 />
               );
-            }}
-          />
-        ) : null}
+            const { d, t: x } = r;
+            const st = stateOf(d);
+
+            return (
+              <InfoListRow
+                leading={
+                  <span className={cn("block size-2 rounded-full", DOT[st])} />
+                }
+                leadingLabel={STATE[st].text}
+                name={commitText(d) ?? (d.cold ? COLD[d.cold] : "деплой")}
+                title={`${x.app.name} · ${env(x)}: ${STATE[st].text}`}
+                context={
+                  [
+                    apps > 1 ? env(x) : null,
+                    d.trigger && d.trigger !== "push"
+                      ? TRIGGER[d.trigger]
+                      : null,
+                  ]
+                    .filter(Boolean)
+                    .join(" · ") || undefined
+                }
+                trailing={
+                  <span
+                    className={cn(
+                      "text-xs tabular-nums",
+                      BUSY.includes(st)
+                        ? STATE[st].tone
+                        : "text-muted-foreground",
+                    )}
+                  >
+                    {rowTrailing(d, x, now)}
+                  </span>
+                }
+                onSelect={() =>
+                  setLog({
+                    kind: "deploy",
+                    uuid: d.uuid,
+                    title: commitText(d) ?? x.app.name,
+                    subtitle: [
+                      x.app.name,
+                      env(x),
+                      STATE[st].text,
+                      rowTrailing(d, x, Date.now()),
+                    ].join(" · "),
+                    url: d.url,
+                  })
+                }
+              />
+            );
+          }}
+        />
       </InfoSection>
     </>
   );

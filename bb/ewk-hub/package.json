@@ -1,6 +1,6 @@
 {
   "name": "bb-plugin-ewk-hub",
-  "version": "0.17.0",
+  "version": "0.18.0",
   "type": "module",
   "keywords": [
     "bb-plugin"
@@ -28,6 +28,7 @@
     "@radix-ui/react-collapsible": "^1.2.2",
     "@radix-ui/react-label": "^2.1.18",
     "@radix-ui/react-progress": "^1.2.2",
+    "@radix-ui/react-scroll-area": "^1.4.1",
     "@radix-ui/react-separator": "^1.2.1",
     "@radix-ui/react-slot": "^1.5.0",
     "@radix-ui/react-tabs": "^1.2.2",

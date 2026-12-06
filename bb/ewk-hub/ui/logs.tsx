@@ -1,10 +1,13 @@
-// Логи Coolify в окне: лог деплоя (по клику на деплой в Info) и логи контейнеров окружения — приложение и его
-// сервисы docker compose, отдельные базы, сервисы Coolify. Слева — ресурсы того же проекта и окружения («Рядом»
-// в Hub), справа — лог. Как в Coolify: у деплоя по умолчанию обычный лог, «Debug» добавляет команды и вывод сборки.
+// Логи Coolify в окне: лог деплоя (по клику на деплой в Info) и логи контейнеров — приложение и его сервисы
+// docker compose, отдельные базы, сервисы Coolify — в любом связанном окружении (стейдж, прод). Как в Coolify:
+// у деплоя по умолчанию обычный лог, «Debug» добавляет команды и вывод сборки.
 // Данные — «coolify deploy-log» и «coolify logs» из Hub: секреты уже замаскированы, в плагине ничего не хранится.
-import { useEffect, useLayoutEffect, useRef, useState } from "react";
+// Компоненты — из реестра bb (Dialog, ResourceToolbar, ToggleGroup, Select, ScrollArea, Skeleton).
+import { useEffect, useRef, useState } from "react";
+import { toast } from "sonner";
 import { useBbNavigate } from "@get-bb/plugin-sdk/app";
 import { Button } from "@/components/ui/button";
+import { DelayedLoading } from "@/components/ui/delayed-loading";
 import {
   Dialog,
   DialogContent,
@@ -12,8 +15,24 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { Icon } from "@/components/ui/icon";
+import {
+  ResourceControlButton,
+  ResourceToolbar,
+} from "@/components/ui/resource/toolbar";
+import { ScrollArea } from "@/components/ui/scroll-area";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
+import { SIDEBAR_ROW_BASE_CLASS } from "@/components/ui/sidebar-row-classes";
+import { Skeleton } from "@/components/ui/skeleton";
+import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { cn } from "@/lib/utils";
 import { useEwk } from "./data";
+import { statusRu } from "./servers";
 
 interface LogLine {
   at: string | null;
@@ -25,6 +44,7 @@ interface LogLine {
 
 interface DeployLog {
   deployment: { uuid: string; status: string; url: string | null };
+  app: { uuid: string };
   running: boolean;
   total: number;
   lines: LogLine[];
@@ -32,7 +52,7 @@ interface DeployLog {
 
 type Kind = "application" | "database" | "service";
 
-interface Near {
+interface Res {
   uuid: string;
   name: string;
   kind: Kind;
@@ -40,11 +60,19 @@ interface Near {
   status: string;
 }
 
+interface Env {
+  project: string | null;
+  environment: string | null;
+  prod: boolean;
+  current: boolean;
+  resources: Res[];
+}
+
 interface ResourceLog {
-  resource: Near & { project: string | null; environment: string | null };
+  resource: Res & { project: string | null; environment: string | null };
   service: string | null;
   services: string[];
-  neighbors: Near[];
+  environments: Env[];
   total: number;
   lines: LogLine[];
 }
@@ -59,16 +87,25 @@ export type LogTarget =
     }
   | { kind: "resource"; uuid: string };
 
-const time = (iso: string | null) =>
-  iso
-    ? new Date(iso).toLocaleTimeString("ru-RU", {
-        hour: "2-digit",
-        minute: "2-digit",
-        second: "2-digit",
-      })
-    : "";
+const LINES = 500;
 
-/** Перечитывать, пока окно открыто (и, для деплоя, пока лог пишется). */
+const time = (iso: string) =>
+  new Date(iso).toLocaleTimeString("ru-RU", {
+    hour: "2-digit",
+    minute: "2-digit",
+    second: "2-digit",
+  });
+
+const day = (iso: string) =>
+  new Date(iso).toLocaleDateString("ru-RU", { day: "numeric", month: "long" });
+
+const envKey = (e: { project: string | null; environment: string | null }) =>
+  `${e.project ?? ""} / ${e.environment ?? ""}`;
+
+const envLabel = (e: Env, many: boolean) =>
+  `${many ? `${e.project} · ` : ""}${e.environment ?? "—"}`;
+
+/** Перечитывать раз в ms; null — не перечитывать (пауза, деплой закончился). */
 function usePoll(reload: () => void, ms: number | null) {
   useEffect(() => {
     if (!ms) return;
@@ -81,121 +118,207 @@ function usePoll(reload: () => void, ms: number | null) {
   }, [reload, ms]);
 }
 
-function Lines({ lines, empty }: { lines: LogLine[]; empty: string }) {
-  const box = useRef<HTMLDivElement>(null);
-  const stick = useRef(true);
+const byText = (lines: LogLine[], q: string) => {
+  const s = q.trim().toLowerCase();
 
-  // Новые строки — к концу, если человек не отмотал выше.
-  useLayoutEffect(() => {
-    const el = box.current;
+  return s ? lines.filter((l) => l.text.toLowerCase().includes(s)) : lines;
+};
 
-    if (el && stick.current) el.scrollTop = el.scrollHeight;
+/** Лог: время, разделитель при смене дня, ошибки красным. Держится внизу, пока человек не отмотал выше. */
+function LogView({
+  lines,
+  loading,
+  error,
+  empty,
+  onFollow,
+}: {
+  lines: LogLine[];
+  loading: boolean;
+  error?: string;
+  empty: string;
+  onFollow?: (follow: boolean) => void;
+}) {
+  const viewport = useRef<HTMLDivElement>(null);
+  const follow = useRef(true);
+
+  useEffect(() => {
+    const el = viewport.current;
+
+    if (el && follow.current) el.scrollTop = el.scrollHeight;
   }, [lines]);
 
-  return (
-    <div
-      ref={box}
-      onScroll={(e) => {
-        const el = e.currentTarget;
+  let lastDay = "";
 
-        stick.current = el.scrollHeight - el.scrollTop - el.clientHeight < 40;
+  return (
+    <ScrollArea
+      className="h-[min(60vh,36rem)] min-w-0 rounded-md border border-border bg-background"
+      viewportRef={viewport}
+      viewportProps={{
+        onScroll: (e) => {
+          const el = e.currentTarget;
+          const atBottom =
+            el.scrollHeight - el.scrollTop - el.clientHeight < 40;
+
+          if (atBottom !== follow.current) {
+            follow.current = atBottom;
+            onFollow?.(atBottom);
+          }
+        },
       }}
-      className="h-[min(60vh,36rem)] min-w-0 overflow-auto rounded-md border border-border bg-muted/30 py-2 font-mono text-[11.5px] leading-[1.55]"
     >
-      {lines.length ? (
-        lines.map((l, i) => (
-          <div
-            key={i}
-            className={cn(
-              "grid grid-cols-[4.75rem_1fr] gap-2 px-3",
-              l.level === "error" && "bg-destructive/10 text-destructive",
-              l.level === "warning" && "text-amber-700 dark:text-amber-400",
-              l.debug && !l.level && "text-muted-foreground",
-              l.command && "mt-1.5 font-semibold",
-              l.text === "…" && !l.at && "text-muted-foreground/60",
-            )}
-          >
-            <span className="select-none tabular-nums text-muted-foreground/70">
-              {time(l.at)}
-            </span>
-            <span className="whitespace-pre-wrap break-all">{l.text}</span>
-          </div>
-        ))
-      ) : (
-        <p className="px-3 text-muted-foreground">{empty}</p>
-      )}
-    </div>
+      <div className="py-2 font-mono text-[11.5px] leading-[1.6] selection:bg-primary/20">
+        {error ? (
+          <p className="px-3 font-sans text-sm text-muted-foreground">
+            {error}
+          </p>
+        ) : loading && !lines.length ? (
+          <DelayedLoading>
+            <div
+              role="status"
+              aria-label="Загружаю лог"
+              className="space-y-2.5 px-3 py-2"
+            >
+              {[72, 48, 64, 56, 80, 40, 60].map((w, i) => (
+                <Skeleton
+                  key={i}
+                  aria-hidden
+                  className="h-3"
+                  style={{ width: `${w}%` }}
+                />
+              ))}
+            </div>
+          </DelayedLoading>
+        ) : lines.length ? (
+          lines.map((l, i) => {
+            const d = l.at ? day(l.at) : "";
+            const sep = d && lastDay && d !== lastDay;
+
+            if (d) lastDay = d;
+
+            return (
+              <div key={i}>
+                {sep ? (
+                  <div className="my-1.5 px-3 font-sans text-[11px] text-muted-foreground">
+                    {d}
+                  </div>
+                ) : null}
+                <div
+                  className={cn(
+                    "grid grid-cols-[4.5rem_1fr] gap-3 px-3",
+                    l.level === "error" &&
+                      "bg-destructive/[0.06] text-destructive",
+                    l.level === "warning" &&
+                      "text-amber-700 dark:text-amber-400",
+                    l.debug && !l.level && "text-muted-foreground",
+                    l.command && "mt-1.5 font-medium",
+                  )}
+                >
+                  <span className="select-none tabular-nums text-muted-foreground/70">
+                    {l.at ? time(l.at) : ""}
+                  </span>
+                  <span
+                    className={cn(
+                      "whitespace-pre-wrap break-all",
+                      l.text === "…" && !l.at && "text-muted-foreground",
+                    )}
+                  >
+                    {l.text}
+                  </span>
+                </div>
+              </div>
+            );
+          })
+        ) : (
+          <p className="px-3 font-sans text-sm text-muted-foreground">
+            {empty}
+          </p>
+        )}
+      </div>
+    </ScrollArea>
   );
 }
 
-function Toggle({
-  on,
-  onClick,
-  children,
+function CopyLines({ lines }: { lines: LogLine[] }) {
+  return (
+    <ResourceControlButton
+      label="Копировать видимые строки"
+      icon="Copy"
+      disabled={!lines.length}
+      onClick={() =>
+        void navigator.clipboard
+          .writeText(
+            lines
+              .map((l) => `${l.at ? `${time(l.at)} ` : ""}${l.text}`)
+              .join("\n"),
+          )
+          .then(
+            () => toast.success(`Скопировано строк: ${lines.length}`),
+            () => toast.error("Не удалось скопировать"),
+          )
+      }
+    />
+  );
+}
+
+function Segments<T extends string>({
+  label,
+  value,
+  onChange,
+  items,
 }: {
-  on: boolean;
-  onClick: () => void;
-  children: React.ReactNode;
+  label: string;
+  value: T;
+  onChange: (v: T) => void;
+  items: Array<[T, string]>;
 }) {
+  return (
+    <ToggleGroup
+      type="single"
+      size="sm"
+      variant="outline"
+      aria-label={label}
+      value={value}
+      onValueChange={(v) => v && onChange(v as T)}
+    >
+      {items.map(([v, text]) => (
+        <ToggleGroupItem key={v} value={v} className="h-8 px-2.5 text-xs">
+          {text}
+        </ToggleGroupItem>
+      ))}
+    </ToggleGroup>
+  );
+}
+
+function OpenCoolify({ url }: { url: string | null | undefined }) {
+  const nav = useBbNavigate();
+
+  if (!url) return null;
+
   return (
     <Button
       size="sm"
-      variant={on ? "secondary" : "ghost"}
-      aria-pressed={on}
-      onClick={onClick}
-      className="h-7 px-2 text-xs"
+      variant="ghost"
+      className="shrink-0 gap-1.5 text-muted-foreground"
+      onClick={() =>
+        void (nav.openUrl(url) || window.open(url, "_blank", "noopener"))
+      }
     >
-      {children}
+      <Icon name="ExternalLink" className="size-3.5" />
+      Coolify
     </Button>
   );
 }
 
-function Failure({ error }: { error: string }) {
-  return (
-    <div className="flex h-40 items-center justify-center rounded-md border border-dashed border-border px-6 text-center text-sm text-muted-foreground">
-      {error}
-    </div>
-  );
-}
-
-/** Поиск по уже загруженным строкам. */
-function Search({
-  value,
-  onChange,
-}: {
-  value: string;
-  onChange: (v: string) => void;
-}) {
-  return (
-    <label className="relative ml-auto flex items-center">
-      <Icon
-        name="Search"
-        className="pointer-events-none absolute left-2 size-3.5 text-muted-foreground"
-      />
-      <input
-        value={value}
-        onChange={(e) => onChange(e.target.value)}
-        placeholder="Найти в логе"
-        className="h-7 w-48 rounded-md border border-input bg-transparent pl-7 pr-2 text-xs outline-none focus-visible:ring-1 focus-visible:ring-ring"
-      />
-    </label>
-  );
-}
-
-const byText = (lines: LogLine[], q: string) =>
-  q.trim()
-    ? lines.filter((l) => l.text.toLowerCase().includes(q.trim().toLowerCase()))
-    : lines;
-
 function DeployBody({
   target,
+  onApp,
 }: {
   target: Extract<LogTarget, { kind: "deploy" }>;
+  onApp: (uuid: string) => void;
 }) {
-  const [debug, setDebug] = useState(false);
-  const [errors, setErrors] = useState(false);
+  const [mode, setMode] = useState<"normal" | "debug">("normal");
+  const [only, setOnly] = useState<"all" | "errors">("all");
   const [q, setQ] = useState("");
-  const nav = useBbNavigate();
 
   const log = useEwk<DeployLog>([
     "coolify",
@@ -203,244 +326,434 @@ function DeployBody({
     target.uuid,
     "--lines",
     "2000",
-    ...(debug ? ["--debug"] : []),
-    ...(errors ? ["--errors"] : []),
+    ...(mode === "debug" ? ["--debug"] : []),
+    ...(only === "errors" ? ["--errors"] : []),
   ]);
 
   usePoll(log.reload, log.data?.running ? 5_000 : null);
-  const url = log.data?.deployment.url ?? target.url;
-  const lines = byText(log.data?.lines ?? [], q);
+  const d = log.data;
+  const lines = byText(d?.lines ?? [], q);
+
+  const hiddenCause =
+    d &&
+    mode === "normal" &&
+    only === "all" &&
+    d.deployment.status === "failed" &&
+    !d.lines.some((l) => l.level === "error");
 
   return (
     <>
-      <div className="flex items-start justify-between gap-4 pr-8">
-        <div className="min-w-0 space-y-1">
+      <header className="flex items-start gap-3 pr-8">
+        <div className="min-w-0 flex-1 space-y-1">
           <DialogTitle className="truncate">
             Лог деплоя · {target.title}
           </DialogTitle>
-          <DialogDescription className="tabular-nums">
+          <DialogDescription className="truncate tabular-nums">
             {target.subtitle}
-            {log.data?.running ? " · пишется" : ""}
           </DialogDescription>
         </div>
-        {url ? (
-          <Button
-            size="sm"
-            variant="ghost"
-            className="h-7 shrink-0 px-2 text-xs"
-            onClick={() =>
-              void (nav.openUrl(url) || window.open(url, "_blank", "noopener"))
-            }
-          >
-            <Icon name="ExternalLink" className="size-3.5" />
-            Coolify
-          </Button>
+        <OpenCoolify url={d?.deployment.url ?? target.url} />
+      </header>
+      <ResourceToolbar
+        searchValue={q}
+        onSearchChange={setQ}
+        searchPlaceholder="Найти в логе"
+        searchLabel="Поиск по логу"
+        controls={
+          <>
+            <Segments
+              label="Какой лог"
+              value={mode}
+              onChange={setMode}
+              items={[
+                ["normal", "Обычный"],
+                ["debug", "Debug"],
+              ]}
+            />
+            <Segments
+              label="Строки"
+              value={only}
+              onChange={setOnly}
+              items={[
+                ["all", "Все"],
+                ["errors", "Ошибки"],
+              ]}
+            />
+          </>
+        }
+        action={
+          <div className="flex items-center gap-1">
+            {d ? (
+              <ResourceControlButton
+                label="Логи работающего приложения"
+                text="Логи приложения"
+                onClick={() => onApp(d.app.uuid)}
+              />
+            ) : null}
+            <CopyLines lines={lines} />
+          </div>
+        }
+      />
+      <LogView
+        lines={lines}
+        loading={!d}
+        error={log.error && !d ? log.error : undefined}
+        empty={only === "errors" || q ? "Ничего не подошло." : "Лог пуст."}
+      />
+      <footer className="flex min-h-5 items-center gap-2 text-xs text-muted-foreground tabular-nums">
+        {hiddenCause ? (
+          <span>
+            В обычном логе ошибки не видно —{" "}
+            <button
+              type="button"
+              className="text-foreground underline underline-offset-2"
+              onClick={() => setMode("debug")}
+            >
+              включите Debug
+            </button>
+          </span>
+        ) : d ? (
+          <span>
+            {d.running ? "пишется, обновляется раз в 5 с · " : ""}
+            {q || only === "errors"
+              ? `${lines.length} из ${d.total} строк`
+              : `${d.total} строк`}
+          </span>
         ) : null}
-      </div>
-      <div className="flex items-center gap-1">
-        <Toggle on={errors} onClick={() => setErrors((x) => !x)}>
-          Только ошибки
-        </Toggle>
-        <Toggle on={debug} onClick={() => setDebug((x) => !x)}>
-          Debug
-        </Toggle>
-        <Search value={q} onChange={setQ} />
-      </div>
-      {log.error && !log.data ? (
-        <Failure error={log.error} />
-      ) : (
-        <Lines
-          lines={lines}
-          empty={
-            log.loading && !log.data
-              ? "Загружаю…"
-              : errors || q
-                ? "Ничего не подошло."
-                : "Лог пуст."
-          }
-        />
-      )}
-      {log.data &&
-      !debug &&
-      log.data.deployment.status === "failed" &&
-      !log.data.lines.some((l) => l.level === "error") ? (
-        <p className="text-xs text-muted-foreground">
-          В обычном логе ошибки не видно —{" "}
-          <button
-            type="button"
-            className="underline underline-offset-2 hover:text-foreground"
-            onClick={() => setDebug(true)}
-          >
-            включите Debug
-          </button>
-          .
-        </p>
-      ) : null}
+      </footer>
     </>
   );
 }
 
-const GROUPS: Array<{ kind: Kind; label: string }> = [
-  { kind: "application", label: "Приложения" },
-  { kind: "database", label: "Базы" },
-  { kind: "service", label: "Сервисы" },
+/** В другом окружении — тот же по смыслу ресурс: то же имя, имя с той же основой, иначе первое приложение. */
+function counterpart(from: Res | undefined, env: Env): Res | undefined {
+  const same = env.resources.filter(
+    (r) => r.kind === (from?.kind ?? "application"),
+  );
+  const base =
+    from?.name
+      .toLowerCase()
+      .replace(/[-_.]?(stage|staging|dev|prod|production)$/, "") ?? "";
+
+  return (
+    same.find((r) => r.name === from?.name) ??
+    same.find((r) => base && r.name.toLowerCase().startsWith(base)) ??
+    env.resources.find((r) => r.kind === "application") ??
+    env.resources[0]
+  );
+}
+
+const GROUPS: Array<[Kind, string]> = [
+  ["application", "Приложения"],
+  ["database", "Базы"],
+  ["service", "Сервисы"],
 ];
 
-const detailRu = (n: Near) =>
-  n.kind === "database"
-    ? (n.detail?.replace(/^standalone-/, "") ?? "база")
-    : n.detail;
-
-const statusDot = (s: string) =>
+const dot = (s: string) =>
   /^running/.test(s) && !/unhealthy/.test(s)
     ? "bg-emerald-500"
     : /^(exited|stopped)/.test(s)
       ? "bg-muted-foreground/40"
       : "bg-amber-500";
 
+const ROW = cn(
+  SIDEBAR_ROW_BASE_CLASS,
+  "h-7 min-w-0 px-2 text-left text-[13px] hover:bg-state-hover",
+);
+
+function ResourceList({
+  env,
+  pick,
+  current,
+  onPick,
+}: {
+  env: Env | undefined;
+  pick: { uuid: string; service?: string };
+  current: ResourceLog | null;
+  onPick: (p: { uuid: string; service?: string }) => void;
+}) {
+  if (!env) {
+    return (
+      <DelayedLoading>
+        <div
+          role="status"
+          aria-label="Загружаю ресурсы"
+          className="space-y-3 px-2 py-2"
+        >
+          {[70, 55, 62].map((w, i) => (
+            <Skeleton
+              key={i}
+              aria-hidden
+              className="h-3"
+              style={{ width: `${w}%` }}
+            />
+          ))}
+        </div>
+      </DelayedLoading>
+    );
+  }
+
+  return (
+    <ScrollArea className="h-[min(64vh,39rem)]">
+      <nav aria-label="Ресурсы окружения" className="space-y-3 pr-2">
+        {GROUPS.map(([kind, label]) => {
+          const items = env.resources.filter((r) => r.kind === kind);
+
+          if (!items.length) return null;
+
+          return (
+            <section key={kind} className="space-y-px">
+              <h3 className="px-2 pb-1 text-xs text-muted-foreground">
+                {label}
+              </h3>
+              {items.map((r) => {
+                const on = r.uuid === pick.uuid;
+                const services =
+                  on && current?.resource.uuid === r.uuid
+                    ? current.services
+                    : [];
+                const service = pick.service ?? current?.service ?? null;
+                const selected = on && services.length < 2;
+
+                return (
+                  <div key={r.uuid}>
+                    <button
+                      type="button"
+                      onClick={() => onPick({ uuid: r.uuid })}
+                      title={statusRu(r.status)}
+                      aria-current={selected ? "true" : undefined}
+                      className={cn(
+                        ROW,
+                        selected && "bg-state-active font-medium",
+                      )}
+                    >
+                      <span
+                        aria-hidden
+                        className={cn(
+                          "size-1.5 shrink-0 rounded-full",
+                          dot(r.status),
+                        )}
+                      />
+                      <span className="truncate">{r.name}</span>
+                    </button>
+                    {services.length > 1 ? (
+                      <div className="space-y-px py-px">
+                        {services.map((s) => (
+                          <button
+                            key={s}
+                            type="button"
+                            onClick={() => onPick({ uuid: r.uuid, service: s })}
+                            aria-current={service === s ? "true" : undefined}
+                            className={cn(
+                              ROW,
+                              "pl-[1.375rem] text-muted-foreground",
+                              service === s &&
+                                "bg-state-active font-medium text-foreground",
+                            )}
+                          >
+                            <span className="truncate">{s}</span>
+                          </button>
+                        ))}
+                      </div>
+                    ) : null}
+                  </div>
+                );
+              })}
+            </section>
+          );
+        })}
+      </nav>
+    </ScrollArea>
+  );
+}
+
+function EnvSwitch({
+  envs,
+  value,
+  onChange,
+}: {
+  envs: Env[];
+  value: string;
+  onChange: (key: string) => void;
+}) {
+  const many = new Set(envs.map((e) => e.project)).size > 1;
+
+  if (envs.length <= 3) {
+    return (
+      <ToggleGroup
+        type="single"
+        size="sm"
+        variant="outline"
+        aria-label="Окружение"
+        value={value}
+        onValueChange={(v) => v && onChange(v)}
+      >
+        {envs.map((e) => (
+          <ToggleGroupItem
+            key={envKey(e)}
+            value={envKey(e)}
+            className="h-7 gap-1.5 px-2.5 text-xs"
+          >
+            {envLabel(e, many)}
+            {e.prod ? (
+              <span className="text-amber-600 dark:text-amber-400">прод</span>
+            ) : null}
+          </ToggleGroupItem>
+        ))}
+      </ToggleGroup>
+    );
+  }
+
+  return (
+    <Select value={value} onValueChange={onChange}>
+      <SelectTrigger
+        aria-label="Окружение"
+        className="h-7 w-auto min-w-40 gap-2 text-xs"
+      >
+        <SelectValue />
+      </SelectTrigger>
+      <SelectContent>
+        {envs.map((e) => (
+          <SelectItem key={envKey(e)} value={envKey(e)}>
+            {envLabel(e, true)}
+            {e.prod ? " · прод" : ""}
+          </SelectItem>
+        ))}
+      </SelectContent>
+    </Select>
+  );
+}
+
 function ResourceBody({ start }: { start: string }) {
   const [pick, setPick] = useState<{ uuid: string; service?: string }>({
     uuid: start,
   });
-  const [errors, setErrors] = useState(false);
+  const [only, setOnly] = useState<"all" | "errors">("all");
   const [q, setQ] = useState("");
-  // Окружение берём из первого ответа: список слева не прыгает при переключении.
-  const [env, setEnv] = useState<{ list: Near[]; title: string } | null>(null);
+  const [paused, setPaused] = useState(false);
+  const [updated, setUpdated] = useState<Date | null>(null);
+  // Окружения — из первого ответа: список слева не прыгает при переключении.
+  const [envs, setEnvs] = useState<Env[] | null>(null);
 
   const log = useEwk<ResourceLog>([
     "coolify",
     "logs",
     pick.uuid,
     "--lines",
-    "500",
+    String(LINES),
     ...(pick.service ? ["--service", pick.service] : []),
-    ...(errors ? ["--errors"] : []),
+    ...(only === "errors" ? ["--errors"] : []),
   ]);
 
-  usePoll(log.reload, 10_000);
+  usePoll(log.reload, paused ? null : 10_000);
   const d = log.data;
+  const current = d && d.resource.uuid === pick.uuid ? d : null;
 
   useEffect(() => {
-    if (!d || env) return;
-    const { resource: r } = d;
+    if (!d) return;
+    setUpdated(new Date());
+    setEnvs((x) => x ?? d.environments);
+  }, [d]);
 
-    setEnv({
-      list: [r, ...d.neighbors],
-      title: [r.project, r.environment].filter(Boolean).join(" · "),
-    });
-  }, [d, env]);
+  const env = envs?.find((e) => e.resources.some((r) => r.uuid === pick.uuid));
+  const lines = current ? byText(current.lines, q) : [];
 
-  const list = env?.list ?? [];
-  const lines = byText(d?.lines ?? [], q);
-  const current = d && d.resource.uuid === pick.uuid ? d : null;
+  const switchEnv = (key: string) => {
+    const to = envs?.find((e) => envKey(e) === key);
+    const next =
+      to &&
+      counterpart(
+        env?.resources.find((r) => r.uuid === pick.uuid),
+        to,
+      );
+
+    if (next) setPick({ uuid: next.uuid });
+  };
 
   return (
     <>
-      <div className="space-y-1 pr-8">
-        <DialogTitle className="truncate">
-          Логи{env?.title ? ` · ${env.title}` : ""}
-        </DialogTitle>
-        <DialogDescription>
-          {current
-            ? [
-                current.resource.name,
-                current.service,
-                current.resource.status,
-                "последние 500 строк, обновляется раз в 10 с",
-              ]
-                .filter(Boolean)
-                .join(" · ")
-            : "Загружаю…"}
+      <header className="flex items-center gap-3 pr-8">
+        <DialogTitle className="shrink-0">Логи</DialogTitle>
+        {envs && envs.length > 1 && env ? (
+          <EnvSwitch envs={envs} value={envKey(env)} onChange={switchEnv} />
+        ) : env ? (
+          <span className="text-sm text-muted-foreground">
+            {envLabel(env, true)}
+          </span>
+        ) : null}
+        <DialogDescription className="sr-only">
+          Логи контейнеров окружения Coolify
         </DialogDescription>
-      </div>
-      <div className="grid min-h-0 grid-cols-[13rem_1fr] gap-3">
-        <nav className="max-h-[min(64vh,39rem)] space-y-3 overflow-auto pr-1 text-sm">
-          {GROUPS.map((g) => {
-            const items = list.filter((n) => n.kind === g.kind);
-
-            if (!items.length) return null;
-
-            return (
-              <div key={g.kind} className="space-y-0.5">
-                <div className="px-2 text-[11px] font-medium uppercase tracking-wide text-muted-foreground">
-                  {g.label}
-                </div>
-                {items.map((n) => {
-                  const on = n.uuid === pick.uuid;
-                  const services = on && current ? current.services : [];
-
-                  return (
-                    <div key={n.uuid}>
-                      <button
-                        type="button"
-                        onClick={() => setPick({ uuid: n.uuid })}
-                        title={n.status}
-                        className={cn(
-                          "flex w-full min-w-0 items-center gap-2 rounded-md px-2 py-1 text-left hover:bg-state-hover",
-                          on && !pick.service && "bg-state-active font-medium",
-                        )}
-                      >
-                        <span
-                          className={cn(
-                            "size-1.5 shrink-0 rounded-full",
-                            statusDot(n.status),
-                          )}
-                        />
-                        <span className="truncate">{n.name}</span>
-                        {detailRu(n) ? (
-                          <span className="ml-auto shrink-0 text-[11px] text-muted-foreground">
-                            {detailRu(n)}
-                          </span>
-                        ) : null}
-                      </button>
-                      {services.length > 1 ? (
-                        <div className="ml-3.5 border-l border-border pl-1.5">
-                          {services.map((s) => (
-                            <button
-                              key={s}
-                              type="button"
-                              onClick={() =>
-                                setPick({ uuid: n.uuid, service: s })
-                              }
-                              className={cn(
-                                "block w-full truncate rounded-md px-2 py-0.5 text-left text-xs text-muted-foreground hover:bg-state-hover hover:text-foreground",
-                                (pick.service ?? current?.service) === s &&
-                                  "bg-state-active font-medium text-foreground",
-                              )}
-                            >
-                              {s}
-                            </button>
-                          ))}
-                        </div>
-                      ) : null}
-                    </div>
-                  );
-                })}
-              </div>
-            );
-          })}
-        </nav>
+      </header>
+      <div className="grid min-h-0 grid-cols-[11rem_1fr] gap-4">
+        <ResourceList
+          env={env}
+          pick={pick}
+          current={current}
+          onPick={setPick}
+        />
         <div className="flex min-w-0 flex-col gap-2">
-          <div className="flex items-center gap-1">
-            <Toggle on={errors} onClick={() => setErrors((x) => !x)}>
-              Только ошибки
-            </Toggle>
-            <Search value={q} onChange={setQ} />
-          </div>
-          {log.error && !d ? (
-            <Failure error={log.error} />
-          ) : (
-            <Lines
-              lines={current ? lines : []}
-              empty={
-                !current
-                  ? "Загружаю…"
-                  : errors || q
-                    ? "Ничего не подошло."
-                    : "Лог пуст: контейнер не запущен или ничего не писал."
-              }
-            />
-          )}
+          <ResourceToolbar
+            searchValue={q}
+            onSearchChange={setQ}
+            searchPlaceholder="Найти в логе"
+            searchLabel="Поиск по логу"
+            controls={
+              <Segments
+                label="Строки"
+                value={only}
+                onChange={setOnly}
+                items={[
+                  ["all", "Все"],
+                  ["errors", "Ошибки"],
+                ]}
+              />
+            }
+            action={
+              <div className="flex items-center gap-1">
+                <ResourceControlButton
+                  label={
+                    paused ? "Обновлять раз в 10 с" : "Остановить обновление"
+                  }
+                  text={paused ? "Обновлять" : "Пауза"}
+                  active={paused}
+                  onClick={() => setPaused((x) => !x)}
+                />
+                <CopyLines lines={lines} />
+              </div>
+            }
+          />
+          <LogView
+            lines={lines}
+            loading={!current}
+            error={log.error && !current ? log.error : undefined}
+            empty={
+              only === "errors" || q
+                ? "Ничего не подошло."
+                : "Лог пуст: контейнер не запущен или ничего не писал."
+            }
+            onFollow={(follow) => !follow && setPaused(true)}
+          />
+          <footer className="flex min-h-5 items-center gap-2 text-xs text-muted-foreground tabular-nums">
+            {current ? (
+              <span>
+                {[
+                  current.service ?? current.resource.name,
+                  statusRu(current.resource.status),
+                  q || only === "errors"
+                    ? `${lines.length} из ${current.total} строк`
+                    : `${current.total} строк`,
+                  paused
+                    ? "обновление на паузе"
+                    : updated
+                      ? `обновлено ${updated.toLocaleTimeString("ru-RU")}`
+                      : null,
+                ]
+                  .filter(Boolean)
+                  .join(" · ")}
+              </span>
+            ) : null}
+          </footer>
         </div>
       </div>
     </>
@@ -454,14 +767,24 @@ export function LogDialog({
   target: LogTarget | null;
   onClose: () => void;
 }) {
+  // Из лога деплоя можно перейти к логам приложения — в том же окне.
+  const [over, setOver] = useState<LogTarget | null>(null);
+  const shown = over ?? target;
+
+  useEffect(() => setOver(null), [target]);
+
   return (
-    <Dialog open={target !== null} onOpenChange={(o) => !o && onClose()}>
+    <Dialog open={shown !== null} onOpenChange={(o) => !o && onClose()}>
       <DialogContent className="flex max-h-[92vh] w-[min(72rem,96vw)] max-w-none flex-col gap-3">
-        {target?.kind === "deploy" ? (
-          <DeployBody key={target.uuid} target={target} />
+        {shown?.kind === "deploy" ? (
+          <DeployBody
+            key={shown.uuid}
+            target={shown}
+            onApp={(uuid) => setOver({ kind: "resource", uuid })}
+          />
         ) : null}
-        {target?.kind === "resource" ? (
-          <ResourceBody key={target.uuid} start={target.uuid} />
+        {shown?.kind === "resource" ? (
+          <ResourceBody key={shown.uuid} start={shown.uuid} />
         ) : null}
       </DialogContent>
     </Dialog>

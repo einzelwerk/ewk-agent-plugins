@@ -487,14 +487,15 @@ export function ResourceList({
               </div>
             ))}
           </div>
-          <button
-            type="button"
+          <Button
+            size="sm"
+            variant="ghost"
             onClick={() => setLog(r.uuid)}
-            title="Логи этого ресурса и соседних в окружении"
-            className="shrink-0 rounded px-1.5 py-0.5 text-xs text-muted-foreground opacity-0 hover:bg-state-hover hover:text-foreground focus-visible:opacity-100 focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring group-hover:opacity-100"
+            className="h-7 shrink-0 gap-1.5 px-2 text-xs text-muted-foreground opacity-0 focus-visible:opacity-100 group-hover:opacity-100"
           >
+            <Icon name="FileText" className="size-3.5" />
             Логи
-          </button>
+          </Button>
           <HideEye
             refName={r.uuid}
             name={r.name}
