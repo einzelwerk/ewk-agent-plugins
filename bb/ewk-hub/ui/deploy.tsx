@@ -1,6 +1,6 @@
 // Деплой задачи треда: строка в карточке треда («Деплой stage ≈ 13:37»), плашка над полем ввода и раздел «Деплой»
 // во вкладке Info (клик по деплою — его лог, «Логи» — лог приложения). Человеку важно одно — когда задеплоится: одно время и одна полоса, без очереди и сборки по
-// отдельности. Данные — «weeek task deploys» из Hub (нужен доступ к Coolify).
+// отдельности. Данные — «task deploys» из Hub (нужен доступ к Coolify).
 import { useEffect, useState } from "react";
 import {
   experimental_InfoList as InfoList,
@@ -172,7 +172,7 @@ function useThreadDeploys(threadId: string) {
   });
   const id = link.data?.taskId ?? null;
   const q = useEwk<Deploys>(
-    id ? ["weeek", "task", "deploys", String(id)] : null,
+    id ? ["task", "deploys", String(id)] : null,
   );
   const busy = Boolean(q.data?.targets.some((t) => BUSY.includes(t.state)));
   const { reload } = q;

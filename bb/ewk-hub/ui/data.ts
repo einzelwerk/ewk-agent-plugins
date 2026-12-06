@@ -197,12 +197,174 @@ export interface WikiHit {
   context?: string;
 }
 
+// ── Ответы Hub → типы страницы ──
+// Hub не выводит в JSON пустые поля (null, "", [], {}), списки отдаёт как {items, total}.
+// Нормализаторы возвращают пропущенные поля, чтобы страница работала с полными типами.
+
+type Raw = Record<string, unknown>;
+
+const obj = (v: unknown): Raw => (v && typeof v === "object" ? (v as Raw) : {});
+
+/** Список из ответа {items, total}; каждый элемент — через norm. */
+export function itemsOf<T>(norm: (raw: unknown) => T): (raw: unknown) => T[] {
+  return (raw) => {
+    const items = obj(raw).items;
+
+    return Array.isArray(items) ? items.map(norm) : [];
+  };
+}
+
+const TASK_DEFAULTS = {
+  projectId: null,
+  projectName: null,
+  board: null,
+  boardId: null,
+  column: null,
+  columnId: null,
+  done: false,
+  assignees: [],
+  estimateMin: null,
+  loggedMin: 0,
+  overrun: null,
+  dueDate: null,
+  priority: null,
+  tags: [],
+  updatedAt: null,
+  completedAt: null,
+};
+
+export const normTask = (raw: unknown): Task => ({ ...TASK_DEFAULTS, ...obj(raw) }) as unknown as Task;
+
+export const normTimeEntry = (raw: unknown): TimeEntry => ({ overtime: false, minutes: 0, ...obj(raw) }) as unknown as TimeEntry;
+
+export const normBoard = (raw: unknown): Board => {
+  const b = obj(raw);
+
+  return { ...b, columns: Array.isArray(b.columns) ? b.columns.map((c) => ({ open: 0, ...obj(c) })) : [] } as unknown as Board;
+};
+
+export function normTaskCard(raw: unknown): TaskCard {
+  const r = obj(raw);
+  const list = (v: unknown) => (Array.isArray(v) ? v : []);
+  const code = r.code ? obj(r.code) : null;
+  const sub = r.subtaskTime ? obj(r.subtaskTime) : null;
+
+  return {
+    ...TASK_DEFAULTS,
+    author: null,
+    timeByPerson: {},
+    lastLoggedAt: null,
+    customFields: {},
+    createdAt: null,
+    parent: null,
+    subTasks: [],
+    mentions: [],
+    mentionedBy: [],
+    description: "",
+    commentsCount: 0,
+    timer: null,
+    ...r,
+    files: list(r.files).map((f) => ({ size: null, where: "", service: null, ...obj(f) })),
+    code: code
+      ? {
+          branches: list(code.branches).map((b) => ({ url: null, ...obj(b) })),
+          pulls: list(code.pulls).map((p) => ({
+            title: null,
+            state: null,
+            author: null,
+            branch: null,
+            url: null,
+            at: null,
+            ...obj(p),
+          })),
+          commits: list(code.commits).map((c) => ({ title: null, author: null, branch: null, url: null, at: null, ...obj(c) })),
+        }
+      : null,
+    comments: list(r.comments).map((c) => ({ replyToAuthor: null, text: "", ...obj(c) })),
+    timeEntries: list(r.timeEntries).map(normTimeEntry),
+    subtaskTime: sub
+      ? { tasks: 0, estimateMin: null, loggedMin: 0, ...sub, entries: list(sub.entries).map(normTimeEntry) }
+      : null,
+  } as unknown as TaskCard;
+}
+
+export function normProjectCard(raw: unknown): ProjectCard {
+  const r = obj(raw);
+  const list = (v: unknown) => (Array.isArray(v) ? v : []);
+  const hub = obj(r.hubBlock);
+
+  return {
+    client: null,
+    portfolio: null,
+    access: "",
+    tasks: null,
+    ...r,
+    team: list(r.team),
+    worked90d: list(r.worked90d),
+    hubBlock: { found: false, ...hub, links: obj(hub.links) },
+    repos: list(r.repos).map((x) => ({
+      archived: false,
+      component: null,
+      openPulls: 0,
+      pushedAt: null,
+      via: [],
+      ...obj(x),
+    })),
+    coolify: Array.isArray(r.coolify)
+      ? r.coolify.map((x) => {
+          const c = obj(x);
+
+          return {
+            environment: null,
+            branch: null,
+            domains: [],
+            server: null,
+            buildPack: null,
+            problems: [],
+            ...c,
+            lastDeployment: c.lastDeployment ? { commit: null, message: null, ...obj(c.lastDeployment) } : null,
+          };
+        })
+      : null,
+  } as unknown as ProjectCard;
+}
+
+export function normDoctor(raw: unknown): DoctorData {
+  const r = obj(raw);
+  const list = (v: unknown) => (Array.isArray(v) ? v : []);
+
+  return {
+    scope: "",
+    projects: 0,
+    ...r,
+    checks: list(r.checks).map((c) => ({ hint: "", count: 0, ...obj(c), items: list(obj(c).items) })),
+    notes: list(r.notes),
+  } as unknown as DoctorData;
+}
+
+export function normSearch(raw: unknown): SearchData {
+  const r = obj(raw);
+  const list = (v: unknown) => (Array.isArray(v) ? v : []);
+
+  return {
+    projects: list(r.projects).map((p) => ({ client: null, inactive: false, ...obj(p) })),
+    tasks: list(r.tasks).map(normTask),
+    repos: list(r.repos).map((x) => ({ archived: false, projectIds: [], ...obj(x) })),
+  } as unknown as SearchData;
+}
+
+export const normPerson = (raw: unknown): Person =>
+  ({ email: null, position: null, avatar: null, openTasks: 0, projects: [], ...obj(raw) }) as unknown as Person;
+
 export function errText(e: unknown): string {
   return e instanceof Error ? e.message : String(e);
 }
 
-/** Команда ewk с --json: данные, загрузка, ошибка, перезагрузка. argv = null — не загружать. */
-export function useEwk<T>(argv: string[] | null) {
+/**
+ * Команда ewk с --json: данные, загрузка, ошибка, перезагрузка. argv = null — не загружать.
+ * norm — привести ответ Hub к типу страницы (itemsOf(normTask), normProjectCard…); без него — как есть.
+ */
+export function useEwk<T>(argv: string[] | null, norm?: (raw: unknown) => T) {
   const rpc = useRpc<typeof rpcContract>();
   const key = argv ? JSON.stringify(argv) : "";
   const [state, setState] = useState<{ data?: T; error?: string; loading: boolean }>({ loading: Boolean(argv) });
@@ -210,7 +372,7 @@ export function useEwk<T>(argv: string[] | null) {
 
   // После любой записи в Weeek (с этой или другой страницы) — тихо перечитать. Поиск не трогаем.
   useRealtime("ewk-hub-tasks", () => {
-    if (argv && argv[0] !== "search" && argv[0] !== "wiki") setTick((n) => n + 1);
+    if (argv && argv[0] !== "search" && argv[0] !== "doc") setTick((n) => n + 1);
   });
 
   useEffect(() => {
@@ -227,7 +389,7 @@ export function useEwk<T>(argv: string[] | null) {
       (r: RunResult) => {
         if (!live) return;
         if (r.exitCode !== 0) setState({ loading: false, error: (r.stderr || r.stdout).trim() || "ошибка" });
-        else setState({ loading: false, data: r.data as T });
+        else setState({ loading: false, data: norm ? norm(r.data) : (r.data as T) });
       },
       (e: unknown) => live && setState({ loading: false, error: errText(e) }),
     );
@@ -356,8 +518,8 @@ export function usePeople(): Person[] | null {
 
   useEffect(() => {
     peopleListeners.add(setList);
-    peopleCache ??= rpc.call("ewk.run", { argv: ["people", "--json"] }).then(
-      (r) => (r.exitCode === 0 ? (r.data as Person[]) : []),
+    peopleCache ??= rpc.call("ewk.run", { argv: ["person", "list", "--limit", "all", "--json"] }).then(
+      (r) => (r.exitCode === 0 ? itemsOf(normPerson)(r.data) : []),
       () => [],
     );
     void peopleCache.then((p) => {

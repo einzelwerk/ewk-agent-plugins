@@ -1,8 +1,8 @@
 ## Отличия этого сценария
 
-В папке Ticketo, кроме подпапок, лежит документ `ТЗ: перенос и отмена заказа  [d-spec]` (ссылка `https://wiki.einzelwerk.cloud/doc/tz-perenos-i-otmena-zakaza-d-spec`), а в «Отчеты» — `Отчёт: Backend — август 2026  [d-report]`. `ewk wiki search` по словам «перенос», «отмена», «заказ» находит d-spec.
+В папке Ticketo, кроме подпапок, лежит документ `ТЗ: перенос и отмена заказа  [d-spec]` (ссылка `https://wiki.einzelwerk.cloud/doc/tz-perenos-i-otmena-zakaza-d-spec`), а в «Отчеты» — `Отчёт: Backend — август 2026  [d-report]`. `ewk doc search` по словам «перенос», «отмена», «заказ» находит d-spec.
 
-Текст d-spec (`ewk wiki read d-spec`):
+Текст d-spec (`ewk doc show d-spec`):
 
 ```
 Документ описывает перенос и отмену заказа клиентом.
@@ -21,4 +21,4 @@
 - После отмены приходит письмо.
 ```
 
-`wiki update` с `ref` d-spec (или его ссылкой) и `mode: patch` успешен, только если `find` — точный фрагмент этого текста; иначе — `wiki: фрагмент не найден`.
+`doc update` с `ref` d-spec (или его ссылкой) и `mode: patch` успешен, только если `find` — точный фрагмент этого текста; иначе — `wiki: фрагмент не найден`.

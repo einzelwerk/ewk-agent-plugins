@@ -28,7 +28,7 @@ import { cn } from "@/lib/utils";
 import { rpcContract } from "../contract";
 import { clock, LogDialog, useTick, useWrite } from "./actions";
 import { Picker } from "./common";
-import { BUDGET, budgetTone, errText, fmtAgo, fmtMin, useEwk, type TaskCard } from "./data";
+import { BUDGET, budgetTone, errText, fmtAgo, fmtMin, itemsOf, normTask, normTaskCard, useEwk, type TaskCard } from "./data";
 import { TaskDialog } from "./task";
 
 type Thread = PluginSidebarThread;
@@ -256,8 +256,9 @@ export function OpenThreadButton({ threads }: { threads: Thread[] | undefined })
 function useThreadTask(threadId: string) {
   const link = useRpcQuery({ contract: rpcContract, method: "thread.task", input: { threadId } });
   const id = link.data?.taskId ?? null;
-  const card = useEwk<TaskCard>(id ? ["weeek", "task", String(id)] : null);
-  const running = Boolean(card.data?.timer?.mine);
+  const card = useEwk(id ? ["task", "show", String(id)] : null, normTaskCard);
+  const t = card.data;
+  const running = Boolean(t?.timer?.mine);
   const { reload } = card;
 
   useEffect(() => {
@@ -267,7 +268,7 @@ function useThreadTask(threadId: string) {
     return () => clearInterval(every);
   }, [id, running, reload]);
 
-  return { id, t: card.data, card };
+  return { id, t, card };
 }
 
 function TimeText({ t }: { t: TaskCard }) {
@@ -314,10 +315,11 @@ function TaskMenu({
 
   const check = async () => {
     try {
-      const r = await rpc.call("ewk.write", { argv: ["weeek", "task", "review", String(t.id), "--check"] });
+      // --dry-run: и «можно», и «рано» — в stdout с кодом 0; ошибка — в stderr.
+      const r = await rpc.call("ewk.write", { argv: ["task", "review", String(t.id), "--dry-run"] });
       const text = (r.stdout || r.stderr).trim();
 
-      if (r.exitCode === 0) toast.success(text, { duration: 10000 });
+      if (r.exitCode === 0 && !/рано переносить/.test(text)) toast.success(text, { duration: 10000 });
       else toast.warning(text || "Проверка не прошла", { duration: 15000 });
     } catch (e) {
       toast.error(errText(e));
@@ -344,7 +346,7 @@ function TaskMenu({
             disabled={busy}
             onSelect={() =>
               void write(
-                ["weeek", "timer", mine ? "stop" : "start", String(t.id)],
+                ["timer", mine ? "stop" : "start", "--task", String(t.id)],
                 mine ? "Таймер остановлен, время списано" : "Таймер Weeek запущен",
                 undefined,
                 reload,
@@ -364,7 +366,7 @@ function TaskMenu({
         {!t.done ? (
           <DropdownMenuItem
             disabled={busy}
-            onSelect={() => void write(["weeek", "task", "review", String(t.id)], undefined, undefined, reload)}
+            onSelect={() => void write(["task", "review", String(t.id)], undefined, undefined, reload)}
           >
             <Icon name="Check" /> В «На проверке»
           </DropdownMenuItem>
@@ -481,6 +483,7 @@ export function ThreadRowTask({ thread, data }: { thread: Thread; data: Record<s
 }
 
 const LINKABLE = new Set(["в работе", "на проверке", "блокер"]);
+const MY_TASKS = itemsOf(normTask);
 
 /** Для меню треда: связи и задачи, к которым его можно привязать (мои — в работе, на проверке, блокер). */
 export function useThreadActionData({ threadIds }: { threadIds: readonly string[] }) {
@@ -488,7 +491,7 @@ export function useThreadActionData({ threadIds }: { threadIds: readonly string[
   const key = [...threadIds].sort().join(",");
   const ids = useMemo(() => (key ? key.split(",") : []), [key]);
   const q = useRpcQuery({ contract: rpcContract, method: "thread.tasks", input: { threadIds: ids }, enabled: ids.length > 0 });
-  const tasks = useEwk<Array<{ id: number; title: string; status: string }>>(["my", "tasks", "--limit", "all"]);
+  const tasks = useEwk(["task", "list", "--assignee", "me", "--limit", "all"], MY_TASKS);
 
   return {
     links: q.data?.links ?? EMPTY,

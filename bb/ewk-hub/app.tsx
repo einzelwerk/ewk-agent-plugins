@@ -40,6 +40,11 @@ import {
   errText,
   fmtAgo,
   fmtMin,
+  itemsOf,
+  normBoard,
+  normDoctor,
+  normProjectCard,
+  normTask,
   PANEL,
   STATUS_ORDER,
   STATUS_TITLE,
@@ -71,6 +76,9 @@ import {
 import { DeployBanner, DeployCardRow, ThreadDeploySection } from "./ui/deploy";
 
 type Open = (id: number | null) => void;
+
+/** task list --json → задачи ({items, total}, пустые поля Hub не выводит). */
+const tasksOf = itemsOf(normTask);
 
 // ── подключение ──
 
@@ -141,18 +149,11 @@ function byStatus(tasks: Task[]): KanbanColumn[] {
 }
 
 function MyBoard({ onOpen }: { onOpen: Open }) {
-  const open = useEwk<Task[]>(["my", "tasks", "--limit", "all"]);
-  const done = useEwk<Task[]>([
-    "weeek",
-    "tasks",
-    "--assignee",
-    "me",
-    "--done",
-    "--since",
-    "7d",
-    "--limit",
-    "50",
-  ]);
+  const open = useEwk<Task[]>(["task", "list", "--assignee", "me", "--limit", "all"], tasksOf);
+  const done = useEwk<Task[]>(
+    ["task", "list", "--assignee", "me", "--state", "done", "--since", "7d", "--limit", "50"],
+    tasksOf,
+  );
   const [project, setProject] = useState("");
   const [q, setQ] = useState("");
   const all = useMemo(
@@ -400,18 +401,12 @@ function ProjectBoard({
   boardId: number | null;
   setBoardId: (b: number) => void;
 }) {
-  const boards = useEwk<Board[]>(["weeek", "boards", String(id)]);
-  const open = useEwk<Task[]>(["weeek", "tasks", String(id), "--limit", "all"]);
-  const done = useEwk<Task[]>([
-    "weeek",
-    "tasks",
-    String(id),
-    "--done",
-    "--since",
-    "14d",
-    "--limit",
-    "200",
-  ]);
+  const boards = useEwk<Board[]>(["board", "list", "--project", String(id), "--limit", "all"], itemsOf(normBoard));
+  const open = useEwk<Task[]>(["task", "list", "--project", String(id), "--limit", "all"], tasksOf);
+  const done = useEwk<Task[]>(
+    ["task", "list", "--project", String(id), "--state", "done", "--since", "14d", "--limit", "200"],
+    tasksOf,
+  );
   const [q, setQ] = useState("");
 
   const all = useMemo(() => {
@@ -548,8 +543,8 @@ function ProjectPage({
   const setBoardId = (b: number) =>
     navTo.toPluginPanel(PANEL, { subPath: `projects/${id}/board/${b}` });
   const nav = useBbNavigate();
-  const card = useEwk<ProjectCard>(["project", String(id)]);
-  const doctor = useEwk<DoctorData>(["doctor", String(id)]);
+  const card = useEwk<ProjectCard>(["project", "show", String(id)], normProjectCard);
+  const doctor = useEwk<DoctorData>(["doctor", "--project", String(id), "--limit", "all"], normDoctor);
   const p = card.data;
   const repoNames = useMemo(() => (p?.repos ?? []).map((r) => r.name), [p]);
   const { projects, folder, set } = useFolder(id, repoNames, p?.name ?? "");
@@ -790,7 +785,7 @@ function ProjectPage({
 
 function DoctorPage() {
   const nav = useBbNavigate();
-  const doctor = useEwk<DoctorData>(["doctor", "--top", "500"]);
+  const doctor = useEwk<DoctorData>(["doctor", "--limit", "all"], normDoctor);
 
   return (
     <Section
@@ -910,7 +905,8 @@ function HomeTasks() {
   const nav = useBbNavigate();
   const auth = useAuth();
   const tasks = useEwk<Task[]>(
-    auth.data?.connected ? ["my", "tasks", "--limit", "8"] : null,
+    auth.data?.connected ? ["task", "list", "--assignee", "me", "--limit", "8"] : null,
+    tasksOf,
   );
 
   if (auth.isLoading) return null;

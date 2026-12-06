@@ -1,17 +1,21 @@
-// Слежка за деплоем задачи после «weeek task review» агента: пока деплой в очереди или идёт, агенту не нужно
+// Слежка за деплоем задачи после «task review» агента: пока деплой в очереди или идёт, агенту не нужно
 // опрашивать Hub — плагин сам напишет в тред, когда деплой закончится (или упадёт, или зависнет).
 // Сообщения — только факты и следующий шаг: «продолжай по задаче» или «реши с человеком».
 import type { BbPluginApi } from "@get-bb/plugin-sdk";
 import type { Hub } from "./hub";
 
-/** То, что нужно из «weeek task deploys --json» (полная схема — в Hub, src/commands/task-deploys.ts). */
+/**
+ * То, что нужно из «task deploys --json» (полная схема — в Hub, src/commands/task-deploys.ts).
+ * Hub не выводит пустые поля (null, [], {}), поэтому всё, что может быть пустым, — необязательное.
+ * status — сырой статус Coolify: finished, failed, queued, in_progress, cancelled-by-user…
+ */
 interface Item {
   uuid: string;
   status: string;
-  commit: string | null;
+  commit?: string | null;
   createdAt: string;
-  finishedAt: string | null;
-  cold: string | null;
+  finishedAt?: string | null;
+  cold?: string | null;
 }
 
 interface Stats {
@@ -20,19 +24,19 @@ interface Stats {
 
 export interface DeployTarget {
   pr: { repo: string; number: number; base: string };
-  app: { uuid: string; name: string; environment: string | null };
+  app: { uuid: string; name: string; environment?: string | null };
   state: "none" | "queued" | "building" | "cold" | "deployed" | "failed" | "cancelled";
   label: string;
-  current: Item | null;
-  delivered: Item | null;
-  attempt: number | null;
-  history: Item[];
-  stats: { recent: Stats | null; all: Stats | null };
-  eta: string | null;
-  stalled: boolean;
+  current?: Item | null;
+  delivered?: Item | null;
+  attempt?: number | null;
+  history?: Item[];
+  stats?: { recent?: Stats | null; all?: Stats | null };
+  eta?: string | null;
+  stalled?: boolean;
 }
 
-/** Деплой задачи (после weeek task review) или один деплой (после coolify deploy/restart агента). */
+/** Деплой задачи (после task review) или один деплой (после resource deploy/restart агента). */
 interface Watch {
   threadId: string;
   taskId?: number;
@@ -41,8 +45,8 @@ interface Watch {
 }
 
 interface DeployLogJson {
-  deployment: { uuid: string; status: string; createdAt: string; finishedAt: string | null };
-  app: { name: string; environment: string | null };
+  deployment: { uuid: string; status: string; createdAt: string; finishedAt?: string | null };
+  app: { name: string; environment?: string | null };
 }
 
 const KEY = "deploy-watches";
@@ -66,7 +70,8 @@ export function singleVerdict(d: DeployLogJson, since: number, now = Date.now())
   }
 
   if (x.status === "failed")
-    return `Деплой ${where} упал в ${hm(x.finishedAt ?? x.createdAt)}. Лог — coolify deploy-log ${x.uuid} --errors.\n${FAILED_NEXT}`;
+    return `Деплой ${where} упал в ${hm(x.finishedAt ?? x.createdAt)}. Лог — ewk deployment logs ${x.uuid} --errors.\n${FAILED_NEXT}`;
+  // Сырой статус Coolify — «cancelled-by-user»; /cancel/ ловит и его, и «cancelled».
   if (/cancel/.test(x.status)) return `Деплой ${where} отменён в Coolify. Сообщи человеку.`;
   if (now - since > MAX_MS) return `Деплой ${where} за час так и не закончился (${x.status}). Сообщи человеку.`;
 
@@ -94,7 +99,7 @@ function groups(targets: DeployTarget[]) {
   const out = new Map<string, { t: DeployTarget; prs: number[] }>();
 
   for (const t of targets) {
-    const key = [t.app.uuid, t.state, t.delivered?.uuid, t.current?.uuid, t.history[0]?.uuid].join("|");
+    const key = [t.app.uuid, t.state, t.delivered?.uuid, t.current?.uuid, t.history?.[0]?.uuid].join("|");
     const g = out.get(key);
 
     if (g) g.prs.push(t.pr.number);
@@ -109,17 +114,19 @@ const withPrs = (prs: number[]) => `с PR #${prs.join(", #")}`;
 function done({ t, prs }: { t: DeployTarget; prs: number[] }) {
   const d = t.delivered!;
   const took = d.finishedAt ? Date.parse(d.finishedAt) - Date.parse(d.createdAt) : null;
-  const usual = t.stats.recent ? ` (обычно ${mins(t.stats.recent.totalMs).replace(" мин", "")})` : "";
+  const usual = t.stats?.recent ? ` (обычно ${mins(t.stats.recent.totalMs).replace(" мин", "")})` : "";
   const attempt = t.attempt && t.attempt > 1 ? `, ${t.attempt === 2 ? "со" : "с"} ${t.attempt}-й попытки` : "";
 
   return `Деплой ${where(t)} ${withPrs(prs)} прошёл в ${hm(d.finishedAt)}${took ? `: ${mins(took)}${usual}` : ""}${attempt}.`;
 }
 
 function failed({ t, prs }: { t: DeployTarget; prs: number[] }) {
-  const d = t.history[0]!;
+  const d = t.history?.[0] ?? t.current;
+
+  if (!d) return `Деплой ${where(t)} ${withPrs(prs)} упал: ${t.label}.`;
   const cold = d.cold && COLD[d.cold] ? ` — ${COLD[d.cold]}` : "";
 
-  return `Деплой ${where(t)} ${withPrs(prs)} упал в ${hm(d.finishedAt ?? d.createdAt)}${d.commit && d.commit !== "HEAD" ? ` (коммит ${d.commit.slice(0, 7)})` : ""}${cold}.${d.cold ? "" : ` Лог — coolify deploy-log ${d.uuid} --errors.`}`;
+  return `Деплой ${where(t)} ${withPrs(prs)} упал в ${hm(d.finishedAt ?? d.createdAt)}${d.commit && d.commit !== "HEAD" ? ` (коммит ${d.commit.slice(0, 7)})` : ""}${cold}.${d.cold ? "" : ` Лог — ewk deployment logs ${d.uuid} --errors.`}`;
 }
 
 /** Что сказать треду сейчас; null — ждём дальше. */
@@ -164,7 +171,7 @@ export function deployWatcher(bb: BbPluginApi, hub: Hub) {
   const save = () => bb.storage.kv.set(KEY, watches ?? []).catch(() => undefined);
 
   const deploys = async (taskId: number): Promise<DeployTarget[]> => {
-    const r = await hub.run(["weeek", "task", "deploys", String(taskId), "--json"], "agent");
+    const r = await hub.run(["task", "deploys", String(taskId), "--json"], "agent");
 
     if (r.exitCode !== 0) throw new Error((r.stderr || r.stdout).trim());
 
@@ -172,7 +179,7 @@ export function deployWatcher(bb: BbPluginApi, hub: Hub) {
   };
 
   const one = async (uuid: string): Promise<DeployLogJson> => {
-    const r = await hub.run(["coolify", "deploy-log", uuid, "--lines", "10", "--json"], "agent");
+    const r = await hub.run(["deployment", "logs", uuid, "--limit", "10", "--json"], "agent");
 
     if (r.exitCode !== 0) throw new Error((r.stderr || r.stdout).trim());
 
@@ -240,7 +247,7 @@ export function deployWatcher(bb: BbPluginApi, hub: Hub) {
       return true;
     },
 
-    /** Следить за одним деплоем, запущенным агентом (coolify deploy/restart). */
+    /** Следить за одним деплоем, запущенным агентом (resource deploy/restart). */
     async watchDeployment(threadId: string, deployment: string): Promise<boolean> {
       const list = await load();
 

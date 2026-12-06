@@ -27,14 +27,16 @@ import {
   fmtDate,
   fmtMin,
   fmtRel,
+  itemsOf,
+  normBoard,
+  normProjectCard,
+  normTaskCard,
   PANEL,
   PRIORITY,
   STATUS_DOT,
   STATUS_TITLE,
   statusOf,
   useEwk,
-  type Board,
-  type ProjectCard,
   type TaskCard,
   type TaskCode,
   type TimeEntry,
@@ -42,6 +44,7 @@ import {
 
 const FILE_URL = /https:\/\/api\.weeek\.net\/ws\/\d+\/files\/[^\s)]+/g;
 const WEEKDAY = ["вс", "пн", "вт", "ср", "чт", "пт", "сб"];
+const BOARDS = itemsOf(normBoard);
 
 function StatusDot({ status, className }: { status: string; className?: string }) {
   return <span className={cn("inline-block size-2 shrink-0 rounded-full", STATUS_DOT[status] ?? "bg-muted-foreground/50", className)} />;
@@ -311,14 +314,26 @@ function TimeSection({
   reload: () => void;
 }) {
   const { write } = useWrite();
-  // Удалить свою запись; «Отменить» — списать её заново (уже подтверждено, поэтому --yes).
+  // Удалить свою запись; «Отменить» — списать её заново (уже подтверждено, поэтому --confirm large).
   const remove = (e: TimeEntry) =>
     void write(
-      ["weeek", "time", "delete", e.id!],
+      ["time", "delete", e.id!],
       `Удалено ${fmtMin(e.minutes)}`,
       () =>
         void write(
-          ["weeek", "task", "log", String(t.id), String(e.minutes), "--date", e.date, "--yes", ...(e.overtime ? ["--overtime"] : [])],
+          [
+            "time",
+            "add",
+            "--task",
+            String(t.id),
+            "--duration",
+            String(e.minutes),
+            "--date",
+            e.date,
+            "--confirm",
+            "large",
+            ...(e.overtime ? ["--overtime"] : []),
+          ],
           "Запись возвращена",
           undefined,
           reload,
@@ -631,7 +646,7 @@ function Comments({ t, reload, canWrite }: { t: TaskCard; reload: () => void; ca
     setText("");
 
     try {
-      const r = await rpc.call("ewk.write", { argv: ["weeek", "task", "comment", String(t.id), body] });
+      const r = await rpc.call("ewk.write", { argv: ["comment", "create", "--task", String(t.id), "--text", body] });
 
       if (r.exitCode !== 0) throw new Error(r.stderr || r.stdout);
       reload();
@@ -704,11 +719,10 @@ function Comments({ t, reload, canWrite }: { t: TaskCard; reload: () => void; ca
 
 function TaskBody({ id, onOpen }: { id: number; onOpen: (id: number | null) => void }) {
   const nav = useBbNavigate();
-  const card = useEwk<TaskCard>(["weeek", "task", String(id), "--comments"]);
-  // Hub отдаёт объект; на всякий случай принимаем и массив из одной задачи.
-  const t = (Array.isArray(card.data) ? card.data[0] : card.data) as TaskCard | undefined;
-  const project = useEwk<ProjectCard>(t?.projectId ? ["project", String(t.projectId)] : null);
-  const boards = useEwk<Board[]>(t?.projectId ? ["weeek", "boards", String(t.projectId)] : null);
+  const card = useEwk(["task", "show", String(id), "--comments", "all"], normTaskCard);
+  const t = card.data;
+  const project = useEwk(t?.projectId ? ["project", "show", String(t.projectId)] : null, normProjectCard);
+  const boards = useEwk(t?.projectId ? ["board", "list", "--project", String(t.projectId), "--limit", "all"] : null, BOARDS);
   const [move, setMove] = useState<"close" | "move" | null>(null);
   const [log, setLog] = useState<{ entry?: TimeEntry } | null>(null);
   const key = useWeeekKey();

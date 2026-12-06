@@ -40,7 +40,7 @@ export const rpcContract = defineRpcContract({
   "auth.start": { input: z.null(), output: z.object({ url: z.string() }) },
   "auth.logout": { input: z.null(), output: z.object({ ok: z.boolean() }) },
 
-  /** Любая команда ewk на чтение, например ["weeek", "task", "123", "--json"]. */
+  /** Любая команда ewk на чтение, например ["task", "show", "123", "--json"]. */
   "ewk.run": { input: z.object({ argv: z.array(z.string().max(2000)).max(50) }).strict(), output: runResult },
 
   /**
@@ -48,7 +48,10 @@ export const rpcContract = defineRpcContract({
    * папка в wiki). Агентам этот метод недоступен — у них инструмент только на чтение.
    */
   "ewk.write": {
-    input: z.object({ argv: z.array(z.string().max(10_000)).min(2).max(20) }).strict(),
+    // stdin — ввод команды: ключ Weeek для ["me", "weeek-token", "set"] (в argv секреты не кладём).
+    input: z
+      .object({ argv: z.array(z.string().max(10_000)).min(2).max(20), stdin: z.string().max(20_000).optional() })
+      .strict(),
     output: runResult,
   },
 

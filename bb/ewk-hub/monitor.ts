@@ -9,14 +9,20 @@ import { HubError, type Hub } from "./hub";
 
 export const EVENTS_CHANNEL = "ewk-hub-events";
 
+/** Запись из «monitor events --json»: пустые поля Hub не выводит. */
 export interface HubEvent {
   id: number;
   at: string;
-  level: "error" | "warning" | "ok";
-  kind: string;
+  level: "error" | "warning" | "info";
+  kind?: string | null;
   title: string;
-  text: string | null;
+  text?: string | null;
 }
+
+/** Уровень уведомления на странице (ui/notify.tsx): «ok» — зелёное. */
+type NotifyLevel = "error" | "warning" | "ok";
+
+const notifyLevel = (l: HubEvent["level"]): NotifyLevel => (l === "info" ? "ok" : l);
 
 interface ProbeTarget {
   id: string;
@@ -106,7 +112,7 @@ const pushOutput = z.object({ ok: z.boolean(), channels: z.array(z.string()) });
  */
 async function notify(
   bb: BbPluginApi,
-  n: { title: string; body: string; level: HubEvent["level"]; kind?: string },
+  n: { title: string; body: string; level: NotifyLevel; kind?: string },
 ) {
   try {
     const r = await bb.sdk.plugins.callRpc({
@@ -161,6 +167,7 @@ export function startMonitor(
     // Первый запуск: запоминаем, где мы, без уведомлений о старом.
     const r = await hub.run(
       [
+        "monitor",
         "events",
         ...(last == null
           ? ["--limit", "1"]
@@ -177,15 +184,15 @@ export function startMonitor(
     }
 
     if (r.exitCode !== 0) return;
-    const data = r.data as { events: HubEvent[]; lastId: number | null };
-    const fresh = [...data.events].sort((a, b) => a.id - b.id);
+    const data = r.data as { items?: HubEvent[]; lastId?: number | null };
+    const fresh = [...(data.items ?? [])].sort((a, b) => a.id - b.id);
 
     if (data.lastId != null) await kv.set("last-event-id", data.lastId);
     if (last == null || !fresh.length || !enabled) return;
 
     // Пачка после долгого перерыва — одним уведомлением, а не десятью.
     if (fresh.length > 3) {
-      const bad = fresh.filter((e) => e.level !== "ok").length;
+      const bad = fresh.filter((e) => e.level !== "info").length;
 
       await notify(bb, {
         level: bad ? "error" : "ok",
@@ -201,8 +208,8 @@ export function startMonitor(
 
     for (const e of fresh)
       await notify(bb, {
-        level: e.level,
-        kind: e.kind,
+        level: notifyLevel(e.level),
+        kind: e.kind ?? undefined,
         title: e.title,
         body: e.text ?? "",
       });
@@ -237,12 +244,12 @@ export function startMonitor(
 
     if (r.exitCode !== 0) return;
     const plan = r.data as {
-      targets: ProbeTarget[];
+      targets?: ProbeTarget[];
       timeoutMs: number;
       userAgent: string;
     };
 
-    if (!plan.targets.length) return;
+    if (!plan.targets?.length) return;
 
     // По одному, не параллельно: сеть человека не должна это заметить.
     const results: ProbeResult[] = [];

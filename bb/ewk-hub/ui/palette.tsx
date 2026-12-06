@@ -6,7 +6,7 @@ import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/compone
 import { Icon } from "@/components/ui/icon";
 import { cn } from "@/lib/utils";
 import { Command, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList } from "@/components/ui/command";
-import { PANEL, STATUS_DOT, STATUS_TITLE, statusOf, useEwk, type SearchData, type WikiHit } from "./data";
+import { itemsOf, normSearch, PANEL, STATUS_DOT, STATUS_TITLE, statusOf, useEwk, type SearchData, type WikiHit } from "./data";
 
 interface Hit {
   key: string;
@@ -42,8 +42,11 @@ export function SearchPalette({
   const nav = useBbNavigate();
   const [q, setQ] = useState("");
   const query = useDebounced(q.trim(), 250);
-  const res = useEwk<SearchData>(open && query.length >= 2 ? ["search", query, "--limit", "8"] : null);
-  const wiki = useEwk<WikiHit[]>(open && query.length >= 3 && !/^#?\d+$/.test(query) ? ["wiki", "search", query] : null);
+  const res = useEwk<SearchData>(open && query.length >= 2 ? ["search", query, "--limit", "8"] : null, normSearch);
+  const wiki = useEwk<WikiHit[]>(
+    open && query.length >= 3 && !/^#?\d+$/.test(query) ? ["doc", "search", query, "--limit", "6"] : null,
+    itemsOf((h) => h as WikiHit),
+  );
 
   const close = () => {
     onClose();
@@ -103,7 +106,7 @@ export function SearchPalette({
       });
     }
 
-    for (const w of (wiki.data ?? []).slice(0, 6)) {
+    for (const w of wiki.data ?? []) {
       out.push({
         key: `w:${w.url}`,
         group: "Wiki",

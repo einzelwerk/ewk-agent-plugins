@@ -229,11 +229,12 @@ export class Hub {
   }
 
   /**
-   * Выполнить команду ewk. По умолчанию без записи. write: кнопки человека (список WRITE_COMMANDS)
-   * или инструмент агента ewk_write (список AGENT_WRITE) — Hub пишет по правилам MCP: лимиты, пометка агента,
-   * «только человек» запрещено.
+   * Выполнить команду ewk. По умолчанию без записи (X-Ewk-Access: read). write: кнопки человека (список
+   * WRITE_COMMANDS) или инструмент агента ewk_write (список AGENT_WRITE) — X-Ewk-Access: write; агенту Hub пишет
+   * по правилам MCP (X-Ewk-Client: agent): лимиты, пометка агента, «только человек» запрещено.
+   * stdin — ввод команды, например ключ для `me weeek-token set`.
    */
-  async run(argv: string[], caller: Caller, signal?: AbortSignal, write = false): Promise<RunResult> {
+  async run(argv: string[], caller: Caller, signal?: AbortSignal, write = false, stdin?: string): Promise<RunResult> {
     const c = await this.fresh();
     const res = await fetch(new URL("/api/run", c.url), {
       method: "POST",
@@ -241,9 +242,9 @@ export class Hub {
         Authorization: `Bearer ${c.accessToken}`,
         "Content-Type": "application/json",
         "X-Ewk-Client": caller === "agent" ? "agent" : "bb",
-        ...(!write ? { "X-Ewk-Readonly": "1" } : caller === "agent" ? { "X-Ewk-Write": "1" } : {}),
+        "X-Ewk-Access": write ? "write" : "read",
       },
-      body: JSON.stringify({ argv }),
+      body: JSON.stringify(stdin === undefined ? { argv } : { argv, stdin }),
       signal: signal ?? AbortSignal.timeout(60_000),
     });
 

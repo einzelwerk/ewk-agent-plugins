@@ -21,27 +21,35 @@ export const askWeeekKey = () => window.dispatchEvent(new Event(KEY_EVENT));
 
 /** Подключён ли личный ключ Weeek. Без него кнопки не пишут в Weeek. */
 export function useWeeekKey() {
-  const q = useEwk<{ connected: boolean; at: string | null }>(["weeek", "token"]);
+  const q = useEwk<{ weeekToken?: { connectedAt?: string | null } | null }>(["me", "show"]);
+  const connected = q.data ? Boolean(q.data.weeekToken) : null;
 
-  return { connected: q.data?.connected ?? null, at: q.data?.at ?? null, reload: q.reload };
+  return { connected, at: q.data?.weeekToken?.connectedAt ?? null, reload: q.reload };
 }
 
 const NEED_KEY = /личный ключ Weeek/;
 
 /**
  * Запись в Weeek через Hub. Успех — тост (с «Отменить», если есть undo) и onOk.
- * Нет ключа — тост «Подключить». Hub просит подтверждения (код 3, например 9 ч) — тост с «Да, всё верно»,
- * повтор с --yes; onOk вызовется и после подтверждения.
+ * Нет ключа — тост «Подключить». Hub просит подтверждения (код 2 и в ответе «--confirm large», например 9 ч) —
+ * тост с «Да, всё верно», повтор с --confirm large; onOk вызовется и после подтверждения.
+ * stdin — ввод команды (личный ключ Weeek передаётся так, не аргументом).
  */
 export function useWrite() {
   const rpc = useRpc<typeof rpcContract>();
   const [busy, setBusy] = useState(false);
 
-  const write = async (argv: string[], ok?: string, undo?: () => void, onOk?: () => void): Promise<boolean> => {
+  const write = async (
+    argv: string[],
+    ok?: string,
+    undo?: () => void,
+    onOk?: () => void,
+    stdin?: string,
+  ): Promise<boolean> => {
     setBusy(true);
 
     try {
-      const r = await rpc.call("ewk.write", { argv });
+      const r = await rpc.call("ewk.write", stdin === undefined ? { argv } : { argv, stdin });
 
       if (r.exitCode === 0) {
         toast.success(
@@ -60,9 +68,9 @@ export function useWrite() {
           action: { label: "Подключить", onClick: askWeeekKey },
           duration: 10000,
         });
-      } else if (r.exitCode === 3) {
-        toast.warning(msg.replace(/\s*Если всё верно.*$/s, "").replace(/\?\s*$/, "?"), {
-          action: { label: "Да, всё верно", onClick: () => void write([...argv, "--yes"], ok, undo, onOk) },
+      } else if (r.exitCode === 2 && /--confirm large/.test(msg)) {
+        toast.warning(msg.split("\n")[0], {
+          action: { label: "Да, всё верно", onClick: () => void write([...argv, "--confirm", "large"], ok, undo, onOk) },
           duration: 15000,
         });
       } else {
@@ -102,7 +110,7 @@ export function WeeekKeyForm({ onDone }: { onDone?: () => void }) {
           size="sm"
           variant="outline"
           disabled={busy}
-          onClick={() => void write(["weeek", "token", "clear"], "Ключ отключён", undefined, key.reload)}
+          onClick={() => void write(["me", "weeek-token", "clear"], "Ключ отключён", undefined, key.reload)}
         >
           Отключить
         </Button>
@@ -116,11 +124,17 @@ export function WeeekKeyForm({ onDone }: { onDone?: () => void }) {
       onSubmit={(e) => {
         e.preventDefault();
         if (value.trim()) {
-          void write(["weeek", "token", "set", value.trim()], "Ключ подключён", undefined, () => {
-            setValue("");
-            key.reload();
-            onDone?.();
-          });
+          void write(
+            ["me", "weeek-token", "set"],
+            "Ключ подключён",
+            undefined,
+            () => {
+              setValue("");
+              key.reload();
+              onDone?.();
+            },
+            value.trim(),
+          );
         }
       }}
     >
@@ -234,12 +248,12 @@ export function TimerButton({
 
     if (mine) {
       onTimer(null);
-      void write(["weeek", "timer", "stop", String(taskId)], undefined, undefined, onChanged).then(
+      void write(["timer", "stop", "--task", String(taskId)], undefined, undefined, onChanged).then(
         (ok) => !ok && onTimer(before),
       );
     } else {
       onTimer({ person: null, startedAt: new Date().toISOString(), mine: true });
-      void write(["weeek", "timer", "start", String(taskId)], "Таймер Weeek запущен").then((ok) => !ok && onTimer(before));
+      void write(["timer", "start", "--task", String(taskId)], "Таймер Weeek запущен").then((ok) => !ok && onTimer(before));
     }
   };
 
@@ -273,9 +287,9 @@ export function TimerButton({
 
 /** Мой идущий таймер Weeek в шапке раздела: какая задача и сколько. */
 export function TimerChip({ onOpen }: { onOpen: (id: number) => void }) {
-  const q = useEwk<Array<{ taskId: number; title: string; startedAt: string }>>(["weeek", "timer"]);
+  const q = useEwk<{ items: Array<{ taskId: number; title: string; startedAt: string }> }>(["timer", "show"]);
   const { reload } = q;
-  const timer = q.data?.[0];
+  const timer = q.data?.items?.[0];
 
   useTick(Boolean(timer));
   useEffect(() => {
@@ -339,9 +353,8 @@ export function LogDialog({
     const how = value.trim().replace(/\s+/g, "");
     const argv = entry?.id
       ? [
-          "weeek",
           "time",
-          "edit",
+          "update",
           entry.id,
           "--duration",
           how,
@@ -349,7 +362,7 @@ export function LogDialog({
           date,
           ...(overtime !== entry.overtime ? [overtime ? "--overtime" : "--no-overtime"] : []),
         ]
-      : ["weeek", "task", "log", String(taskId), how, "--date", date, ...(overtime ? ["--overtime"] : [])];
+      : ["time", "add", "--task", String(taskId), "--duration", how, "--date", date, ...(overtime ? ["--overtime"] : [])];
 
     void write(argv, entry ? "Запись исправлена" : undefined, undefined, () => {
       onClose();
@@ -496,7 +509,7 @@ export function MoveDialog({
     const review = cols.find((c) => c.status === "на проверке");
     const done = cols.find((c) => c.status === "готово");
     const here = cols.find((c) => c.id === task.columnId);
-    const back = here ? ["weeek", "task", "move", id, String(here.id)] : null;
+    const back = here ? ["task", "move", id, "--status", String(here.id)] : null;
     const backPatch: MovePatch = here ? { column: here.name, columnId: here.id, board: board?.name, boardId: board?.id } : {};
 
     if (task.done) {
@@ -505,10 +518,10 @@ export function MoveDialog({
         group: "quick",
         label: "Открыть снова",
         icon: "ArrowReloadHorizontal",
-        argv: ["weeek", "task", "reopen", id],
+        argv: ["task", "reopen", id],
         patch: { done: false },
         ok: "Задача снова открыта",
-        undo: { argv: [["weeek", "task", "done", id]], patch: { done: true } },
+        undo: { argv: [["task", "done", id]], patch: { done: true } },
       });
     } else {
       if (review && review.id !== task.columnId) {
@@ -517,7 +530,7 @@ export function MoveDialog({
           group: "quick",
           label: "На проверку",
           dot: STATUS_DOT["на проверке"],
-          argv: ["weeek", "task", "move", id, String(review.id)],
+          argv: ["task", "move", id, "--status", String(review.id)],
           patch: { column: review.name, columnId: review.id },
           ok: `Перенесено в «${review.name}»`,
           undo: { argv: back ? [back] : [], patch: backPatch },
@@ -529,11 +542,11 @@ export function MoveDialog({
         group: "quick",
         label: "Готово",
         dot: STATUS_DOT["готово"],
-        argv: done ? ["weeek", "task", "done", id, "--column", String(done.id)] : ["weeek", "task", "done", id],
+        argv: done ? ["task", "done", id, "--status", String(done.id)] : ["task", "done", id],
         patch: done ? { done: true, column: done.name, columnId: done.id } : { done: true },
         ok: "Задача выполнена",
         undo: {
-          argv: [["weeek", "task", "reopen", id], ...(done && back && done.id !== here?.id ? [back] : [])],
+          argv: [["task", "reopen", id], ...(done && back && done.id !== here?.id ? [back] : [])],
           patch: { done: false, ...backPatch },
         },
       });
@@ -544,10 +557,10 @@ export function MoveDialog({
           group: "quick",
           label: "Выполнена, колонку не менять",
           icon: "Check",
-          argv: ["weeek", "task", "done", id],
+          argv: ["task", "done", id],
           patch: { done: true },
           ok: "Задача выполнена",
-          undo: { argv: [["weeek", "task", "reopen", id]], patch: { done: false } },
+          undo: { argv: [["task", "reopen", id]], patch: { done: false } },
         });
       }
     }
@@ -559,7 +572,7 @@ export function MoveDialog({
         group: "column",
         label: c.name,
         dot: STATUS_DOT[c.status] ?? STATUS_DOT["другое"],
-        argv: ["weeek", "task", "move", id, String(c.id)],
+        argv: ["task", "move", id, "--status", String(c.id)],
         patch: { column: c.name, columnId: c.id },
         ok: `Перенесено в «${c.name}»`,
         undo: { argv: back ? [back] : [], patch: backPatch },
@@ -573,7 +586,7 @@ export function MoveDialog({
         group: "board",
         label: b.name,
         icon: "GridView",
-        argv: ["weeek", "task", "board", id, String(b.id)],
+        argv: ["task", "move", id, "--board", String(b.id)],
         patch: { board: b.name, boardId: b.id },
         ok: `Перенесено на доску «${b.name}»`,
         undo: { argv: back ? [back] : [], patch: backPatch },

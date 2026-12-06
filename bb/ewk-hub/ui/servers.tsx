@@ -48,6 +48,14 @@ interface Server {
   running: number;
   ssh: Target | null;
   problems: string[];
+  hidden?: HiddenInfo | null;
+}
+
+/** Почему скрыт: строка server list / resource list с --hidden. */
+interface HiddenInfo {
+  reason: string | null;
+  by: string;
+  at: string;
 }
 
 export interface CoolifyResource {
@@ -71,12 +79,13 @@ export interface CoolifyResource {
     commit: string | null;
     message: string | null;
   } | null;
+  hidden?: HiddenInfo | null;
 }
 
 interface HubEvent {
   id: number;
   at: string;
-  level: "error" | "warning" | "ok";
+  level: "error" | "warning" | "info";
   title: string;
   text: string | null;
 }
@@ -134,10 +143,12 @@ function Stat({
  * в тосте «Отменить». Вернуть — в списке «Скрытые».
  */
 export function HideEye({
+  kind,
   refName,
   name,
   className,
 }: {
+  kind: Hidden["kind"];
   refName: string;
   name: string;
   className?: string;
@@ -153,10 +164,9 @@ export function HideEye({
       onClick={(e) => {
         e.stopPropagation();
         void write(
-          ["coolify", "hide", refName],
+          [kind, "hide", refName],
           `Скрыто: ${name}`,
-          () =>
-            void write(["coolify", "unhide", refName], `Снова видно: ${name}`),
+          () => void write([kind, "unhide", refName], `Снова видно: ${name}`),
         );
       }}
       className={cn(
@@ -208,7 +218,7 @@ function HiddenList({ items }: { items: Hidden[] }) {
                 disabled={busy}
                 onClick={() =>
                   void write(
-                    ["coolify", "unhide", h.ref],
+                    [h.kind, "unhide", h.ref],
                     `Снова видно: ${h.name}`,
                   )
                 }
@@ -225,22 +235,28 @@ function HiddenList({ items }: { items: Hidden[] }) {
 
 /** Уведомления о деплоях: логин GitHub (свои коммиты) и подписки. */
 function DeploysCard() {
-  const q = useEwk<{
-    githubLogin: string | null;
-    follows: Array<{ ref: string; name: string }>;
-  }>(["coolify", "follows"]);
+  const subs = useEwk<{ items: Array<{ ref: string; name: string }> }>([
+    "subscription",
+    "list",
+    "--limit",
+    "all",
+  ]);
+  const me = useEwk<{ githubLogin?: string | null }>(["me", "show"]);
   const { write, busy } = useWrite();
   const [login, setLogin] = useState("");
 
-  if (!q.data) return null;
+  if (!subs.data || !me.data) return null;
+
+  const githubLogin = me.data.githubLogin ?? null;
+  const follows = subs.data.items ?? [];
 
   return (
     <Section title="Мои деплои">
       <div className="space-y-2 px-4 py-3 text-sm">
-        {q.data.githubLogin ? (
+        {githubLogin ? (
           <div className="text-muted-foreground">
             Уведомления об успешных деплоях ваших коммитов (GitHub{" "}
-            <span className="text-foreground">{q.data.githubLogin}</span>).
+            <span className="text-foreground">{githubLogin}</span>).
             Провалы видят все.
           </div>
         ) : (
@@ -250,7 +266,7 @@ function DeploysCard() {
               e.preventDefault();
               if (login.trim())
                 void write(
-                  ["me", "github", login.trim()],
+                  ["me", "github", "set", "--login", login.trim()],
                   "Логин GitHub сохранён",
                 );
             }}
@@ -271,12 +287,12 @@ function DeploysCard() {
             </div>
           </form>
         )}
-        {q.data.follows.length ? (
+        {follows.length ? (
           <div className="space-y-1">
             <div className="text-xs text-muted-foreground">
               Подписки — деплои вручную, через API и чужие коммиты:
             </div>
-            {q.data.follows.map((f) => (
+            {follows.map((f) => (
               <div key={f.ref} className="flex items-center gap-2">
                 <span className="min-w-0 flex-1 truncate">{f.name}</span>
                 <button
@@ -284,7 +300,7 @@ function DeploysCard() {
                   className="text-xs text-muted-foreground hover:text-foreground"
                   disabled={busy}
                   onClick={() =>
-                    void write(["coolify", "unfollow", f.ref], "Отписано")
+                    void write(["subscription", "remove", f.ref], "Отписано")
                   }
                 >
                   отписаться
@@ -357,7 +373,7 @@ export const statusRu = (s: string) => {
 function ServerRow({ s }: { s: Server }) {
   const [open, setOpen] = useState(false);
   const detail = useEwk<{ resources: CoolifyResource[] }>(
-    open ? ["coolify", "server", s.uuid] : null,
+    open ? ["server", "show", s.uuid] : null,
   );
   const bad = s.problems.length > 0;
   const facts = [s.ip, s.cpus ? `${s.cpus} CPU` : null, gb(s.memoryBytes), s.os]
@@ -405,7 +421,12 @@ function ServerRow({ s }: { s: Server }) {
             className="mt-0.5 size-4 shrink-0 text-muted-foreground"
           />
         </button>
-        <HideEye refName={s.uuid} name={s.name} className="mx-2 mt-2" />
+        <HideEye
+          kind="server"
+          refName={s.uuid}
+          name={s.name}
+          className="mx-2 mt-2"
+        />
       </div>
       {open ? (
         <div className="px-4 pb-3 pl-9">
@@ -497,6 +518,7 @@ export function ResourceList({
             Логи
           </Button>
           <HideEye
+            kind="resource"
             refName={r.uuid}
             name={r.name}
             className="opacity-0 group-hover:opacity-60"
@@ -537,12 +559,24 @@ function TargetLine({ t }: { t: Target }) {
 
 export function ServersPage() {
   const servers = useEwk<{
-    servers: Server[];
-    syncedAt: string | null;
-    hidden: Hidden[];
-  }>(["coolify", "servers"]);
-  const monitor = useEwk<{ targets: Target[] }>(["monitor", "--all"]);
-  const events = useEwk<{ events: HubEvent[] }>(["events", "--limit", "15"]);
+    items: Server[];
+    syncedAt?: string | null;
+  }>(["server", "list", "--hidden", "--limit", "all"]);
+  // Скрытые приложения — для списка «Скрытые»; скрытые вместе с сервером возвращаются с ним.
+  const hiddenRes = useEwk<{ items: CoolifyResource[] }>([
+    "resource",
+    "list",
+    "--hidden",
+    "--limit",
+    "all",
+  ]);
+  const monitor = useEwk<{ targets: Target[] }>(["monitor", "status"]);
+  const events = useEwk<{ items: HubEvent[] }>([
+    "monitor",
+    "events",
+    "--limit",
+    "15",
+  ]);
 
   if (servers.loading && !servers.data) return <Loading what="серверы" />;
 
@@ -557,7 +591,8 @@ export function ServersPage() {
     );
   }
 
-  const list = servers.data?.servers ?? [];
+  const all = servers.data?.items ?? [];
+  const list = all.filter((s) => !s.hidden);
   const bad = list.filter((s) => s.problems.length);
   const targets = monitor.data?.targets ?? [];
   const core = targets.filter(
@@ -566,7 +601,37 @@ export function ServersPage() {
   const sitesDown = targets.filter((t) => t.kind === "http" && t.ok === false);
   const sites = targets.filter((t) => t.kind === "http");
   const coreDown = core.filter((t) => t.ok === false);
-  const hidden = servers.data?.hidden ?? [];
+  const hiddenServers = new Set(
+    all.filter((s) => s.hidden).map((s) => s.uuid),
+  );
+  const hidden: Hidden[] = [
+    ...all.flatMap((s) =>
+      s.hidden
+        ? [
+            {
+              ref: s.uuid,
+              kind: "server" as const,
+              name: s.name,
+              reason: s.hidden.reason ?? null,
+              at: s.hidden.at,
+            },
+          ]
+        : [],
+    ),
+    ...(hiddenRes.data?.items ?? []).flatMap((r) =>
+      r.hidden && !(r.server && hiddenServers.has(r.server.uuid))
+        ? [
+            {
+              ref: r.uuid,
+              kind: "resource" as const,
+              name: `${r.name}${r.environment ? ` (${r.environment})` : ""}`,
+              reason: r.hidden.reason ?? null,
+              at: r.hidden.at,
+            },
+          ]
+        : [],
+    ),
+  ];
   const certSoon = sites.filter(
     (t) =>
       t.certExpires && Date.parse(t.certExpires) - Date.now() < 14 * 86_400_000,
@@ -652,9 +717,9 @@ export function ServersPage() {
       <div className="space-y-5">
         <DeploysCard />
         <Section title="События">
-          {events.data?.events.length ? (
+          {events.data?.items?.length ? (
             <div className="divide-y divide-border">
-              {events.data.events.map((e) => (
+              {events.data.items.map((e) => (
                 <div key={e.id} className="flex items-start gap-3 px-4 py-2.5">
                   <Dot
                     tone={
@@ -689,13 +754,15 @@ export function ServersPage() {
 
 /** Подписка на успешные деплои проекта (провалы и так видят все). */
 export function FollowProject({ projectId }: { projectId: number }) {
-  const q = useEwk<{
-    githubLogin: string | null;
-    follows: Array<{ ref: string }>;
-  }>(["coolify", "follows"]);
+  const q = useEwk<{ items: Array<{ ref: string }> }>([
+    "subscription",
+    "list",
+    "--limit",
+    "all",
+  ]);
   const { write, busy } = useWrite();
   const ref = `project:${projectId}`;
-  const on = Boolean(q.data?.follows.some((f) => f.ref === ref));
+  const on = Boolean(q.data?.items?.some((f) => f.ref === ref));
 
   if (!q.data) return null;
 
@@ -706,7 +773,7 @@ export function FollowProject({ projectId }: { projectId: number }) {
       disabled={busy}
       onClick={() =>
         void write(
-          ["coolify", on ? "unfollow" : "follow", on ? ref : String(projectId)],
+          ["subscription", on ? "remove" : "add", on ? ref : String(projectId)],
           on ? "Отписано от деплоев проекта" : "Подписка на деплои проекта",
         )
       }

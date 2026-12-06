@@ -1,7 +1,7 @@
 // Логи Coolify в окне: лог деплоя (по клику на деплой в Info) и логи контейнеров — приложение и его сервисы
 // docker compose, отдельные базы, сервисы Coolify — в любом связанном окружении (стейдж, прод). Как в Coolify:
 // у деплоя по умолчанию обычный лог, «Debug» добавляет команды и вывод сборки.
-// Данные — «coolify deploy-log» и «coolify logs» из Hub: секреты уже замаскированы, в плагине ничего не хранится.
+// Данные — «deployment logs» и «resource logs» из Hub: секреты уже замаскированы, в плагине ничего не хранится.
 // Компоненты — из реестра bb (Dialog, ResourceToolbar, ToggleGroup, Select, ScrollArea, Skeleton).
 import { useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
@@ -36,7 +36,7 @@ import { statusRu } from "./servers";
 
 interface LogLine {
   at: string | null;
-  level: "error" | "warning" | null;
+  level?: "error" | "warning" | null;
   text: string;
   debug?: boolean;
   command?: boolean;
@@ -108,7 +108,7 @@ const envKey = (e: { project: string | null; environment: string | null }) =>
   `${e.project ?? ""} / ${e.environment ?? ""}`;
 
 const envLabel = (e: Env, many: boolean) =>
-  `${many ? `${e.project} · ` : ""}${e.environment ?? "—"}`;
+  `${many ? `${e.project ?? "—"} · ` : ""}${e.environment ?? "—"}`;
 
 /** Перечитывать раз в ms; null — не перечитывать (пауза, деплой закончился). */
 function usePoll(reload: () => void, ms: number | null) {
@@ -331,10 +331,10 @@ function DeployBody({
   const [q, setQ] = useState("");
 
   const log = useEwk<DeployLog>([
-    "coolify",
-    "deploy-log",
+    "deployment",
+    "logs",
     target.uuid,
-    "--lines",
+    "--limit",
     "2000",
     ...(mode === "debug" ? ["--debug"] : []),
     ...(only === "errors" ? ["--errors"] : []),
@@ -655,10 +655,10 @@ function ResourceBody({ start }: { start: string }) {
   const [envs, setEnvs] = useState<Env[] | null>(null);
 
   const log = useEwk<ResourceLog>([
-    "coolify",
+    "resource",
     "logs",
     pick.uuid,
-    "--lines",
+    "--limit",
     String(LINES),
     ...(pick.service ? ["--service", pick.service] : []),
     ...(only === "errors" ? ["--errors"] : []),

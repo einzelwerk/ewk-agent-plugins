@@ -9,7 +9,7 @@ Claude / ChatGPT ──MCP──▶ hub.einzelwerk.cloud/mcp ──▶ wiki (Out
    estimating, monthly-report
 ```
 
-- **EWK Hub** — командный шлюз Einzelwerk и единственный коннектор плагина. У него три инструмента: `bash` — песочница только для чтения с командой `ewk` (`ewk wiki folder`, `ewk weeek task`, `ewk weeek tasks similar`, `ewk weeek comments` и другие), `ewk_file` — открыть файл или картинку из задачи Weeek, и `ewk_write` — запись: документы wiki и комментарии в задачах Weeek. Каждая запись попадает в журнал Hub с вашим именем.
+- **EWK Hub** — командный шлюз Einzelwerk и единственный коннектор плагина. У него три инструмента: `bash` — песочница только для чтения с командой `ewk` (`ewk doc folder`, `ewk task show`, `ewk task similar`, `ewk comment list` и другие), `ewk_file` — открыть файл или картинку из задачи Weeek, и `ewk_write` — запись: документы wiki и комментарии в задачах Weeek. Каждая запись попадает в журнал Hub с вашим именем.
 - **Outline** — командная wiki. Hub работает с ней от вашего имени, с вашими правами.
 - **Скиллы** — тексты с правилами для агента, одни и те же для Claude и ChatGPT:
   - `project-docs` — когда писать в wiki, куда класть, как называть;
