@@ -300,13 +300,28 @@ export default async function plugin(bb: BbPluginApi) {
   // ── тред ↔ задача Weeek ──
   // Связь живёт в метаданных треда в bb: weeekTaskId (и kind у тредов, запущенных из карточки).
   // Сама ставится, если тред запущен из карточки, если это дочерний тред привязанного (ревьюер под
-  // исполнителем), если в названии есть W-<id>, если агент треда пишет по задаче (таймер, комментарий,
+  // исполнителем), если в названии есть W-<id> или «задача #<id>», если агент треда пишет по задаче (таймер, комментарий,
   // списание, «На проверке»). Вручную — меню треда и окно задачи. Отвязанный вручную тред сам больше не
   // привязывается (unlinked: true).
   type ThreadMeta = { weeekTaskId?: number | null; kind?: string; unlinked?: boolean };
-  type ThreadLike = { id: string; title?: string | null; parentThreadId?: string | null };
+  type ThreadLike = {
+    id: string;
+    title?: string | null;
+    titleFallback?: string | null;
+    parentThreadId?: string | null;
+  };
 
-  const W_ID = /\bW-(\d{1,7})\b/i;
+  // W-9540 или «задача (Weeek) #9540» / «по задаче #9540»; просто «#110» — нет: это бывает номер PR.
+  const TASK_IN_TEXT = [/\bW-(\d{1,7})\b/i, /задач\p{L}*\s+(?:Weeek\s+)?#(\d{1,7})\b/iu];
+  const taskInText = (s: string | null | undefined) => {
+    for (const re of TASK_IN_TEXT) {
+      const m = re.exec(s ?? "");
+
+      if (m) return Number(m[1]);
+    }
+
+    return null;
+  };
   const known = new Map<string, number | null>();
 
   const metaOf = async (threadId: string) =>
@@ -336,7 +351,7 @@ export default async function plugin(bb: BbPluginApi) {
     let taskId = hint ?? null;
 
     if (!taskId && thread.parentThreadId) taskId = (await metaOf(thread.parentThreadId)).weeekTaskId ?? null;
-    if (!taskId) taskId = Number(W_ID.exec(thread.title ?? "")?.[1]) || null;
+    if (!taskId) taskId = taskInText(thread.title) ?? taskInText(thread.titleFallback);
     if (taskId) await setLink(thread.id, taskId).catch(() => undefined);
   };
 
