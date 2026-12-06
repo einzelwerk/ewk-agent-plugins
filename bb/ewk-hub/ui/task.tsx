@@ -35,6 +35,7 @@ import {
   type Board,
   type ProjectCard,
   type TaskCard,
+  type TaskCode,
   type TimeEntry,
 } from "./data";
 
@@ -190,6 +191,100 @@ function TaskList({ items, onOpen, note }: { items: Rel[]; onOpen: (id: number) 
         </li>
       ))}
     </ul>
+  );
+}
+
+const PR_STATE: Record<string, { label: string; className: string }> = {
+  open: { label: "открыт", className: "border-emerald-500/40 text-emerald-600 dark:text-emerald-400" },
+  draft: { label: "черновик", className: "" },
+  merged: { label: "влит", className: "border-violet-500/40 text-violet-600 dark:text-violet-400" },
+  closed: { label: "закрыт", className: "border-red-500/40 text-red-600 dark:text-red-400" },
+};
+const repoShort = (repo: string) => repo.split("/")[1] ?? repo;
+
+function CodeRow({ href, children }: { href: string | null; children: ReactNode }) {
+  const cls = "flex w-full min-w-0 items-center gap-3 rounded-md px-2 py-1.5 text-sm";
+
+  return href ? (
+    <Ext href={href} className={cn(cls, "no-underline transition-colors hover:bg-state-hover hover:no-underline")}>
+      {children}
+    </Ext>
+  ) : (
+    <div className={cls}>{children}</div>
+  );
+}
+
+/** Код задачи: PR, ветки без PR, коммиты — по номеру задачи в ветке, коммитах и PR. */
+function CodeSection({ code }: { code: TaskCode }) {
+  const prBranches = new Set(code.pulls.map((p) => `${p.repo}:${p.branch}`));
+  const branches = code.branches.filter((b) => !prBranches.has(`${b.repo}:${b.name}`));
+  const [all, setAll] = useState(false);
+  const commits = all ? code.commits : code.commits.slice(0, 5);
+  const last = code.commits[0]?.at;
+
+  return (
+    <Section
+      title="Код"
+      fold="code"
+      count={code.pulls.length + branches.length + code.commits.length}
+      summary={
+        <span className="text-muted-foreground">
+          {[
+            code.pulls.length ? `PR ${code.pulls.length}` : null,
+            code.commits.length ? `коммитов ${code.commits.length}` : null,
+            last ? fmtRel(last) : null,
+          ]
+            .filter(Boolean)
+            .join(" · ")}
+        </span>
+      }
+    >
+      <ul className="-mx-2">
+        {code.pulls.map((p) => {
+          const st = PR_STATE[p.state ?? ""];
+
+          return (
+            <li key={`pr:${p.repo}:${p.number}`}>
+              <CodeRow href={p.url}>
+                <Icon name="GitBranch" className="size-4 shrink-0 text-muted-foreground" />
+                <span className="shrink-0 font-mono text-xs text-muted-foreground">
+                  {repoShort(p.repo)}#{p.number}
+                </span>
+                <span className="min-w-0 flex-1 truncate">{p.title ?? p.branch ?? ""}</span>
+                {p.author ? <span className="shrink-0 text-xs text-muted-foreground">{p.author}</span> : null}
+                <Pill className={cn("shrink-0", st?.className)}>{st?.label ?? p.state ?? "?"}</Pill>
+              </CodeRow>
+            </li>
+          );
+        })}
+        {branches.map((b) => (
+          <li key={`br:${b.repo}:${b.name}`}>
+            <CodeRow href={b.url}>
+              <Icon name="GitBranch" className="size-4 shrink-0 text-muted-foreground" />
+              <span className="shrink-0 font-mono text-xs text-muted-foreground">{repoShort(b.repo)}</span>
+              <span className="min-w-0 flex-1 truncate font-mono text-xs">{b.name}</span>
+              <span className="shrink-0 text-xs text-muted-foreground">ветка без PR</span>
+            </CodeRow>
+          </li>
+        ))}
+        {commits.map((c) => (
+          <li key={`c:${c.repo}:${c.sha}`}>
+            <CodeRow href={c.url}>
+              <span className="w-14 shrink-0 font-mono text-xs text-muted-foreground">{c.sha.slice(0, 7)}</span>
+              <span className="min-w-0 flex-1 truncate">{c.title ?? ""}</span>
+              <span className="shrink-0 text-xs text-muted-foreground">
+                {[c.author, repoShort(c.repo), fmtRel(c.at)].filter(Boolean).join(" · ")}
+              </span>
+            </CodeRow>
+          </li>
+        ))}
+      </ul>
+      {code.commits.length > 5 ? (
+        <Button size="sm" variant="ghost" className="-ml-2 text-muted-foreground" onClick={() => setAll(!all)}>
+          {all ? "Свернуть" : `Все коммиты (${code.commits.length})`}
+        </Button>
+      ) : null}
+    </Section>
   );
 }
 
@@ -777,6 +872,8 @@ function TaskBody({ id, onOpen }: { id: number; onOpen: (id: number | null) => v
                 />
               </Section>
             ) : null}
+
+            {t.code && (t.code.pulls.length || t.code.branches.length || t.code.commits.length) ? <CodeSection code={t.code} /> : null}
 
             <TimeSection t={t} onOpen={onOpen} onEdit={(entry) => setLog({ entry })} reload={card.reload} />
 

@@ -28,6 +28,21 @@ export interface Task {
   completedAt: string | null;
 }
 
+export interface TaskCode {
+  branches: Array<{ repo: string; name: string; url: string | null }>;
+  pulls: Array<{
+    repo: string;
+    number: number;
+    title: string | null;
+    state: string | null;
+    author: string | null;
+    branch: string | null;
+    url: string | null;
+    at: string | null;
+  }>;
+  commits: Array<{ repo: string; sha: string; title: string | null; author: string | null; branch: string | null; url: string | null; at: string | null }>;
+}
+
 export interface TaskCard {
   id: number;
   title: string;
@@ -55,6 +70,8 @@ export interface TaskCard {
   mentions: Array<{ id: number; title: string; status: string }>;
   mentionedBy: Array<{ id: number; title: string; status: string }>;
   files: Array<{ ref: string; name: string; size: number | null; where: string; service: string | null }>;
+  /** Ветки, PR и коммиты задачи; null — нет или нет доступа к GitHub в Hub. */
+  code?: TaskCode | null;
   description: string;
   commentsCount: number;
   comments: Array<{ id: number; author: string; at: string; replyToAuthor: string | null; text: string }>;
