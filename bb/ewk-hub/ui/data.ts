@@ -56,25 +56,43 @@ export interface TaskCard {
   author: string | null;
   estimateMin: number | null;
   loggedMin: number;
-  timeByPerson: Record<string, number>;
-  lastLoggedAt: string | null;
+  timeByPerson: Array<{ person: string; loggedMin: number }>;
+  /** День последнего списания, ГГГГ-ММ-ДД. */
+  lastLoggedDate: string | null;
   dueDate: string | null;
   priority: number | null;
   tags: string[];
-  customFields: Record<string, unknown>;
+  customFields: Array<{ name: string; value: unknown }>;
   createdAt: string | null;
   updatedAt: string | null;
   completedAt: string | null;
-  parent: { id: number; title?: string; status?: string } | null;
+  parent: TaskLink | null;
   subTasks: Array<{ id: number; title?: string; status?: string; done?: boolean; loggedMin?: number; estimateMin?: number | null }>;
-  mentions: Array<{ id: number; title: string; status: string }>;
-  mentionedBy: Array<{ id: number; title: string; status: string }>;
-  files: Array<{ ref: string; name: string; size: number | null; where: string; service: string | null }>;
+  mentions: TaskLink[];
+  mentionedBy: TaskLink[];
+  /** where: task — вложение задачи, description — картинка в описании, comment — в комментарии commentId. */
+  files: Array<{
+    ref: string;
+    name: string;
+    size: number | null;
+    where: "task" | "description" | "comment" | string;
+    commentId?: number | null;
+    service: string | null;
+  }>;
   /** Ветки, PR и коммиты задачи; null — нет или нет доступа к GitHub в Hub. */
   code?: TaskCode | null;
+  /** Деплой влитых PR задачи по приложениям (нужен доступ к Coolify). */
+  deploys: Array<{
+    app: string;
+    appUuid: string;
+    environment: string | null;
+    pr: number;
+    state: string;
+    finishedAt: string | null;
+  }>;
   description: string;
   commentsCount: number;
-  comments: Array<{ id: number; author: string; at: string; replyToAuthor: string | null; text: string }>;
+  comments: Array<{ id: number; author: string; createdAt: string; replyToAuthor: string | null; text: string }>;
   timeEntries: TimeEntry[];
   timer: { person: string | null; startedAt: string; mine?: boolean } | null;
   /** Время всего дерева подзадач — Weeek его в родителя не суммирует. */
@@ -87,6 +105,15 @@ export interface TaskCard {
   } | null;
   boardId: number | null;
   columnId: number | null;
+}
+
+/** Родительская задача и ссылки: коротко. */
+export interface TaskLink {
+  id: number;
+  title?: string;
+  status?: string;
+  done?: boolean;
+  column?: string | null;
 }
 
 export interface TimeEntry {
@@ -115,8 +142,12 @@ export interface ProjectCard {
   portfolio: string | null;
   access: string;
   team: string[];
+  /** Hub отдаёт timeSec; нормализатор переводит в минуты. */
   worked90d: Array<{ person: string; minutes: number }>;
+  /** Минуты (в Hub — estimateSec, loggedSec, lastDoneAt). */
   tasks: { open: number; done: number; estimate: number; logged: number; lastDone: string | null } | null;
+  /** Проблемы проекта: Coolify, блокеры, просроченные задачи. */
+  problems: string[];
   hubBlock: { found: boolean; wiki?: string; links: Record<string, string> };
   repos: Array<{
     name: string;
@@ -133,6 +164,9 @@ export interface ProjectCard {
     name: string;
     kind: "application" | "database" | "service";
     environment: string | null;
+    /** Окружение по Hub. */
+    env?: "prod" | "stage" | null;
+    /** Ключ Hub: running, unhealthy, exited… */
     status: string;
     branch: string | null;
     domains: string[];
@@ -169,7 +203,7 @@ export interface DoctorItem {
 }
 
 export interface DoctorCheck {
-  service: "weeek" | "wiki" | "github";
+  service: "weeek" | "wiki" | "github" | "coolify";
   code: string;
   level: Level;
   title: string;
@@ -252,18 +286,19 @@ export function normTaskCard(raw: unknown): TaskCard {
   return {
     ...TASK_DEFAULTS,
     author: null,
-    timeByPerson: {},
-    lastLoggedAt: null,
-    customFields: {},
+    lastLoggedDate: null,
     createdAt: null,
     parent: null,
-    subTasks: [],
-    mentions: [],
-    mentionedBy: [],
     description: "",
     commentsCount: 0,
     timer: null,
     ...r,
+    timeByPerson: list(r.timeByPerson),
+    customFields: list(r.customFields),
+    mentions: list(r.mentions),
+    mentionedBy: list(r.mentionedBy),
+    subTasks: list(r.subTasks),
+    deploys: list(r.deploys),
     files: list(r.files).map((f) => ({ size: null, where: "", service: null, ...obj(f) })),
     code: code
       ? {
@@ -292,15 +327,26 @@ export function normProjectCard(raw: unknown): ProjectCard {
   const r = obj(raw);
   const list = (v: unknown) => (Array.isArray(v) ? v : []);
   const hub = obj(r.hubBlock);
+  const t = r.tasks ? obj(r.tasks) : null;
+  const min = (sec: unknown) => Math.round((Number(sec) || 0) / 60);
 
   return {
     client: null,
     portfolio: null,
     access: "",
-    tasks: null,
     ...r,
+    tasks: t
+      ? {
+          open: Number(t.open) || 0,
+          done: Number(t.done) || 0,
+          estimate: min(t.estimateSec),
+          logged: min(t.loggedSec),
+          lastDone: typeof t.lastDoneAt === "string" ? t.lastDoneAt : null,
+        }
+      : null,
+    problems: list(r.problems),
     team: list(r.team),
-    worked90d: list(r.worked90d),
+    worked90d: list(r.worked90d).map((w) => ({ person: String(obj(w).person ?? ""), minutes: min(obj(w).timeSec) })),
     hubBlock: { found: false, ...hub, links: obj(hub.links) },
     repos: list(r.repos).map((x) => ({
       archived: false,

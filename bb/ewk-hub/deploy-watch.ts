@@ -18,8 +18,9 @@ interface Item {
   cold?: string | null;
 }
 
+/** Обычное время деплоя, секунды. */
 interface Stats {
-  totalMs: number;
+  totalSec: number;
 }
 
 export interface DeployTarget {
@@ -32,7 +33,8 @@ export interface DeployTarget {
   attempt?: number | null;
   history?: Item[];
   stats?: { recent?: Stats | null; all?: Stats | null };
-  eta?: string | null;
+  /** Когда идущий деплой обычно закончится. */
+  etaAt?: string | null;
   stalled?: boolean;
 }
 
@@ -44,9 +46,10 @@ interface Watch {
   since: number;
 }
 
+/** «deployment logs --json»: status — ключ Hub (finished, failed, cancelled, queued, in_progress), env — prod или stage. */
 interface DeployLogJson {
-  deployment: { uuid: string; status: string; createdAt: string; finishedAt?: string | null };
-  app: { name: string; environment?: string | null };
+  deployment: { uuid: string; status: string; createdAt: string; finishedAt?: string | null; durationSec?: number | null };
+  app: { name: string; env?: "prod" | "stage" | null; environment?: string | null };
 }
 
 const KEY = "deploy-watches";
@@ -60,18 +63,24 @@ const FAILED_NEXT =
 
 /** Итог одного деплоя: null — ещё идёт. */
 export function singleVerdict(d: DeployLogJson, since: number, now = Date.now()): string | null {
-  const where = `${d.app.name}${d.app.environment ? ` (${d.app.environment})` : ""}`;
+  const env = d.app.env ?? d.app.environment;
+  const where = `${d.app.name}${env ? ` (${env})` : ""}`;
   const x = d.deployment;
 
   if (x.status === "finished") {
-    const took = x.finishedAt ? Date.parse(x.finishedAt) - Date.parse(x.createdAt) : null;
+    const took =
+      x.durationSec != null
+        ? x.durationSec * 1000
+        : x.finishedAt
+          ? Date.parse(x.finishedAt) - Date.parse(x.createdAt)
+          : null;
 
     return `Деплой ${where} прошёл в ${hm(x.finishedAt)}${took ? `: ${mins(took)}` : ""}. Продолжай по задаче.`;
   }
 
   if (x.status === "failed")
     return `Деплой ${where} упал в ${hm(x.finishedAt ?? x.createdAt)}. Лог — ewk deployment logs ${x.uuid} --errors.\n${FAILED_NEXT}`;
-  // Сырой статус Coolify — «cancelled-by-user»; /cancel/ ловит и его, и «cancelled».
+  // Hub отдаёт «cancelled»; /cancel/ ловит и сырой статус Coolify «cancelled-by-user».
   if (/cancel/.test(x.status)) return `Деплой ${where} отменён в Coolify. Сообщи человеку.`;
   if (now - since > MAX_MS) return `Деплой ${where} за час так и не закончился (${x.status}). Сообщи человеку.`;
 
@@ -114,7 +123,7 @@ const withPrs = (prs: number[]) => `с PR #${prs.join(", #")}`;
 function done({ t, prs }: { t: DeployTarget; prs: number[] }) {
   const d = t.delivered!;
   const took = d.finishedAt ? Date.parse(d.finishedAt) - Date.parse(d.createdAt) : null;
-  const usual = t.stats?.recent ? ` (обычно ${mins(t.stats.recent.totalMs).replace(" мин", "")})` : "";
+  const usual = t.stats?.recent ? ` (обычно ${mins(t.stats.recent.totalSec * 1000).replace(" мин", "")})` : "";
   const attempt = t.attempt && t.attempt > 1 ? `, ${t.attempt === 2 ? "со" : "с"} ${t.attempt}-й попытки` : "";
 
   return `Деплой ${where(t)} ${withPrs(prs)} прошёл в ${hm(d.finishedAt)}${took ? `: ${mins(took)}${usual}` : ""}${attempt}.`;
@@ -175,7 +184,7 @@ export function deployWatcher(bb: BbPluginApi, hub: Hub) {
 
     if (r.exitCode !== 0) throw new Error((r.stderr || r.stdout).trim());
 
-    return (JSON.parse(r.stdout) as { targets: DeployTarget[] }).targets;
+    return ((r.data ?? JSON.parse(r.stdout)) as { targets: DeployTarget[] }).targets;
   };
 
   const one = async (uuid: string): Promise<DeployLogJson> => {
@@ -183,7 +192,7 @@ export function deployWatcher(bb: BbPluginApi, hub: Hub) {
 
     if (r.exitCode !== 0) throw new Error((r.stderr || r.stdout).trim());
 
-    return JSON.parse(r.stdout) as DeployLogJson;
+    return (r.data ?? JSON.parse(r.stdout)) as DeployLogJson;
   };
 
   const send = (threadId: string, text: string) =>

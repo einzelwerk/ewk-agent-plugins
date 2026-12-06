@@ -63,7 +63,11 @@ export interface CoolifyResource {
   kind: "application" | "database" | "service";
   name: string;
   project: string | null;
+  /** Подпись окружения в Coolify (ей верить нельзя: новое окружение по умолчанию production). */
   environment: string | null;
+  /** Окружение по Hub: сервер, подпись, имя, паспорт, ветка (ewk help env). */
+  env?: "prod" | "stage" | null;
+  /** Ключ Hub: running, unhealthy, exited, restarting, degraded… */
   status: string;
   up: boolean;
   server: { uuid: string; name: string } | null;
@@ -346,29 +350,43 @@ export function Dot({
   );
 }
 
-/** Статус ресурса Coolify: running:healthy → «работает». */
+/** Тон точки ресурса Coolify по ключу статуса Hub. */
 export function resourceTone(
   r: Pick<CoolifyResource, "up" | "status" | "problems">,
 ): keyof typeof DOT {
   if (r.problems.length) return "bad";
-  if (/degraded|restarting/.test(r.status)) return "warn";
+  if (/unhealthy|degraded|restarting/.test(r.status)) return "warn";
 
   return r.up ? "ok" : "off";
 }
 
+/** Ключи статусов Hub (running, exited, unhealthy… и статусы деплоя) — как в тексте ewk. */
 const STATUS_RU: Record<string, string> = {
   running: "работает",
-  exited: "остановлено",
-  degraded: "с ошибками",
+  exited: "остановлен",
+  stopped: "остановлен",
   restarting: "перезапускается",
   starting: "запускается",
+  unhealthy: "нездоров",
+  degraded: "нездоров",
+  queued: "в очереди",
+  in_progress: "идёт",
+  finished: "успешно",
+  failed: "упал",
+  cancelled: "отменён",
 };
 
+/** Статус ресурса или деплоя по-русски. Сырой статус Coolify («running:unhealthy») — тоже. */
 export const statusRu = (s: string) => {
-  const [main, health] = s.split(":");
+  const [main = "", health] = s.toLowerCase().split(":");
+  const key = main.startsWith("cancel") ? "cancelled" : main === "running" && health === "unhealthy" ? "unhealthy" : main;
 
-  return `${STATUS_RU[main!] ?? main}${health === "unhealthy" && main === "running" ? ", проверка не проходит" : ""}`;
+  return STATUS_RU[key] ?? key;
 };
+
+/** Окружение ресурса: по Hub (prod, stage), иначе подпись Coolify. */
+const envPill = (r: Pick<CoolifyResource, "env" | "environment">) =>
+  r.env === "prod" ? "прод" : r.env === "stage" ? "stage" : r.environment;
 
 function ServerRow({ s }: { s: Server }) {
   const [open, setOpen] = useState(false);
@@ -465,7 +483,7 @@ export function ResourceList({
           <div className="min-w-0 flex-1 space-y-0.5">
             <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-sm">
               <span className="font-medium">{r.name}</span>
-              {r.environment ? <Pill>{r.environment}</Pill> : null}
+              {envPill(r) ? <Pill>{envPill(r)}</Pill> : null}
               <span className="text-xs text-muted-foreground">
                 {statusRu(r.status)}
               </span>
@@ -497,7 +515,7 @@ export function ResourceList({
                     ? "прошёл"
                     : r.lastDeployment.status === "failed"
                       ? "провалился"
-                      : r.lastDeployment.status}{" "}
+                      : statusRu(r.lastDeployment.status)}{" "}
                   {fmtAgo(r.lastDeployment.createdAt)}
                 </span>
               ) : null}
@@ -624,7 +642,7 @@ export function ServersPage() {
             {
               ref: r.uuid,
               kind: "resource" as const,
-              name: `${r.name}${r.environment ? ` (${r.environment})` : ""}`,
+              name: `${r.name}${envPill(r) ? ` (${envPill(r)})` : ""}`,
               reason: r.hidden.reason ?? null,
               at: r.hidden.at,
             },

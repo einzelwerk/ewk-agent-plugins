@@ -40,6 +40,9 @@ interface LogLine {
   text: string;
   debug?: boolean;
   command?: boolean;
+  /** Без --full: повтор подряд столько раз и сколько символов обрезано. Окно просит --full — их нет. */
+  count?: number;
+  cut?: number;
 }
 
 interface DeployLog {
@@ -52,27 +55,33 @@ interface DeployLog {
 
 type Kind = "application" | "database" | "service";
 
+/** Ресурс в окружении; status — ключ Hub: running, unhealthy, exited… */
 interface Res {
   uuid: string;
   name: string;
   kind: Kind;
   detail: string | null;
   status: string;
+  env?: "prod" | "stage";
 }
 
+/** Окружение по Hub: environment — production или stage, env — prod или stage. */
 interface Env {
   project: string | null;
   environment: string | null;
+  env?: "prod" | "stage";
   prod: boolean;
   current: boolean;
   resources: Res[];
 }
 
+/** Остановленный контейнер: stopped, без сервисов и окружений. */
 interface ResourceLog {
   resource: Res & { project: string | null; environment: string | null };
-  service: string | null;
-  services: string[];
-  environments: Env[];
+  service?: string | null;
+  services?: string[];
+  environments?: Env[];
+  stopped?: boolean;
   total: number;
   lines: LogLine[];
 }
@@ -108,7 +117,7 @@ const envKey = (e: { project: string | null; environment: string | null }) =>
   `${e.project ?? ""} / ${e.environment ?? ""}`;
 
 const envLabel = (e: Env, many: boolean) =>
-  `${many ? `${e.project ?? "—"} · ` : ""}${e.environment ?? "—"}`;
+  `${many ? `${e.project ?? "—"} · ` : ""}${e.env === "prod" || e.prod ? "прод" : (e.env ?? e.environment ?? "—")}`;
 
 /** Перечитывать раз в ms; null — не перечитывать (пауза, деплой закончился). */
 function usePoll(reload: () => void, ms: number | null) {
@@ -336,6 +345,8 @@ function DeployBody({
     target.uuid,
     "--limit",
     "2000",
+    // Строки как есть: без свёртки повторов и обрезки длинных строк.
+    "--full",
     ...(mode === "debug" ? ["--debug"] : []),
     ...(only === "errors" ? ["--errors"] : []),
   ]);
@@ -528,7 +539,7 @@ function ResourceList({
                 const on = r.uuid === pick.uuid;
                 const services =
                   on && current?.resource.uuid === r.uuid
-                    ? current.services
+                    ? (current.services ?? [])
                     : [];
                 const service = pick.service ?? current?.service ?? null;
                 const selected = on && services.length < 2;
@@ -614,9 +625,6 @@ function EnvSwitch({
             className={cn(SEGMENT, "h-7 gap-1.5 px-2.5 text-xs")}
           >
             {envLabel(e, many)}
-            {e.prod && !/prod/i.test(e.environment ?? "") ? (
-              <span className="text-amber-600 dark:text-amber-400">прод</span>
-            ) : null}
           </ToggleGroupItem>
         ))}
       </ToggleGroup>
@@ -635,7 +643,6 @@ function EnvSwitch({
         {envs.map((e) => (
           <SelectItem key={envKey(e)} value={envKey(e)}>
             {envLabel(e, true)}
-            {e.prod && !/prod/i.test(e.environment ?? "") ? " · прод" : ""}
           </SelectItem>
         ))}
       </SelectContent>
@@ -660,6 +667,7 @@ function ResourceBody({ start }: { start: string }) {
     pick.uuid,
     "--limit",
     String(LINES),
+    "--full",
     ...(pick.service ? ["--service", pick.service] : []),
     ...(only === "errors" ? ["--errors"] : []),
   ]);
@@ -671,7 +679,8 @@ function ResourceBody({ start }: { start: string }) {
   useEffect(() => {
     if (!d) return;
     setUpdated(new Date());
-    setEnvs((x) => x ?? d.environments);
+    // У остановленного контейнера Hub окружений не даёт — ждём ответ по работающему.
+    setEnvs((x) => x ?? d.environments ?? null);
   }, [d]);
 
   const env = envs?.find((e) => e.resources.some((r) => r.uuid === pick.uuid));
@@ -749,9 +758,11 @@ function ResourceBody({ start }: { start: string }) {
             empty={
               q
                 ? "Ничего не нашлось."
-                : only === "errors"
-                  ? "Ошибок нет."
-                  : "Лог пуст: контейнер не запущен или ничего не писал."
+                : current?.stopped
+                  ? "Контейнер остановлен."
+                  : only === "errors"
+                    ? "Ошибок нет."
+                    : "Лог пуст: контейнер ничего не писал."
             }
             onFollow={(follow) => !follow && setPaused(true)}
           />

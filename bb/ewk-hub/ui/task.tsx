@@ -669,7 +669,7 @@ function Comments({ t, reload, canWrite }: { t: TaskCard; reload: () => void; ca
               <div className="flex flex-wrap items-baseline gap-x-2 text-sm">
                 <span className="font-medium">{c.author}</span>
                 {c.replyToAuthor ? <span className="text-xs text-muted-foreground">ответ {c.replyToAuthor}</span> : null}
-                <span className="text-xs text-muted-foreground">{fmtAgo(c.at)}</span>
+                <span className="text-xs text-muted-foreground">{fmtAgo(c.createdAt)}</span>
               </div>
               <RichText text={c.text.replace(FILE_URL, "(вложение)")} />
             </div>

@@ -37,12 +37,13 @@ interface Item {
   url: string | null;
 }
 
+/** Обычное время деплоя (медиана последних), секунды. */
 interface Stats {
   count: number;
-  queueMs: number;
-  buildMs: number;
-  totalMs: number;
-  p90Ms: number;
+  queueSec: number;
+  buildSec: number;
+  totalSec: number;
+  p90Sec: number;
 }
 
 interface Target {
@@ -68,7 +69,8 @@ interface Target {
   attempt: number | null;
   history: Item[];
   stats: { recent: Stats | null; all: Stats | null };
-  eta: string | null;
+  /** Когда идущий деплой обычно закончится. */
+  etaAt: string | null;
   stalled: boolean;
 }
 
@@ -203,9 +205,9 @@ const lastOk = (t: Target) =>
 
 /** Через сколько закончится по прогнозу Hub; null — прогноза нет (мало истории). */
 function etaOf(t: Target, now: number) {
-  if (!t.eta || !t.current) return null;
+  if (!t.etaAt || !t.current) return null;
   const start = Date.parse(t.current.createdAt);
-  const end = Date.parse(t.eta);
+  const end = Date.parse(t.etaAt);
 
   return {
     end,
@@ -224,7 +226,7 @@ function Short({ t }: { t: Target }) {
     case "building":
       if (t.stalled) return <>дольше обычного</>;
 
-      return eta && eta.left > 0 ? <>≈ {hm(t.eta)}</> : <>вот-вот</>;
+      return eta && eta.left > 0 ? <>≈ {hm(t.etaAt)}</> : <>вот-вот</>;
     case "deployed":
       return <>{hm(lastOk(t).finishedAt)}</>;
     case "failed":
@@ -374,7 +376,7 @@ function rowTrailing(d: Item, t: Target, now: number) {
     const eta = etaOf(t, now);
 
     return eta && eta.left > 0 && !t.stalled
-      ? `≈ ${hm(t.eta)}`
+      ? `≈ ${hm(t.etaAt)}`
       : `идёт ${dur(now - Date.parse(d.createdAt))}`;
   }
 

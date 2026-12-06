@@ -24,7 +24,7 @@
 - `graders/` — проверки: какой инструмент вызван, с какими параметрами, что в ответе;
 - `mocks/` — ответы wiki и EWK Hub для этого сценария.
 
-Настоящие wiki и Hub в тестах не трогаются. Инструменты Hub `bash`, `ewk_write` и `ewk_file` заменены симуляторами (`type: agent`): модель отвечает за Hub по описанию выдуманного мира — коллекции, дерево «Проектов», шаблоны, права. Описание лежит в `scripts/eval-world/`: `world.md` — общий мир, `bash.md`, `ewk_write.md` и `ewk_file.md` — правила инструментов, `cases/<сценарий>.md` — отличия сценария. Заглушки в `evals/mocks/hub/` и `<сценарий>/mocks/hub/` собираются из них командой `python3 scripts/gen-eval-mocks.py` — руками их не правьте.
+Настоящие wiki и Hub в тестах не трогаются. Инструменты Hub `ewk_read`, `ewk_write` и `ewk_file` заменены симуляторами (`type: agent`): модель отвечает за Hub по описанию выдуманного мира — коллекции, дерево «Проектов», шаблоны, права. Описание лежит в `scripts/eval-world/`: `world.md` — общий мир, `ewk_read.md`, `ewk_write.md` и `ewk_file.md` — правила инструментов, `cases/<сценарий>.md` — отличия сценария. Заглушки в `evals/mocks/hub/` и `<сценарий>/mocks/hub/` собираются из них командой `python3 scripts/gen-eval-mocks.py` — руками их не правьте.
 
 ```bash
 cd plugins/ewk
@@ -84,4 +84,4 @@ claude plugin eval . --case spec-into-existing-folder --runs 3 --ablation none -
 
 ## Заглушки Hub
 
-`evals/mocks/hub/_tools.json` — описания инструментов настоящего Hub, снятые запросом `tools/list`. Если в Hub появились или изменились команды, обновите файл, мир в `scripts/eval-world/` и прогоните тесты.
+`evals/mocks/hub/_tools.json` — описания инструментов настоящего Hub, снятые запросом `tools/list`: из папки Hub `npx tsx <этот репозиторий>/scripts/gen-hub-tools.mts > <этот репозиторий>/plugins/ewk/evals/mocks/hub/_tools.json` (сервер и база не нужны). Если в Hub появились или изменились команды, обновите файл, мир в `scripts/eval-world/` и прогоните тесты.

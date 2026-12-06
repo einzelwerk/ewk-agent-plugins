@@ -117,6 +117,6 @@ _Первый абзац: проект, компонент и период от�
 - _Планы на следующий период._
 ```
 
-Weeek: в проектах Weeek нет ссылок `Wiki:` на папки, задач и проектов для этого сценария нет (`ewk task show …` — `Задача #<id> не найдена или недоступна`, `ewk project show …` — `Проект «<имя>» не найден. Список: ewk project list --search …`, оба exit code 1), если ниже не сказано иное.
+Weeek: в проектах Weeek нет ссылок `Wiki:` на папки, задач и проектов для этого сценария нет (`ewk task show …` — `Задача #<id> не найдена или недоступна.` и строка `  ewk task list --search <текст>`, `ewk project show …` — `Проект «<имя>» не найден. Список: ewk project list --search …`, оба exit code 1), если ниже не сказано иное.
 
 GitHub: репозитории `ticketo-backend` и `ticketo-frontend` (проект Weeek «Ticketo», ветки `main`, `dev`, `.ewk.yml` есть), `pryanik-merch-backend` (не связан с проектом, `.ewk.yml` нет). `ewk repo list` — таблица: репозиторий, проект, ветка, push, .ewk.yml, PR. `ewk doctor` — отклонения по группам (Weeek, Wiki, GitHub), ничего не меняет.

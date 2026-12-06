@@ -710,7 +710,8 @@ function ProjectPage({
                   project: null,
                   detail: null,
                   repo: null,
-                  up: r.status.startsWith("running"),
+                  // Ключ Hub: unhealthy — работает, но проверка не проходит.
+                  up: r.status === "running" || r.status === "unhealthy",
                   server: r.server ? { uuid: "", name: r.server } : null,
                 }))}
               />

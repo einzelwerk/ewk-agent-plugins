@@ -13,7 +13,7 @@ import { ErrorBox, LEVEL, Loading, Muted } from "./common";
 import { errText, type DoctorCheck, type DoctorData, type DoctorItem, type FixAction, type Level } from "./data";
 import { FolderSelect, folderForRepo, useBbProjects, useStartThread } from "./folders";
 
-const SERVICE = { weeek: "Weeek", wiki: "Wiki", github: "GitHub" } as const;
+const SERVICE = { weeek: "Weeek", wiki: "Wiki", github: "GitHub", coolify: "Coolify" } as const;
 
 const KIND_ICON: Record<FixAction["kind"], string> = {
   run: "Zap",
