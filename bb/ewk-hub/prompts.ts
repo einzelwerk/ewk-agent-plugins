@@ -15,7 +15,7 @@ export function threadPrompt(kind: Exclude<ThreadKind, "custom">, taskId: number
     case "take":
       return (
         `Возьми в работу ${task}: запусти мой таймер Weeek по ней, разберись в карточке и коде, предложи план. ` +
-        `Ветка — тип/кратко-w-${taskId} от dev, коммиты — тип(область): что сделано (W-${taskId}). ` +
+        `Ветка — тип/кратко-w-${taskId} от dev, коммиты — тип(область): что сделано (W-${taskId}), в заголовке PR тоже (W-${taskId}). ` +
         `Когда закончим — останови таймер, Weeek сам спишет время.`
       );
   }
