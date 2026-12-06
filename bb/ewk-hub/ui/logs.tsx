@@ -89,6 +89,11 @@ export type LogTarget =
 
 const LINES = 500;
 
+// Сегменты одной группы — вплотную, как переключатель, чтобы соседние группы не сливались.
+const JOINED = "gap-0";
+const SEGMENT =
+  "-ml-px rounded-none first:ml-0 first:rounded-l-md last:rounded-r-md";
+
 const time = (iso: string) =>
   new Date(iso).toLocaleTimeString("ru-RU", {
     hour: "2-digit",
@@ -273,6 +278,7 @@ function Segments<T extends string>({
 }) {
   return (
     <ToggleGroup
+      className={JOINED}
       type="single"
       size="sm"
       variant="outline"
@@ -281,7 +287,11 @@ function Segments<T extends string>({
       onValueChange={(v) => v && onChange(v as T)}
     >
       {items.map(([v, text]) => (
-        <ToggleGroupItem key={v} value={v} className="h-8 px-2.5 text-xs">
+        <ToggleGroupItem
+          key={v}
+          value={v}
+          className={cn(SEGMENT, "h-8 px-2.5 text-xs")}
+        >
           {text}
         </ToggleGroupItem>
       ))}
@@ -398,7 +408,13 @@ function DeployBody({
         lines={lines}
         loading={!d}
         error={log.error && !d ? log.error : undefined}
-        empty={only === "errors" || q ? "Ничего не подошло." : "Лог пуст."}
+        empty={
+          q
+            ? "Ничего не нашлось."
+            : only === "errors"
+              ? "Ошибок нет."
+              : "Лог пуст."
+        }
       />
       <footer className="flex min-h-5 items-center gap-2 text-xs text-muted-foreground tabular-nums">
         {hiddenCause ? (
@@ -417,7 +433,9 @@ function DeployBody({
             {d.running ? "пишется, обновляется раз в 5 с · " : ""}
             {q || only === "errors"
               ? `${lines.length} из ${d.total} строк`
-              : `${d.total} строк`}
+              : d.lines.length < d.total
+                ? `последние ${d.lines.length} из ${d.total} строк`
+                : `${d.total} строк`}
           </span>
         ) : null}
       </footer>
@@ -581,6 +599,7 @@ function EnvSwitch({
   if (envs.length <= 3) {
     return (
       <ToggleGroup
+        className={JOINED}
         type="single"
         size="sm"
         variant="outline"
@@ -592,10 +611,10 @@ function EnvSwitch({
           <ToggleGroupItem
             key={envKey(e)}
             value={envKey(e)}
-            className="h-7 gap-1.5 px-2.5 text-xs"
+            className={cn(SEGMENT, "h-7 gap-1.5 px-2.5 text-xs")}
           >
             {envLabel(e, many)}
-            {e.prod ? (
+            {e.prod && !/prod/i.test(e.environment ?? "") ? (
               <span className="text-amber-600 dark:text-amber-400">прод</span>
             ) : null}
           </ToggleGroupItem>
@@ -616,7 +635,7 @@ function EnvSwitch({
         {envs.map((e) => (
           <SelectItem key={envKey(e)} value={envKey(e)}>
             {envLabel(e, true)}
-            {e.prod ? " · прод" : ""}
+            {e.prod && !/prod/i.test(e.environment ?? "") ? " · прод" : ""}
           </SelectItem>
         ))}
       </SelectContent>
@@ -685,7 +704,7 @@ function ResourceBody({ start }: { start: string }) {
           Логи контейнеров окружения Coolify
         </DialogDescription>
       </header>
-      <div className="grid min-h-0 grid-cols-[11rem_1fr] gap-4">
+      <div className="grid min-h-0 grid-cols-[12rem_1fr] gap-4">
         <ResourceList
           env={env}
           pick={pick}
@@ -728,9 +747,11 @@ function ResourceBody({ start }: { start: string }) {
             loading={!current}
             error={log.error && !current ? log.error : undefined}
             empty={
-              only === "errors" || q
-                ? "Ничего не подошло."
-                : "Лог пуст: контейнер не запущен или ничего не писал."
+              q
+                ? "Ничего не нашлось."
+                : only === "errors"
+                  ? "Ошибок нет."
+                  : "Лог пуст: контейнер не запущен или ничего не писал."
             }
             onFollow={(follow) => !follow && setPaused(true)}
           />
@@ -775,7 +796,16 @@ export function LogDialog({
 
   return (
     <Dialog open={shown !== null} onOpenChange={(o) => !o && onClose()}>
-      <DialogContent className="flex max-h-[92vh] w-[min(72rem,96vw)] max-w-none flex-col gap-3">
+      <DialogContent
+        className="flex max-h-[92vh] w-[min(72rem,96vw)] max-w-none flex-col gap-3"
+        // Фокус — в поиск, а не на первую кнопку окна.
+        onOpenAutoFocus={(e) => {
+          e.preventDefault();
+          (e.currentTarget as HTMLElement | null)
+            ?.querySelector<HTMLInputElement>("input")
+            ?.focus();
+        }}
+      >
         {shown?.kind === "deploy" ? (
           <DeployBody
             key={shown.uuid}
