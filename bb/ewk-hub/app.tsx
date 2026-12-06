@@ -6,6 +6,8 @@ import {
   experimental_DetailRow as DetailRow,
   experimental_InfoSection as InfoSection,
   experimental_THREAD_INFO_SECTION_GROUPS as SECTION_GROUPS,
+  experimental_THREAD_INFO_ROW_GROUPS as ROW_GROUPS,
+  experimental_THREAD_ACTION_GROUPS as ACTION_GROUPS,
   experimental_useRpcQuery as useRpcQuery,
   useBbNavigate,
   useRpc,
@@ -57,6 +59,15 @@ import { TimerChip, WeeekKeyDialog, WeeekKeyForm } from "./ui/actions";
 import { FollowProject, ResourceList, ServersPage } from "./ui/servers";
 import { EventToasts } from "./ui/notify";
 import { TaskDialog } from "./ui/task";
+import {
+  ThreadRowTask,
+  ThreadTaskBanner,
+  ThreadTaskCardRow,
+  useRowLinks,
+  useThreadActionData,
+  useThreadTaskInfo,
+  type ThreadActionData,
+} from "./ui/threads";
 
 type Open = (id: number | null) => void;
 
@@ -950,15 +961,7 @@ function HomeTasks() {
 // ── тред: его задача Weeek ──
 
 function ThreadTask({ threadId }: ExperimentalThreadInfoProps) {
-  const nav = useBbNavigate();
-  const link = useRpcQuery({
-    contract: rpcContract,
-    method: "thread.task",
-    input: { threadId },
-  });
-  const id = link.data?.taskId ?? null;
-  const card = useEwk<TaskCard>(id ? ["weeek", "task", String(id)] : null);
-  const t = card.data;
+  const { id, t, openTask, overlays } = useThreadTaskInfo(threadId);
 
   if (!id) return null;
 
@@ -972,7 +975,7 @@ function ThreadTask({ threadId }: ExperimentalThreadInfoProps) {
               "text-left hover:underline",
               !t && "text-muted-foreground",
             )}
-            onClick={() => nav.toPluginPanel(PANEL, { subPath: `task/${id}` })}
+            onClick={openTask}
           >
             #{id} {t?.title ?? ""}
           </button>
@@ -991,6 +994,7 @@ function ThreadTask({ threadId }: ExperimentalThreadInfoProps) {
           </>
         ) : null}
       </div>
+      {overlays}
     </InfoSection>
   );
 }
@@ -1074,5 +1078,56 @@ export default definePluginApp((app) => {
     group: SECTION_GROUPS.related,
     order: 0,
     component: ThreadTask,
+  });
+  // Задача треда: строка в карточке справа сверху, а где карточки нет — плашка над полем ввода.
+  app.slots.experimental_threadContextItem({
+    id: "ewk-thread-task",
+    title: "Задача Weeek",
+    group: ROW_GROUPS.thread,
+    order: 50,
+    card: { row: ThreadTaskCardRow },
+    banner: { summary: ThreadTaskBanner },
+  });
+  // #задачи в строке треда в списке (видно, если в bb включено Organize → Rows → Metadata).
+  app.slots.experimental_threadRowMetadata<Record<string, number>>({
+    id: "ewk-thread-task",
+    useData: useRowLinks,
+    component: ThreadRowTask,
+  });
+  // Меню треда: привязать к задаче (мои в работе, на проверке, блокер) или отвязать.
+  app.slots.experimental_threadAction<ThreadActionData>({
+    id: "ewk-link-task",
+    title: "Задача Weeek",
+    icon: "ListTodo",
+    group: ACTION_GROUPS.organize,
+    useData: useThreadActionData,
+    item({ thread, data }) {
+      const linked = data?.links[thread.id] ?? null;
+      const tasks = data?.tasks ?? [];
+
+      if (!linked && !tasks.length) return null;
+
+      return {
+        label: linked ? `Задача #${linked}` : "Привязать к задаче Weeek",
+        detail: linked ? "сменить или отвязать" : undefined,
+        icon: "ListTodo",
+        choices: {
+          heading: "Задача Weeek",
+          hint: "Другую задачу — в окне задачи: раздел «Треды» → «Привязать тред».",
+          items: [
+            ...tasks.map((t) => ({
+              id: String(t.id),
+              label: `#${t.id} ${t.title}`.slice(0, 70),
+              selected: t.id === linked,
+            })),
+            ...(linked ? [{ id: "unlink", label: "Отвязать от задачи", icon: "CircleX" }] : []),
+          ],
+        },
+        run({ value }) {
+          if (!value || !data) return;
+          void data.link(thread.id, value === "unlink" ? null : Number(value));
+        },
+      };
+    },
   });
 });

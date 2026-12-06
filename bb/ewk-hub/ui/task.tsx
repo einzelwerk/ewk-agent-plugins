@@ -17,6 +17,7 @@ import { rpcContract } from "../contract";
 import { askWeeekKey, LogDialog, MoveDialog, TimerButton, useWeeekKey, useWrite } from "./actions";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { AgentComposer, AgentMenu, type Kind } from "./agent";
+import { OpenThreadButton, TaskThreadsSection, useTaskThreads } from "./threads";
 import { Avatar, ErrorBox, Ext, Loading, PersonChip, Pill, Prop, RichText } from "./common";
 import {
   BUDGET,
@@ -716,6 +717,7 @@ function TaskBody({ id, onOpen }: { id: number; onOpen: (id: number | null) => v
   const copy = useCopiedFeedback();
   const weeekTimer = Boolean(t?.timer);
   const { reload } = card;
+  const threads = useTaskThreads();
 
   // Таймер в Weeek могут запустить или остановить там — перечитываем карточку: пока он идёт — часто,
   // иначе раз в минуту и при возврате в окно. Перечитывание тихое, без скелетона.
@@ -790,6 +792,7 @@ function TaskBody({ id, onOpen }: { id: number; onOpen: (id: number | null) => v
             Подключить Weeek
           </Button>
         )}
+        <OpenThreadButton threads={threads.byTask.get(t.id)} />
         <AgentMenu onPick={setAgent} />
         <Button size="sm" variant={t.done ? "ghost" : "default"} disabled={!t.projectId || !canWrite} onClick={() => setMove("close")}>
           <Icon name={t.done ? "ArrowReloadHorizontal" : "Check"} /> {t.done ? "Открыть снова" : "Завершить"}
@@ -872,6 +875,8 @@ function TaskBody({ id, onOpen }: { id: number; onOpen: (id: number | null) => v
                 />
               </Section>
             ) : null}
+
+            <TaskThreadsSection taskId={t.id} threads={threads} />
 
             {t.code && (t.code.pulls.length || t.code.branches.length || t.code.commits.length) ? <CodeSection code={t.code} /> : null}
 

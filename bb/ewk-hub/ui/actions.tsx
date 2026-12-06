@@ -172,7 +172,7 @@ export function WeeekKeyDialog() {
 
 // ── таймер: настоящий таймер Weeek, вашим ключом ──
 
-function useTick(on: boolean) {
+export function useTick(on: boolean) {
   const [, set] = useState(0);
 
   useEffect(() => {

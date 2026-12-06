@@ -33,6 +33,7 @@ const WRITE_COMMANDS = [
   ["weeek", "task", "done"],
   ["weeek", "task", "reopen"],
   ["weeek", "task", "log"],
+  ["weeek", "task", "review"],
   ["weeek", "time", "edit"],
   ["weeek", "time", "delete"],
   ["weeek", "timer", "start"],
@@ -296,6 +297,65 @@ export default async function plugin(bb: BbPluginApi) {
     );
   };
 
+  // ── тред ↔ задача Weeek ──
+  // Связь живёт в метаданных треда в bb: weeekTaskId (и kind у тредов, запущенных из карточки).
+  // Сама ставится, если тред запущен из карточки, если это дочерний тред привязанного (ревьюер под
+  // исполнителем), если в названии есть W-<id>, если агент треда пишет по задаче (таймер, комментарий,
+  // списание, «На проверке»). Вручную — меню треда и окно задачи. Отвязанный вручную тред сам больше не
+  // привязывается (unlinked: true).
+  type ThreadMeta = { weeekTaskId?: number | null; kind?: string; unlinked?: boolean };
+  type ThreadLike = { id: string; title?: string | null; parentThreadId?: string | null };
+
+  const W_ID = /\bW-(\d{1,7})\b/i;
+  const known = new Map<string, number | null>();
+
+  const metaOf = async (threadId: string) =>
+    ((await bb.sdk.threads.getPluginMetadata({ threadId }).catch(() => null)) ?? {}) as ThreadMeta;
+
+  const setLink = async (threadId: string, taskId: number | null) => {
+    await bb.sdk.threads.updatePluginMetadata(
+      taskId
+        ? { threadId, set: { weeekTaskId: taskId }, remove: ["unlinked"] }
+        : { threadId, set: { weeekTaskId: null, unlinked: true } },
+    );
+    known.set(threadId, taskId);
+    bb.rpc.experimental_invalidate(["thread-tasks"]);
+  };
+
+  /** Привязать сам, если тред ещё ни к чему не привязан и его не отвязывали. */
+  const autoLink = async (thread: ThreadLike, hint?: number) => {
+    if (known.get(thread.id)) return;
+    const m = await metaOf(thread.id);
+
+    if (m.weeekTaskId || m.unlinked) {
+      known.set(thread.id, m.weeekTaskId ?? null);
+
+      return;
+    }
+
+    let taskId = hint ?? null;
+
+    if (!taskId && thread.parentThreadId) taskId = (await metaOf(thread.parentThreadId)).weeekTaskId ?? null;
+    if (!taskId) taskId = Number(W_ID.exec(thread.title ?? "")?.[1]) || null;
+    if (taskId) await setLink(thread.id, taskId).catch(() => undefined);
+  };
+
+  bb.events.on("thread.created", ({ thread }) => void autoLink(thread).catch(() => undefined));
+  // Название треда bb придумывает после первого ответа — тогда и смотрим W-id.
+  bb.events.on("thread.idle", ({ thread }) => void autoLink(thread).catch(() => undefined));
+
+  /** Задача из команды записи агента: weeek timer start <id>, weeek task comment|log|review <id>. */
+  const taskOfWrite = (argv: string[]) => {
+    const id =
+      argv[0] === "weeek" && argv[1] === "timer" && argv[2] === "start"
+        ? argv[3]
+        : argv[0] === "weeek" && argv[1] === "task" && ["comment", "log", "review"].includes(argv[2] ?? "")
+          ? argv[3]
+          : undefined;
+
+    return /^\d{1,7}$/.test(id ?? "") ? Number(id) : null;
+  };
+
   // ── RPC для страницы ──
   bb.rpc.register(rpcContract, {
     "auth.status": () => status(),
@@ -497,15 +557,51 @@ export default async function plugin(bb: BbPluginApi) {
     },
 
     "thread.task": async ({ threadId }) => {
-      // Ответ — сами метаданные плагина у треда (пустой объект, если их нет).
-      const m = (await bb.sdk.threads
-        .getPluginMetadata({ threadId })
-        .catch(() => null)) as {
-        weeekTaskId?: number | null;
-        kind?: string;
-      } | null;
+      const m = await metaOf(threadId);
 
-      return { taskId: m?.weeekTaskId ?? null, kind: m?.kind ?? null };
+      return { taskId: m.weeekTaskId ?? null, kind: m.kind ?? null };
+    },
+
+    "thread.tasks": async ({ threadIds }) => {
+      const links: Record<string, number> = {};
+      const seen = new Set<string>();
+
+      for (let i = 0; i < threadIds.length; i += 200) {
+        const ids = threadIds.slice(i, i + 200);
+        const r = await bb.sdk.threads.experimental_listPluginMetadata({ threadIds: ids }).catch(() => ({ threads: [] }));
+
+        for (const row of r.threads) {
+          const m = row.metadata as ThreadMeta;
+
+          seen.add(row.threadId);
+          if (m.weeekTaskId) links[row.threadId] = m.weeekTaskId;
+        }
+
+        // Треды, о которых плагин ещё ничего не знает (созданы до него): привязать по родителю и W-id.
+        const fresh = ids.filter((id) => !seen.has(id) && !known.has(id));
+
+        if (fresh.length) {
+          for (const id of fresh) known.set(id, null);
+          const list: ThreadLike[] = await bb.sdk.threads
+            .list({ threadIds: fresh, limit: fresh.length })
+            .catch(() => []);
+
+          for (const t of list) {
+            await autoLink(t).catch(() => undefined);
+            const id = known.get(t.id);
+
+            if (id) links[t.id] = id;
+          }
+        }
+      }
+
+      return { links };
+    },
+
+    "thread.link": async ({ threadId, taskId }) => {
+      await setLink(threadId, taskId).catch(refuse);
+
+      return { ok: true };
     },
   });
 
@@ -681,7 +777,7 @@ export default async function plugin(bb: BbPluginApi) {
     parameters: z.object({
       command: z.string().min(1).max(20_000).describe("команда ewk без «ewk»"),
     }),
-    async execute({ command }, { signal }) {
+    async execute({ command }, { signal, threadId }) {
       const argv = splitArgs(command);
 
       if (!agentWriteAllowed(argv)) {
@@ -700,6 +796,14 @@ export default async function plugin(bb: BbPluginApi) {
         const r = await hub.run(argv, "agent", signal, true);
         const text =
           [r.stdout, r.stderr && `stderr:\n${r.stderr}`].filter(Boolean).join("\n\n") || "(пустой вывод)";
+
+        if (r.exitCode === 0) {
+          // Агент пишет по задаче — значит, его тред про неё: привязать, если ещё не привязан.
+          const taskId = taskOfWrite(argv);
+
+          if (taskId) void autoLink({ id: threadId }, taskId).catch(() => undefined);
+          bb.realtime.publish("ewk-hub-tasks", { argv: argv.slice(0, 4) });
+        }
 
         return r.exitCode === 0 ? text : { content: [{ type: "text", text }], isError: true };
       } catch (e) {

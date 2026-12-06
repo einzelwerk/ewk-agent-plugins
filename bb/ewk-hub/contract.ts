@@ -121,9 +121,23 @@ export const rpcContract = defineRpcContract({
     output: z.object({ bbProjectId: z.string(), path: z.string(), cloned: z.boolean() }),
   },
 
-  /** Задача Weeek, по которой запущен тред (если запущен из плагина). */
+  /** Задача Weeek треда: запущен из плагина, привязан сам (ревьюер под исполнителем, W-id) или вручную. */
   "thread.task": {
     input: z.object({ threadId: z.string().min(1) }).strict(),
     output: z.object({ taskId: z.number().nullable(), kind: z.string().nullable() }),
+    tags: () => ["thread-tasks"],
+  },
+
+  /** Задачи сразу многих тредов (канбан, окно задачи, строки списка тредов): { threadId: taskId }. */
+  "thread.tasks": {
+    input: z.object({ threadIds: z.array(z.string().min(1)).max(1000) }).strict(),
+    output: z.object({ links: z.record(z.string(), z.number()) }),
+    tags: () => ["thread-tasks"],
+  },
+
+  /** Привязать тред к задаче или отвязать (taskId = null): пишется только в метаданные треда в bb. */
+  "thread.link": {
+    input: z.object({ threadId: z.string().min(1), taskId: z.number().int().positive().nullable() }).strict(),
+    output: z.object({ ok: z.boolean() }),
   },
 });
