@@ -90,7 +90,7 @@ function failed({ t, prs }: { t: DeployTarget; prs: number[] }) {
   const d = t.history[0]!;
   const cold = d.cold && COLD[d.cold] ? ` — ${COLD[d.cold]}` : "";
 
-  return `Деплой ${where(t)} ${withPrs(prs)} упал в ${hm(d.finishedAt ?? d.createdAt)}${d.commit && d.commit !== "HEAD" ? ` (коммит ${d.commit.slice(0, 7)})` : ""}${cold}. Подробности — coolify app ${t.app.uuid}.`;
+  return `Деплой ${where(t)} ${withPrs(prs)} упал в ${hm(d.finishedAt ?? d.createdAt)}${d.commit && d.commit !== "HEAD" ? ` (коммит ${d.commit.slice(0, 7)})` : ""}${cold}.${d.cold ? "" : ` Лог — coolify deploy-log ${d.uuid}.`}`;
 }
 
 /** Что сказать треду сейчас; null — ждём дальше. */

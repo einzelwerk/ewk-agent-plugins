@@ -1,7 +1,7 @@
-// Деплой задачи треда: строка в карточке треда («Деплой stage ≈ 13:37»), плашка над полем ввода и вкладка «Деплой»
-// в боковой панели. Человеку важно одно — когда задеплоится: одно время и одна полоса, без очереди и сборки по
+// Деплой задачи треда: строка в карточке треда («Деплой stage ≈ 13:37»), плашка над полем ввода и раздел «Деплой»
+// во вкладке Info (клик по деплою — его лог, «Логи» — лог приложения). Человеку важно одно — когда задеплоится: одно время и одна полоса, без очереди и сборки по
 // отдельности. Данные — «weeek task deploys» из Hub (нужен доступ к Coolify).
-import { useEffect } from "react";
+import { useEffect, useState } from "react";
 import {
   experimental_InfoList as InfoList,
   experimental_InfoListRow as InfoListRow,
@@ -9,7 +9,6 @@ import {
   experimental_ThreadContextCardRow as CardRow,
   experimental_useAppPanel as useAppPanel,
   experimental_useRpcQuery as useRpcQuery,
-  useBbNavigate,
   type ExperimentalThreadContextCardProps,
   type ExperimentalThreadContextSegmentProps,
   type ExperimentalThreadInfoProps,
@@ -19,8 +18,10 @@ import { cn } from "@/lib/utils";
 import { rpcContract } from "../contract";
 import { useTick } from "./actions";
 import { useEwk } from "./data";
+import { LogDialog, type LogTarget } from "./logs";
 
-type State = "none" | "queued" | "building" | "cold" | "deployed" | "failed" | "cancelled";
+type State =
+  "none" | "queued" | "building" | "cold" | "deployed" | "failed" | "cancelled";
 
 interface Item {
   uuid: string;
@@ -45,7 +46,13 @@ interface Stats {
 }
 
 interface Target {
-  pr: { repo: string; number: number; title: string | null; base: string; mergedAt: string | null };
+  pr: {
+    repo: string;
+    number: number;
+    title: string | null;
+    base: string;
+    mergedAt: string | null;
+  };
   app: {
     uuid: string;
     name: string;
@@ -90,19 +97,52 @@ const COLD: Record<string, string> = {
 
 const STATE: Record<State, { text: string; icon: string; tone: string }> = {
   none: { text: "ждём деплой", icon: "Clock", tone: "text-muted-foreground" },
-  queued: { text: "в очереди", icon: "Clock", tone: "text-amber-600 dark:text-amber-400" },
-  building: { text: "идёт", icon: "ArrowReloadHorizontal", tone: "text-sky-600 dark:text-sky-400" },
-  cold: { text: "сервер сборки просыпается", icon: "ArrowReloadHorizontal", tone: "text-sky-600 dark:text-sky-400" },
-  deployed: { text: "задеплоен", icon: "CircleCheck", tone: "text-emerald-600 dark:text-emerald-400" },
+  queued: {
+    text: "в очереди",
+    icon: "Clock",
+    tone: "text-amber-600 dark:text-amber-400",
+  },
+  building: {
+    text: "идёт",
+    icon: "ArrowReloadHorizontal",
+    tone: "text-sky-600 dark:text-sky-400",
+  },
+  cold: {
+    text: "сервер сборки просыпается",
+    icon: "ArrowReloadHorizontal",
+    tone: "text-sky-600 dark:text-sky-400",
+  },
+  deployed: {
+    text: "задеплоен",
+    icon: "CircleCheck",
+    tone: "text-emerald-600 dark:text-emerald-400",
+  },
   failed: { text: "упал", icon: "CircleX", tone: "text-destructive" },
-  cancelled: { text: "отменён", icon: "CircleX", tone: "text-muted-foreground" },
+  cancelled: {
+    text: "отменён",
+    icon: "CircleX",
+    tone: "text-muted-foreground",
+  },
 };
 
 // Что показать одной строкой, если приложений несколько: сначала то, что требует внимания.
-const RANK: Record<State, number> = { failed: 0, building: 1, cold: 2, queued: 3, none: 4, cancelled: 5, deployed: 6 };
+const RANK: Record<State, number> = {
+  failed: 0,
+  building: 1,
+  cold: 2,
+  queued: 3,
+  none: 4,
+  cancelled: 5,
+  deployed: 6,
+};
 
 const hm = (iso: string | null | undefined) =>
-  iso ? new Date(iso).toLocaleTimeString("ru-RU", { hour: "2-digit", minute: "2-digit" }) : "—";
+  iso
+    ? new Date(iso).toLocaleTimeString("ru-RU", {
+        hour: "2-digit",
+        minute: "2-digit",
+      })
+    : "—";
 
 const dayHm = (iso: string) => {
   const d = new Date(iso);
@@ -125,15 +165,24 @@ const env = (t: Target) => t.app.environment ?? t.pr.base;
 
 /** Задача треда и её деплой; пока деплой идёт — перечитываем раз в 15 с. */
 function useThreadDeploys(threadId: string) {
-  const link = useRpcQuery({ contract: rpcContract, method: "thread.task", input: { threadId } });
+  const link = useRpcQuery({
+    contract: rpcContract,
+    method: "thread.task",
+    input: { threadId },
+  });
   const id = link.data?.taskId ?? null;
-  const q = useEwk<Deploys>(id ? ["weeek", "task", "deploys", String(id)] : null);
+  const q = useEwk<Deploys>(
+    id ? ["weeek", "task", "deploys", String(id)] : null,
+  );
   const busy = Boolean(q.data?.targets.some((t) => BUSY.includes(t.state)));
   const { reload } = q;
 
   useEffect(() => {
     if (!id) return;
-    const every = setInterval(() => document.visibilityState === "visible" && reload(), busy ? 15_000 : 120_000);
+    const every = setInterval(
+      () => document.visibilityState === "visible" && reload(),
+      busy ? 15_000 : 120_000,
+    );
 
     return () => clearInterval(every);
   }, [id, busy, reload]);
@@ -149,7 +198,8 @@ function headline(targets: Target[]) {
 }
 
 /** Последний прошедший деплой (перезапуск после доставки PR — тоже): человеку важно, что сейчас на сервере. */
-const lastOk = (t: Target) => t.history.find((d) => d.status === "finished") ?? t.delivered!;
+const lastOk = (t: Target) =>
+  t.history.find((d) => d.status === "finished") ?? t.delivered!;
 
 /** Через сколько закончится по прогнозу Hub; null — прогноза нет (мало истории). */
 function etaOf(t: Target, now: number) {
@@ -157,7 +207,11 @@ function etaOf(t: Target, now: number) {
   const start = Date.parse(t.current.createdAt);
   const end = Date.parse(t.eta);
 
-  return { end, left: end - now, part: Math.min(1, Math.max(0.03, (now - start) / Math.max(1, end - start))) };
+  return {
+    end,
+    left: end - now,
+    part: Math.min(1, Math.max(0.03, (now - start) / Math.max(1, end - start))),
+  };
 }
 
 /** Коротко для строки в карточке треда: «≈ 13:37», «13:36», «упал 10:30». */
@@ -174,7 +228,9 @@ function Short({ t }: { t: Target }) {
     case "deployed":
       return <>{hm(lastOk(t).finishedAt)}</>;
     case "failed":
-      return <>упал {hm(t.history[0]?.finishedAt ?? t.history[0]?.createdAt)}</>;
+      return (
+        <>упал {hm(t.history[0]?.finishedAt ?? t.history[0]?.createdAt)}</>
+      );
     case "cold":
       return <>сервер сборки просыпается</>;
     default:
@@ -191,7 +247,8 @@ function StateIcon({ state, className }: { state: State; className?: string }) {
       className={cn(
         "size-3.5 shrink-0",
         s.tone,
-        (state === "building" || state === "cold") && "motion-safe:animate-spin",
+        (state === "building" || state === "cold") &&
+          "motion-safe:animate-spin",
         className,
       )}
     />
@@ -210,7 +267,9 @@ function useOpenInfo() {
 }
 
 /** Строка в карточке треда: «Деплой stage ≈ 13:37». Нет влитых PR с деплоем — не видна. */
-export function DeployCardRow({ threadId }: ExperimentalThreadContextCardProps) {
+export function DeployCardRow({
+  threadId,
+}: ExperimentalThreadContextCardProps) {
   const { id, data } = useThreadDeploys(threadId);
   const open = useOpenInfo();
 
@@ -223,12 +282,19 @@ export function DeployCardRow({ threadId }: ExperimentalThreadContextCardProps) 
       label={
         <span className="truncate">
           Деплой {env(t)}
-          {apps > 1 ? <span className="text-muted-foreground"> +{apps - 1}</span> : null}
+          {apps > 1 ? (
+            <span className="text-muted-foreground"> +{apps - 1}</span>
+          ) : null}
         </span>
       }
       title={`${t.app.name}: ${STATE[t.state].text} — подробнее`}
       trailing={
-        <span className={cn("inline-flex items-center gap-1 tabular-nums", STATE[t.state].tone)}>
+        <span
+          className={cn(
+            "inline-flex items-center gap-1 tabular-nums",
+            STATE[t.state].tone,
+          )}
+        >
           <StateIcon state={t.state} />
           <Short t={t} />
         </span>
@@ -239,7 +305,9 @@ export function DeployCardRow({ threadId }: ExperimentalThreadContextCardProps) 
 }
 
 /** То же над полем ввода, где карточки нет. */
-export function DeployBanner({ threadId }: ExperimentalThreadContextSegmentProps) {
+export function DeployBanner({
+  threadId,
+}: ExperimentalThreadContextSegmentProps) {
   const { id, data } = useThreadDeploys(threadId);
   const open = useOpenInfo();
 
@@ -264,9 +332,13 @@ export function DeployBanner({ threadId }: ExperimentalThreadContextSegmentProps
 /** «Merge pull request #112 from org/fix/x» → «#112 · fix/x». */
 const commitText = (d: Item) => {
   if (d.commit === "HEAD") return null;
-  const m = /^Merge pull request #(\d+) from [^/\s]+\/(\S+)/.exec(d.message ?? "");
+  const m = /^Merge pull request #(\d+) from [^/\s]+\/(\S+)/.exec(
+    d.message ?? "",
+  );
 
-  return m ? `#${m[1]} · ${m[2]}` : (d.message ?? d.commit?.slice(0, 7) ?? null);
+  return m
+    ? `#${m[1]} · ${m[2]}`
+    : (d.message ?? d.commit?.slice(0, 7) ?? null);
 };
 
 const stateOf = (d: Item): State =>
@@ -301,17 +373,20 @@ function rowTrailing(d: Item, t: Target, now: number) {
   if (BUSY.includes(st) && d.uuid === t.current?.uuid) {
     const eta = etaOf(t, now);
 
-    return eta && eta.left > 0 && !t.stalled ? `≈ ${hm(t.eta)}` : `идёт ${dur(now - Date.parse(d.createdAt))}`;
+    return eta && eta.left > 0 && !t.stalled
+      ? `≈ ${hm(t.eta)}`
+      : `идёт ${dur(now - Date.parse(d.createdAt))}`;
   }
 
-  if (st === "deployed" && d.finishedAt) return `${dayHm(d.createdAt)} · ${dur(Date.parse(d.finishedAt) - Date.parse(d.createdAt))}`;
+  if (st === "deployed" && d.finishedAt)
+    return `${dayHm(d.createdAt)} · ${dur(Date.parse(d.finishedAt) - Date.parse(d.createdAt))}`;
 
   return dayHm(d.createdAt);
 }
 
 export function ThreadDeploySection({ threadId }: ExperimentalThreadInfoProps) {
   const { id, data } = useThreadDeploys(threadId);
-  const nav = useBbNavigate();
+  const [log, setLog] = useState<LogTarget | null>(null);
   const busy = Boolean(data?.targets.some((t) => BUSY.includes(t.state)));
 
   useTick(busy);
@@ -326,57 +401,111 @@ export function ThreadDeploySection({ threadId }: ExperimentalThreadInfoProps) {
 
   for (const x of data.targets) {
     for (const d of x.history) {
-      if (seen.has(d.uuid) || /cancel/.test(d.status) || d.cold === "retried") continue;
+      if (seen.has(d.uuid) || /cancel/.test(d.status) || d.cold === "retried")
+        continue;
       seen.add(d.uuid);
       rows.push({ d, t: x });
     }
   }
 
   rows.sort((a, b) => Date.parse(b.d.createdAt) - Date.parse(a.d.createdAt));
-  const apps = new Set(data.targets.map((x) => x.app.uuid)).size;
+  const appList = [
+    ...new Map(
+      data.targets.map((x) => [
+        x.app.uuid,
+        { uuid: x.app.uuid, name: x.app.name, env: env(x) },
+      ]),
+    ).values(),
+  ];
+  const apps = appList.length;
 
   return (
-    <InfoSection
-      label="Деплой"
-      count={rows.length || undefined}
-      trailing={
-        <span className={cn("inline-flex items-center gap-1 text-xs tabular-nums", STATE[t.state].tone)}>
-          <StateIcon state={t.state} />
-          <Short t={t} />
-        </span>
-      }
-    >
-      {rows.length ? (
-        <InfoList
-          items={rows}
-          getKey={(r) => r.d.uuid}
-          renderItem={({ d, t: x }) => {
-            const st = stateOf(d);
+    <>
+      <LogDialog target={log} onClose={() => setLog(null)} />
+      <InfoSection
+        label="Деплой"
+        count={rows.length || undefined}
+        accessory={
+          <button
+            type="button"
+            onClick={() => setLog({ kind: "app", apps: appList })}
+            title="Лог работающего приложения"
+            className="rounded px-1 text-xs text-muted-foreground hover:bg-state-hover hover:text-foreground focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
+          >
+            Логи
+          </button>
+        }
+        trailing={
+          <span
+            className={cn(
+              "inline-flex items-center gap-1 text-xs tabular-nums",
+              STATE[t.state].tone,
+            )}
+          >
+            <StateIcon state={t.state} />
+            <Short t={t} />
+          </span>
+        }
+      >
+        {rows.length ? (
+          <InfoList
+            items={rows}
+            getKey={(r) => r.d.uuid}
+            renderItem={({ d, t: x }) => {
+              const st = stateOf(d);
 
-            return (
-              <InfoListRow
-                leading={<span className={cn("block size-2 rounded-full", DOT[st])} />}
-                leadingLabel={STATE[st].text}
-                name={commitText(d) ?? (d.cold ? COLD[d.cold] : "деплой")}
-                title={`${x.app.name} · ${env(x)}: ${STATE[st].text}`}
-                context={
-                  [apps > 1 ? env(x) : null, d.trigger && d.trigger !== "push" ? TRIGGER[d.trigger] : null]
-                    .filter(Boolean)
-                    .join(" · ") || undefined
-                }
-                trailing={
-                  <span
-                    className={cn("text-xs tabular-nums", BUSY.includes(st) ? STATE[st].tone : "text-muted-foreground")}
-                  >
-                    {rowTrailing(d, x, now)}
-                  </span>
-                }
-                onSelect={d.url ? () => void (nav.openUrl(d.url!) || window.open(d.url!, "_blank", "noopener")) : undefined}
-              />
-            );
-          }}
-        />
-      ) : null}
-    </InfoSection>
+              return (
+                <InfoListRow
+                  leading={
+                    <span
+                      className={cn("block size-2 rounded-full", DOT[st])}
+                    />
+                  }
+                  leadingLabel={STATE[st].text}
+                  name={commitText(d) ?? (d.cold ? COLD[d.cold] : "деплой")}
+                  title={`${x.app.name} · ${env(x)}: ${STATE[st].text}`}
+                  context={
+                    [
+                      apps > 1 ? env(x) : null,
+                      d.trigger && d.trigger !== "push"
+                        ? TRIGGER[d.trigger]
+                        : null,
+                    ]
+                      .filter(Boolean)
+                      .join(" · ") || undefined
+                  }
+                  trailing={
+                    <span
+                      className={cn(
+                        "text-xs tabular-nums",
+                        BUSY.includes(st)
+                          ? STATE[st].tone
+                          : "text-muted-foreground",
+                      )}
+                    >
+                      {rowTrailing(d, x, now)}
+                    </span>
+                  }
+                  onSelect={() =>
+                    setLog({
+                      kind: "deploy",
+                      uuid: d.uuid,
+                      title: commitText(d) ?? x.app.name,
+                      subtitle: [
+                        x.app.name,
+                        env(x),
+                        STATE[st].text,
+                        rowTrailing(d, x, Date.now()),
+                      ].join(" · "),
+                      url: d.url,
+                    })
+                  }
+                />
+              );
+            }}
+          />
+        ) : null}
+      </InfoSection>
+    </>
   );
 }
