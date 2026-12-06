@@ -229,8 +229,9 @@ export class Hub {
   }
 
   /**
-   * Выполнить команду ewk. По умолчанию без записи. write — только для кнопок человека
-   * (сервер плагина проверяет список разрешённых команд); агентам запись не даётся.
+   * Выполнить команду ewk. По умолчанию без записи. write: кнопки человека (список WRITE_COMMANDS)
+   * или инструмент агента ewk_write (список AGENT_WRITE) — Hub пишет по правилам MCP: лимиты, пометка агента,
+   * «только человек» запрещено.
    */
   async run(argv: string[], caller: Caller, signal?: AbortSignal, write = false): Promise<RunResult> {
     const c = await this.fresh();
@@ -240,7 +241,7 @@ export class Hub {
         Authorization: `Bearer ${c.accessToken}`,
         "Content-Type": "application/json",
         "X-Ewk-Client": caller === "agent" ? "agent" : "bb",
-        ...(write && caller === "user" ? {} : { "X-Ewk-Readonly": "1" }),
+        ...(!write ? { "X-Ewk-Readonly": "1" } : caller === "agent" ? { "X-Ewk-Write": "1" } : {}),
       },
       body: JSON.stringify({ argv }),
       signal: signal ?? AbortSignal.timeout(60_000),

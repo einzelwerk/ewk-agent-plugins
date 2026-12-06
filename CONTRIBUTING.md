@@ -78,6 +78,8 @@ claude plugin eval . --case spec-into-existing-folder --runs 3 --ablation none -
 
 ## Шаблоны в wiki
 
+Скилл `ewk-dev` лежит в двух местах: `plugins/ewk/skills/ewk-dev` (Claude Code) и `bb/ewk-hub/skills/ewk-dev` (bb, для всех агентов — Claude Code, Codex). Файлы одинаковые: меняете один — скопируйте во второй.
+
 Структура ТЗ и отчёта описана в двух местах: в скиллах `writing-spec` и `monthly-report` и в шаблонах «ТЗ» и «Отчёт» в wiki (Настройки → Шаблоны). Агент берёт шаблон из wiki, а структура в скилле нужна на случай, если шаблона нет. Меняете одно — поменяйте и другое, а также шаблоны в `scripts/eval-world/world.md` (и пересоберите заглушки).
 
 ## Заглушки Hub

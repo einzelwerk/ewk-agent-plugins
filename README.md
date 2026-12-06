@@ -22,7 +22,7 @@
 - [Как пользоваться](docs/usage.md): примеры запросов и куда попадают документы.
 - [Если что-то не работает](docs/troubleshooting.md).
 - [Как это устроено](docs/how-it-works.md): вход, доступы, что видит агент.
-- Правила для агента: [документы в wiki](plugins/ewk/skills/project-docs/SKILL.md), [ТЗ](plugins/ewk/skills/writing-spec/SKILL.md), [оценка](plugins/ewk/skills/estimating/SKILL.md), [отчёт за период](plugins/ewk/skills/monthly-report/SKILL.md).
+- Правила для агента: [документы в wiki](plugins/ewk/skills/project-docs/SKILL.md), [ТЗ](plugins/ewk/skills/writing-spec/SKILL.md), [оценка](plugins/ewk/skills/estimating/SKILL.md), [разработка по задаче](plugins/ewk/skills/ewk-dev/SKILL.md), [отчёт за период](plugins/ewk/skills/monthly-report/SKILL.md).
 - [Как менять плагин](CONTRIBUTING.md): для тех, кто правит скиллы.
 
 ## Состав репозитория
@@ -35,6 +35,7 @@ plugins/ewk/                 плагин EWK
   skills/project-docs/SKILL.md    куда и как сохранять документы
   skills/writing-spec/SKILL.md    как писать ТЗ
   skills/estimating/SKILL.md      оценка в часах по похожим задачам
+  skills/ewk-dev/SKILL.md         задача Weeek → PR → деплой → «На проверке» (копия — в bb/ewk-hub/skills)
   skills/monthly-report/SKILL.md  отчёт за период по коммитам и PR
   evals/                          тесты поведения агента
 bb/ewk-hub/                       плагин для bb: проекты, задачи, doctor, запуск агента по задаче
