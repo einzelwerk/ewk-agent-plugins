@@ -68,7 +68,7 @@ import {
   useThreadTaskInfo,
   type ThreadActionData,
 } from "./ui/threads";
-import { DEPLOY_TAB, DeployBanner, DeployCardRow, DeployTab, ThreadDeploySection } from "./ui/deploy";
+import { DeployBanner, DeployCardRow, ThreadDeploySection } from "./ui/deploy";
 
 type Open = (id: number | null) => void;
 
@@ -1095,7 +1095,7 @@ export default definePluginApp((app) => {
     card: { row: ThreadTaskCardRow },
     banner: { summary: ThreadTaskBanner },
   });
-  // Деплой задачи треда: строка в карточке (или плашка), по клику — вкладка «Деплой» с историей.
+  // Деплой задачи треда: строка в карточке (или плашка), по клику — вкладка Info с разделом «Деплой».
   app.slots.experimental_threadContextItem({
     id: "ewk-thread-deploy",
     title: "Деплой задачи",
@@ -1104,13 +1104,7 @@ export default definePluginApp((app) => {
     card: { row: DeployCardRow },
     banner: { summary: DeployBanner },
   });
-  app.slots.experimental_tab({
-    ...DEPLOY_TAB,
-    title: "Деплой",
-    icon: "Zap",
-    tooltip: "Деплой задачи треда: в очереди, идёт, задеплоен или упал; история и обычное время",
-    component: DeployTab,
-  });
+
   // #задачи в строке треда в списке (видно, если в bb включено Organize → Rows → Metadata).
   app.slots.experimental_threadRowMetadata<Record<string, number>>({
     id: "ewk-thread-task",
