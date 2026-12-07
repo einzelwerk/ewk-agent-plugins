@@ -61,6 +61,13 @@ const WRITE_COMMANDS = [
   ["subscription", "add"],
   ["subscription", "remove"],
   ["me", "github", "set"],
+  // Автономия: цикл задачи, решения по одобрениям, заморозка, снять захват (docs/autonomy.md в Hub).
+  ["task", "update"],
+  ["task", "release"],
+  ["approval", "approve"],
+  ["approval", "reject"],
+  ["project", "freeze"],
+  ["project", "unfreeze"],
 ];
 
 const writeAllowed = (argv: string[]) =>

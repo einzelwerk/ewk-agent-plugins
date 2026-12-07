@@ -105,7 +105,31 @@ export interface TaskCard {
   } | null;
   boardId: number | null;
   columnId: number | null;
+  /** Цикл задачи в Hub (docs/autonomy.md Hub); null — не задан. */
+  cycle?: { cycle: Cycle; autonomy: Autonomy; setBy: string; setAt: string } | null;
+  /** Кто держит задачу: человек, ассистент, попытка, до какого времени; null — свободна. */
+  claim?: { person: string; holder: string; attempt: number; expiresAt: string } | null;
+  /** Сколько было захватов задачи. */
+  attempts?: number;
 }
+
+export type Cycle = "fix" | "feature" | "large" | "nocode" | "release";
+export type Autonomy = "none" | "pr" | "stage";
+
+/** Циклы задач: подпись и что делает ассистент. Тот же список, что в Hub (src/autonomy/cycles.ts). */
+export const CYCLES: Array<{ id: Cycle; label: string; hint: string }> = [
+  { id: "fix", label: "Фикс", hint: "ветка, PR в интеграционную ветку, стейдж" },
+  { id: "feature", label: "Фича", hint: "план, PR в dev, стейдж, передача фронту" },
+  { id: "large", label: "Крупная", hint: "исследование, план с подтверждением, ревью другим ассистентом" },
+  { id: "nocode", label: "Без кода", hint: "исследование, оценка, ТЗ, документ" },
+  { id: "release", label: "Релиз", hint: "dev → main, только человек" },
+];
+
+export const AUTONOMY: Array<{ id: Autonomy; label: string }> = [
+  { id: "none", label: "только советует" },
+  { id: "pr", label: "сам до PR" },
+  { id: "stage", label: "сам до стейджа" },
+];
 
 /** Родительская задача и ссылки: коротко. */
 export interface TaskLink {

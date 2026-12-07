@@ -1,6 +1,7 @@
 // EWK Hub для bb — раздел «EWK»: мои задачи (канбан), проекты и их доски, doctor, поиск,
 // окно задачи с запуском агента и комментариями. На главной bb — мои задачи, в треде — его задача Weeek.
 import { useEffect, useMemo, useState, type ReactNode } from "react";
+import { MorningPage } from "./ui/morning";
 import {
   definePluginApp,
   experimental_DetailRow as DetailRow,
@@ -826,7 +827,7 @@ function EwkPage({ subPath }: PluginNavPanelProps) {
   const setTask = (id: number | null) =>
     go([...base, ...(id === null ? [] : ["task", String(id)])].join("/"));
   const tab =
-    section === "projects" || section === "doctor" || section === "servers"
+    section === "projects" || section === "doctor" || section === "servers" || section === "morning"
       ? section
       : "my";
 
@@ -853,6 +854,7 @@ function EwkPage({ subPath }: PluginNavPanelProps) {
               onChange={(v) => go(v === "my" ? "" : v)}
               items={[
                 { id: "my", label: "Мои задачи" },
+                { id: "morning", label: "Утро" },
                 { id: "projects", label: "Проекты" },
                 { id: "doctor", label: "Проверки" },
                 { id: "servers", label: "Серверы" },
@@ -884,6 +886,7 @@ function EwkPage({ subPath }: PluginNavPanelProps) {
             />
           ) : null}
           {tab === "projects" && !arg ? <ProjectsList /> : null}
+          {tab === "morning" ? <MorningPage onOpen={setTask} /> : null}
           {tab === "doctor" ? <DoctorPage /> : null}
           {tab === "servers" ? <ServersPage /> : null}
 
