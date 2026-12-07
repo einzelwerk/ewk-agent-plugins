@@ -15,24 +15,13 @@ import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/comp
 import { cn } from "@/lib/utils";
 import { rpcContract } from "../contract";
 import { askWeeekKey, LogDialog, MoveDialog, TimerButton, useWeeekKey, useWrite } from "./actions";
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuLabel,
-  DropdownMenuSeparator,
-  DropdownMenuTrigger,
-} from "@/components/ui/dropdown-menu";
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { AgentComposer, AgentMenu, type Kind } from "./agent";
 import { OpenThreadButton, TaskThreadsSection, useTaskThreads } from "./threads";
 import { Avatar, ErrorBox, Ext, Loading, PersonChip, Pill, Prop, RichText } from "./common";
 import {
-  AUTONOMY,
   BUDGET,
   budgetTone,
-  CYCLES,
-  type Autonomy,
-  type Cycle,
   errText,
   fmtAgo,
   fmtDate,
@@ -522,91 +511,7 @@ function TimeSection({
   );
 }
 
-/**
- * Цикл задачи (Hub): что ассистенту можно по задаче. Меняет только человек — кнопкой здесь; «Релиз» ассистент не
- * запускает. Список — один выпадающий: циклы и докуда ассистент идёт сам.
- */
-function CycleProp({ t, reload }: { t: TaskCard; reload: () => void }) {
-  const { write, busy } = useWrite();
-  const cur = t.cycle ?? null;
-  const label = CYCLES.find((c) => c.id === cur?.cycle)?.label;
-  const auto = AUTONOMY.find((a) => a.id === cur?.autonomy)?.label;
-
-  const set = (cycle: Cycle, autonomy: Autonomy) =>
-    void write(
-      ["task", "update", String(t.id), "--cycle", cycle, "--autonomy", autonomy],
-      `Цикл: ${CYCLES.find((c) => c.id === cycle)?.label}, ассистент ${AUTONOMY.find((a) => a.id === autonomy)?.label}`,
-      undefined,
-      reload,
-    );
-
-  return (
-    <Prop label="Цикл">
-      <DropdownMenu>
-        <DropdownMenuTrigger asChild>
-          <button
-            type="button"
-            disabled={busy}
-            aria-label={`Цикл: ${label ?? "не задан"}. Изменить`}
-            className="-mx-1.5 inline-flex max-w-full items-center gap-2 rounded-md px-1.5 py-0.5 text-left hover:bg-state-hover focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
-          >
-            {cur ? (
-              <span className="truncate">
-                {label}
-                <span className="text-muted-foreground"> · {auto}</span>
-              </span>
-            ) : (
-              <span className="text-muted-foreground">не задан</span>
-            )}
-            <Icon name="ChevronDown" className="size-3.5 shrink-0 text-muted-foreground" aria-hidden />
-          </button>
-        </DropdownMenuTrigger>
-        <DropdownMenuContent align="start" className="w-72">
-          <DropdownMenuLabel className="text-xs font-normal text-muted-foreground">Цикл</DropdownMenuLabel>
-          {CYCLES.map((c) => (
-            <DropdownMenuItem key={c.id} onSelect={() => set(c.id, cur?.autonomy ?? "pr")}>
-              <span className="flex min-w-0 flex-1 flex-col">
-                <span className={cn(cur?.cycle === c.id && "font-medium")}>{c.label}</span>
-                <span className="truncate text-xs text-muted-foreground">{c.hint}</span>
-              </span>
-              {cur?.cycle === c.id ? <Icon name="Check" className="size-4 shrink-0" aria-hidden /> : null}
-            </DropdownMenuItem>
-          ))}
-          <DropdownMenuSeparator />
-          <DropdownMenuLabel className="text-xs font-normal text-muted-foreground">Ассистент</DropdownMenuLabel>
-          {AUTONOMY.map((a) => (
-            <DropdownMenuItem key={a.id} disabled={!cur} onSelect={() => cur && set(cur.cycle, a.id)}>
-              <span className="flex-1">{a.label}</span>
-              {cur?.autonomy === a.id ? <Icon name="Check" className="size-4 shrink-0" aria-hidden /> : null}
-            </DropdownMenuItem>
-          ))}
-        </DropdownMenuContent>
-      </DropdownMenu>
-      {t.claim ? (
-        <span className="mt-0.5 block text-xs text-muted-foreground">
-          Держит {t.claim.holder}, попытка {t.claim.attempt}, до {fmtTime(t.claim.expiresAt)}
-        </span>
-      ) : t.attempts ? (
-        <span className="mt-0.5 block text-xs text-muted-foreground">Попыток: {t.attempts}</span>
-      ) : null}
-    </Prop>
-  );
-}
-
-const fmtTime = (iso: string) =>
-  new Date(iso).toLocaleString("ru-RU", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" });
-
-function Sidebar({
-  t,
-  onProject,
-  onMove,
-  reload,
-}: {
-  t: TaskCard;
-  onProject: (id: number) => void;
-  onMove: () => void;
-  reload: () => void;
-}) {
+function Sidebar({ t, onProject, onMove }: { t: TaskCard; onProject: (id: number) => void; onMove: () => void }) {
   const status = statusOf(t.column, t.done);
   const overdue = t.dueDate && !t.done && new Date(t.dueDate) < new Date(new Date().toDateString());
 
@@ -660,7 +565,6 @@ function Sidebar({
             <span className="text-muted-foreground">без проекта</span>
           )}
         </Prop>
-        <CycleProp t={t} reload={reload} />
         <Prop label="Исполнители">
           {t.assignees.length ? (
             <span className="flex flex-col gap-1">
@@ -997,12 +901,7 @@ function TaskBody({ id, onOpen }: { id: number; onOpen: (id: number | null) => v
         </div>
 
         <aside className="min-h-0 overflow-y-auto border-t border-border bg-muted/20 px-4 py-4 md:border-l md:border-t-0">
-          <Sidebar
-            t={t}
-            onProject={toProject}
-            onMove={() => (canWrite ? t.projectId && setMove("move") : askWeeekKey())}
-            reload={card.reload}
-          />
+          <Sidebar t={t} onProject={toProject} onMove={() => (canWrite ? t.projectId && setMove("move") : askWeeekKey())} />
         </aside>
       </div>
 

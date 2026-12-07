@@ -3,7 +3,7 @@
   "sdkVersion": "0.6.216",
   "artifactFormatVersion": 1,
   "pluginId": "ewk-hub",
-  "pluginVersion": "0.20.1",
+  "pluginVersion": "0.21.0",
   "builtWith": {
     "bbVersion": "0.51.0",
     "pluginSdkVersion": "0.6.216"
