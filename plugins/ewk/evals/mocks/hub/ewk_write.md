@@ -16,7 +16,7 @@ type: agent
   - `--parent` — id или ссылка на папку или документ из мира ниже, либо id вида `new-…`, созданный в этом прогоне. Иначе — `wiki: документ не найден`.
   - `--collection` — Проекты, Personal/personal/личное или Разработка; другое — `Коллекции «<collection>» нет.` и строка `  ewk collection list`. Если у человека в этой коллекции только чтение — `В «Проекты» у вас только чтение. Личный раздел: --collection personal`.
   - Если родитель — папка в коллекции, где у человека только чтение, — `wiki: нет прав на запись в эту папку`.
-  - Успех — одна строка `Создан: <title>  https://wiki.einzelwerk.cloud/doc/new-x1y2z3  [new-<title>]`, где `new-<title>` — буквально `new-` и название, например `[new-Встречи]`.
+  - Успех — одна строка `Создан: <title>  https://wiki.einzelwerk.cloud/doc/<slug>-Nw4xY7qZ2k  [new-<title>]`, где slug — название транслитом (например `Оценка: перенос заказа` → `otsenka-perenos-zakaza`), а `new-<title>` — буквально `new-` и название, например `[new-Встречи]`.
   - `--comment` без `--task` — `--comment — текст комментария в задаче, нужен и --task.` и строка `  ewk doc create --title <название> --text <текст> --parent <папка> --task <id> --comment <текст>`, ничего не создано.
   - `--task` с задачей, которой нет в мире ниже, — `Задача #<task> не найдена или недоступна.` и строка `  ewk task list --search <текст>`, документ не создан.
   - `--task` с задачей из мира — после строки «Создан: …» вторая строка `Комментарий добавлен к #<task>: https://app.weeek.net/ws/100000/task/<task>` (Hub сам пишет в задачу комментарий: текст `--comment`, если есть, и строка `Документ: <ссылка документа>`).
@@ -37,7 +37,7 @@ Wiki — `https://wiki.einzelwerk.cloud`. Коллекции:
 | Проекты | col-projects | можно писать |
 | Разработка | col-dev | можно писать |
 
-Дерево коллекции «Проекты» (в квадратных скобках — id; ссылка на папку — `https://wiki.einzelwerk.cloud/doc/<id>`):
+Дерево коллекции «Проекты» (в квадратных скобках — id). Ссылки — как у Outline: `https://wiki.einzelwerk.cloud/doc/<slug>-<urlId>`, slug — название транслитом в нижнем регистре через дефис, urlId — постоянные 10 латинских букв и цифр, например Ticketo — `https://wiki.einzelwerk.cloud/doc/ticketo-Tk7pQm2sXa`, «Отчёты» ВОЛНЫ — `https://wiki.einzelwerk.cloud/doc/otchyoty-Vl5nRp8tKc`. Команды принимают документ по id, urlId или ссылке.
 
 ```
 - ВОЛНА  [p-volna]

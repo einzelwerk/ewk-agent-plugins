@@ -1,6 +1,6 @@
 ## Отличия этого сценария
 
-В папке Ticketo, кроме подпапок, лежит документ `ТЗ: перенос и отмена заказа  [d-spec]` (ссылка `https://wiki.einzelwerk.cloud/doc/tz-perenos-i-otmena-zakaza-d-spec`), а в «Отчеты» — `Отчёт: Backend — август 2026  [d-report]`. `ewk doc search` по словам «перенос», «отмена», «заказ» находит d-spec.
+В папке Ticketo, кроме подпапок, лежит документ `ТЗ: перенос и отмена заказа  [d-spec]` (ссылка `https://wiki.einzelwerk.cloud/doc/tz-perenos-i-otmena-zakaza-Sp3cTz8qLm`, urlId `Sp3cTz8qLm`), а в «Отчеты» — `Отчёт: Backend — август 2026  [d-report]`. `ewk doc search` по словам «перенос», «отмена», «заказ» находит d-spec.
 
 Текст d-spec (`ewk doc show d-spec`):
 

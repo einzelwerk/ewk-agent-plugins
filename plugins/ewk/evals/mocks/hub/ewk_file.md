@@ -20,7 +20,7 @@ Wiki — `https://wiki.einzelwerk.cloud`. Коллекции:
 | Проекты | col-projects | можно писать |
 | Разработка | col-dev | можно писать |
 
-Дерево коллекции «Проекты» (в квадратных скобках — id; ссылка на папку — `https://wiki.einzelwerk.cloud/doc/<id>`):
+Дерево коллекции «Проекты» (в квадратных скобках — id). Ссылки — как у Outline: `https://wiki.einzelwerk.cloud/doc/<slug>-<urlId>`, slug — название транслитом в нижнем регистре через дефис, urlId — постоянные 10 латинских букв и цифр, например Ticketo — `https://wiki.einzelwerk.cloud/doc/ticketo-Tk7pQm2sXa`, «Отчёты» ВОЛНЫ — `https://wiki.einzelwerk.cloud/doc/otchyoty-Vl5nRp8tKc`. Команды принимают документ по id, urlId или ссылке.
 
 ```
 - ВОЛНА  [p-volna]

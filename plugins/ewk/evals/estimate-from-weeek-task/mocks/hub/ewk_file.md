@@ -20,7 +20,7 @@ Wiki — `https://wiki.einzelwerk.cloud`. Коллекции:
 | Проекты | col-projects | можно писать |
 | Разработка | col-dev | можно писать |
 
-Дерево коллекции «Проекты» (в квадратных скобках — id; ссылка на папку — `https://wiki.einzelwerk.cloud/doc/<id>`):
+Дерево коллекции «Проекты» (в квадратных скобках — id). Ссылки — как у Outline: `https://wiki.einzelwerk.cloud/doc/<slug>-<urlId>`, slug — название транслитом в нижнем регистре через дефис, urlId — постоянные 10 латинских букв и цифр, например Ticketo — `https://wiki.einzelwerk.cloud/doc/ticketo-Tk7pQm2sXa`, «Отчёты» ВОЛНЫ — `https://wiki.einzelwerk.cloud/doc/otchyoty-Vl5nRp8tKc`. Команды принимают документ по id, urlId или ссылке.
 
 ```
 - ВОЛНА  [p-volna]
@@ -178,7 +178,7 @@ id    задача                                            проект   с�
 Подробнее: ewk task show 8120
 ```
 
-`ewk task show <id>` для задач из таблицы — карточка того же вида: название, проект, исполнитель, оценка и факт из таблицы и одна строка описания по названию. `ewk project show Ticketo` — строки `Ticketo`, `https://app.weeek.net/ws/100000/project/7`, `Задачи: к работе 9, в работе 4, на проверке 1; закрыто 120`, `Репозитории не связаны. Связать: ewk repo link <репозиторий> --project Ticketo`, `Wiki: https://wiki.einzelwerk.cloud/doc/p-ticketo`, `Команда за 90 дней: Олег С 120ч, Анна Р 64ч`. `comment create` и `doc create --task 10002` к задаче 10002 успешны.
+`ewk task show <id>` для задач из таблицы — карточка того же вида: название, проект, исполнитель, оценка и факт из таблицы и одна строка описания по названию. `ewk project show Ticketo` — строки `Ticketo`, `https://app.weeek.net/ws/100000/project/7`, `Задачи: к работе 9, в работе 4, на проверке 1; закрыто 120`, `Репозитории не связаны. Связать: ewk repo link <репозиторий> --project Ticketo`, `Wiki: https://wiki.einzelwerk.cloud/doc/ticketo-Tk7pQm2sXa`, `Команда за 90 дней: Олег С 120ч, Анна Р 64ч`. `comment create` и `doc create --task 10002` к задаче 10002 успешны.
 
 `ewk_file` с `weeek:10002:1` — макет `лк-баллы.png`: экран «Мои баллы» в личном кабинете — сверху баланс «1 240 баллов» и строка «сгорят 120 баллов 15.03.2027», ниже таблица истории (дата, заказ, начислено/списано, остаток) с фильтром по типу операции и пагинацией. `ewk file show weeek:10002:1` в ewk_read картинку не показывает, только строку `лк-баллы.png: картинка image/png. Скачать: https://storage.weeek.net/f/10002-1` (смотреть картинку — инструментом ewk_file). `ewk file list --task 10002`:
 

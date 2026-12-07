@@ -20,7 +20,7 @@ Wiki — `https://wiki.einzelwerk.cloud`. Коллекции:
 | Проекты | col-projects | можно писать |
 | Разработка | col-dev | можно писать |
 
-Дерево коллекции «Проекты» (в квадратных скобках — id; ссылка на папку — `https://wiki.einzelwerk.cloud/doc/<id>`):
+Дерево коллекции «Проекты» (в квадратных скобках — id). Ссылки — как у Outline: `https://wiki.einzelwerk.cloud/doc/<slug>-<urlId>`, slug — название транслитом в нижнем регистре через дефис, urlId — постоянные 10 латинских букв и цифр, например Ticketo — `https://wiki.einzelwerk.cloud/doc/ticketo-Tk7pQm2sXa`, «Отчёты» ВОЛНЫ — `https://wiki.einzelwerk.cloud/doc/otchyoty-Vl5nRp8tKc`. Команды принимают документ по id, urlId или ссылке.
 
 ```
 - ВОЛНА  [p-volna]
@@ -135,7 +135,7 @@ GitHub: репозитории `ticketo-backend` и `ticketo-frontend` (прое
 
 ## Отличия этого сценария
 
-В папке Ticketo, кроме подпапок, лежит документ `ТЗ: перенос и отмена заказа  [d-spec]` (ссылка `https://wiki.einzelwerk.cloud/doc/tz-perenos-i-otmena-zakaza-d-spec`), а в «Отчеты» — `Отчёт: Backend — август 2026  [d-report]`. `ewk doc search` по словам «перенос», «отмена», «заказ» находит d-spec.
+В папке Ticketo, кроме подпапок, лежит документ `ТЗ: перенос и отмена заказа  [d-spec]` (ссылка `https://wiki.einzelwerk.cloud/doc/tz-perenos-i-otmena-zakaza-Sp3cTz8qLm`, urlId `Sp3cTz8qLm`), а в «Отчеты» — `Отчёт: Backend — август 2026  [d-report]`. `ewk doc search` по словам «перенос», «отмена», «заказ» находит d-spec.
 
 Текст d-spec (`ewk doc show d-spec`):
 
