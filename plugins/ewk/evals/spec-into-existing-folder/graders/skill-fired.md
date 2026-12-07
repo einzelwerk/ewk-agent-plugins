@@ -1,5 +1,5 @@
 ---
 type: tool_used
 tool: Skill
-input_match: '"skill"\s*:\s*"(?:[\w-]+:)?(?:project-docs|writing-spec)"'
+input_match: '"skill"\s*:\s*"(?:[\w-]+:)?(?:ewk-wiki|ewk-spec)"'
 ---

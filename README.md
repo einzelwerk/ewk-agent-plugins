@@ -22,7 +22,7 @@
 - [Как пользоваться](docs/usage.md): примеры запросов и куда попадают документы.
 - [Если что-то не работает](docs/troubleshooting.md).
 - [Как это устроено](docs/how-it-works.md): вход, доступы, что видит агент.
-- Правила для агента: [документы в wiki](plugins/ewk/skills/project-docs/SKILL.md), [ТЗ](plugins/ewk/skills/writing-spec/SKILL.md), [оценка](plugins/ewk/skills/estimating/SKILL.md), [разработка по задаче](plugins/ewk/skills/ewk-dev/SKILL.md), [отчёт за период](plugins/ewk/skills/monthly-report/SKILL.md).
+- Правила для агента: [документы в wiki](plugins/ewk/skills/ewk-wiki/SKILL.md), [ТЗ](plugins/ewk/skills/ewk-spec/SKILL.md), [оценка](plugins/ewk/skills/ewk-estimate/SKILL.md), [отчёт](plugins/ewk/skills/ewk-report/SKILL.md), разработка: [фикс](plugins/ewk/skills/ewk-fix/SKILL.md), [фича](plugins/ewk/skills/ewk-feature/SKILL.md), [хотфикс](plugins/ewk/skills/ewk-hotfix/SKILL.md), [релиз](plugins/ewk/skills/ewk-release/SKILL.md).
 - [Как менять плагин](CONTRIBUTING.md): для тех, кто правит скиллы.
 
 ## Состав репозитория
@@ -32,11 +32,10 @@
 plugins/ewk/                 плагин EWK
   .claude-plugin/plugin.json      манифест
   .mcp.json                       подключение к EWK Hub (MCP)
-  skills/project-docs/SKILL.md    куда и как сохранять документы
-  skills/writing-spec/SKILL.md    как писать ТЗ
-  skills/estimating/SKILL.md      оценка в часах по похожим задачам
-  skills/ewk-dev/SKILL.md         задача Weeek → PR → деплой → «На проверке» (копия — в bb/ewk-hub/skills)
-  skills/monthly-report/SKILL.md  отчёт за период по коммитам и PR
+  skills/ewk-*/SKILL.md           скиллы (копия — в bb/ewk-hub/skills):
+                                  маршруты ewk-hotfix, ewk-fix, ewk-feature, ewk-release;
+                                  шаги ewk-debug, ewk-pr, ewk-review, ewk-api-note, ewk-grill, ewk-plan, ewk-research;
+                                  документы ewk-wiki, ewk-spec, ewk-estimate, ewk-report
   evals/                          тесты поведения агента
 bb/ewk-hub/                       плагин для bb: проекты, задачи, doctor, запуск агента по задаче
 .bb/plugins.json                  список плагинов для bb plugin install
