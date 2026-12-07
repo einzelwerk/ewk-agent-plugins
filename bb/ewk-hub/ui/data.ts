@@ -122,7 +122,7 @@ export const CYCLES: Array<{ id: Cycle; label: string; hint: string }> = [
   { id: "feature", label: "Фича", hint: "план, PR в dev, стейдж, передача фронту" },
   { id: "large", label: "Крупная", hint: "исследование, план с подтверждением, ревью другим ассистентом" },
   { id: "nocode", label: "Без кода", hint: "исследование, оценка, ТЗ, документ" },
-  { id: "release", label: "Релиз", hint: "dev → main, только человек" },
+  { id: "release", label: "Релиз", hint: "PR из dev в main, только человек" },
 ];
 
 export const AUTONOMY: Array<{ id: Autonomy; label: string }> = [
