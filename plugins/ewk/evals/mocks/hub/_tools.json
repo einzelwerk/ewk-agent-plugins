@@ -57,7 +57,7 @@
   {
    "name": "ewk_write",
    "title": "EWK Hub: запись",
-   "description": "Одна команда ewk без конвейеров: `comment create --task 9540 --text 'Готово'`.\nПишите только то, что просит человек или его задача, иначе спросите.\n--confirm prod и not-mine — только человек: передайте ему команду из ответа.\nВремя: до 8 ч за раз, сегодня или вчера. Удаление и необратимое — только по явному слову человека.\nДеплой ждут `task review <id> --wait` и `resource deploy <имя> --env stage --wait`, и по push тоже; статус в цикле не опрашивайте.\nТексты — по-русски.\ntask done|reopen|review\ncomment create\ntime add\ntimer start|stop\ndoc create --title --text --parent|--collection [--task --comment] | update <ref> [--find] --text\nrepo link|unlink",
+   "description": "Одна команда ewk без конвейеров: `comment create --task 9540 --text 'Готово'`.\nПишите только то, что просит человек или его задача, иначе спросите.\n--confirm prod и not-mine — только человек: передайте ему команду из ответа.\nВремя: до 8 ч за раз, сегодня или вчера. Удаление и необратимое — только по явному слову человека.\nДеплой: `task review <id> --wait` — дождётся короткого или скажет, когда проверить; до этого времени статус не опрашивайте.\nТексты — по-русски.\ntask done|reopen|review\ncomment create\ntime add\ntimer start|stop\ndoc create --title --text --parent|--collection [--task --comment] | update <ref> [--find] --text\nrepo link|unlink",
    "inputSchema": {
     "type": "object",
     "properties": {
