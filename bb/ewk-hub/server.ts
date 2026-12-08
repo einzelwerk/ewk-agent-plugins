@@ -82,21 +82,23 @@ const READ_FALLBACK =
   "file list|show\n" +
   "doc search|show|tree|folder\n" +
   "repo list|show\n" +
-  "ещё: me, doctor, sync, report, person, board, time, timer, collection, template, passport, package — `ewk help <объект>`";
+  "env show|history\n" +
+  "ещё: me, doctor, sync, report, person, board, time, timer, collection, template, passport, package, server, db, journal — `ewk help <объект>`";
 
 const WRITE_FALLBACK =
-  "Одна команда ewk без конвейеров: `comment create --task 9540 --text 'Готово'`.\n" +
-  "Пишите только то, что просит человек или его задача, иначе спросите.\n" +
-  "--confirm prod и not-mine — только человек: передайте ему команду из ответа.\n" +
-  "Время: до 8 ч за раз, сегодня или вчера. Удаление и необратимое — только по явному слову человека.\n" +
-  "Деплой ждут `task review <id> --wait` и `resource deploy <имя> --env stage --wait`, и по push тоже; статус в цикле не опрашивайте.\n" +
+  "Одна команда без конвейеров: `comment create --task 9540 --text 'Готово'`.\n" +
+  "Weeek только читайте; комментарии, статусы, таймер, время, задачи — по просьбе человека.\n" +
+  "Прод, main, переменные, серверы — тоже по просьбе; дамп и проверки делает Hub.\n" +
+  "Время: до 8 ч, сегодня или вчера. Необратимое — по явному слову человека.\n" +
+  "Деплой: `task review <id> --wait`, без Weeek — `--wait --dry-run`; статус не опрашивайте.\n" +
   "Тексты — по-русски.\n" +
   "task done|reopen|review\n" +
   "comment create\n" +
   "time add\n" +
   "timer start|stop\n" +
   "doc create --title --text --parent|--collection [--task --comment] | update <ref> [--find] --text\n" +
-  "repo link|unlink";
+  "repo link|unlink\n" +
+  "resource deploy|restart|stop|start, env set|rollback, db dump, server exec|prune|ufw, coolify api, pr";
 
 // JSON Hub: пустые поля могут отсутствовать — читаем через ??.
 interface ProjectJson {
@@ -422,9 +424,13 @@ export default async function plugin(bb: BbPluginApi) {
     // Рано переносить: exit 1, в stderr «#N рано переносить в «На проверке»: …». Следим, только если Hub сам
     // сказал ждать — последняя строка «ewk task review N --wait» (все причины пройдут сами; с --wait — не дождался
     // за 4 минуты). Упал деплой, PR не влит, деплой по push не пришёл — ждать нечего, агент делает шаг из ответа.
-    if (!threadId || r.exitCode !== 1 || argv[0] !== "task" || argv[1] !== "review") return "";
-    if (!/^\d{1,7}$/.test(argv[2] ?? "") || !/рано переносить/.test(r.stderr)) return "";
-    if (!new RegExp(`ewk task review ${argv[2]} --wait$`).test(r.stderr.trimEnd())) return "";
+    // С --dry-run (ждём стейдж без записи в Weeek) тот же ответ приходит в stdout с кодом 0.
+    const dry = argv.includes("--dry-run");
+    const out = dry ? r.stdout : r.stderr;
+
+    if (!threadId || r.exitCode !== (dry ? 0 : 1) || argv[0] !== "task" || argv[1] !== "review") return "";
+    if (!/^\d{1,7}$/.test(argv[2] ?? "") || !/рано переносить/.test(out)) return "";
+    if (!new RegExp(`ewk task review ${argv[2]} --wait${dry ? " --dry-run" : ""}$`).test(out.trimEnd())) return "";
 
     return (await watcher.watch(threadId, Number(argv[2])).catch(() => false)) ? `\n\n${WATCH_NOTE}` : "";
   };

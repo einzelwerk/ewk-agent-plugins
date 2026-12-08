@@ -1,6 +1,6 @@
 {
   "name": "ewk",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "description": "Агент пишет документы по проектам в командной wiki Einzelwerk (Outline) вместо Canvas и документов ChatGPT, оценивает задачи по истории Weeek. Работает через подключённый MCP-сервер EWK Hub.",
   "author": {
     "name": "Einzelwerk",

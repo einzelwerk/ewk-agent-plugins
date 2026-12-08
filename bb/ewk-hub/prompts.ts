@@ -9,13 +9,10 @@ export function threadPrompt(kind: Exclude<ThreadKind, "custom">, taskId: number
   // а как читать Weeek, искать похожие и писать в wiki — агент знает из инструкций EWK Hub и скиллов.
   switch (kind) {
     case "estimate":
-      return `Оцени ${task} по скиллу ewk-estimate. Оценку сохрани в wiki, ссылку оставь комментарием в задаче.`;
+      return `Оцени ${task} по скиллу ewk-estimate.`;
     case "spec":
-      return `Напиши ТЗ по ${task.replace("задачу", "задаче")} по скиллу ewk-spec. ТЗ сохрани в wiki в папку проекта, ссылку оставь комментарием в задаче.`;
+      return `Напиши ТЗ по ${task.replace("задачу", "задаче")} по скиллу ewk-spec.`;
     case "take":
-      return (
-        `Возьми в работу ${task}: баг — по скиллу ewk-fix, новая функция или доработка — по ewk-feature. ` +
-        `Дальше — до «На проверке». В main вливаю только я.`
-      );
+      return `Возьми в работу ${task}: баг — по скиллу ewk-fix, новая функция или доработка — по ewk-feature.`;
   }
 }

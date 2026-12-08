@@ -173,7 +173,7 @@ export function verdict(targets: DeployTarget[], since: number, taskId: number, 
           : `Деплой ${where(t)} ${withPrs(prs)} по push не пришёл за ${PUSH_DEPLOY_MS / 60_000} мин после влития.`,
       ),
       ...ok(),
-      `Выполни ewk task review ${taskId}: Hub скажет, что делать дальше.`,
+      `Выполни ewk task review ${taskId} --dry-run: Hub скажет, что делать дальше.`,
     ].join("\n");
   }
 
